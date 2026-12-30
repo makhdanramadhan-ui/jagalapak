@@ -4,6 +4,7 @@ import { z } from "zod";
 const BATAS_WAKTU_MS = 12_000;
 const BATAS_PERCOBAAN = 2;
 const JEDA_COBA_LAGI_MS = 2_000;
+const STATUS_MASALAH_KUNCI = [401, 403, 429];
 
 export type Penyedia = {
   nama: string;
@@ -47,6 +48,13 @@ export type DefinisiAlat = {
 
 export type BalasanModel = { isi: string; panggilan: PanggilanAlat[]; penyedia: Penyedia };
 
+class GalatHttp extends Error {
+  constructor(readonly status: number) {
+    super(`HTTP ${status}`);
+    this.name = "GalatHttp";
+  }
+}
+
 export class ModelTidakTersedia extends Error {
   constructor(readonly penyebab: string[]) {
     super(`Semua model gagal: ${penyebab.join("; ")}`);
@@ -54,15 +62,18 @@ export class ModelTidakTersedia extends Error {
   }
 }
 
+function pisahKoma(teks: string): string[] {
+  return teks
+    .split(",")
+    .map((bagian) => bagian.trim())
+    .filter(Boolean);
+}
+
 export function penyediaDariEnv(env: NodeJS.ProcessEnv = process.env): Penyedia[] {
-  const susun = (nama: string, url: string, kunci: string | undefined, model = "", simpanJejakPikir = false) =>
-    kunci
-      ? model
-          .split(",")
-          .map((m) => m.trim())
-          .filter(Boolean)
-          .map((m) => ({ nama, url, kunci, model: m, simpanJejakPikir }))
-      : [];
+  const susun = (nama: string, url: string, kunci = "", model = "", simpanJejakPikir = false) =>
+    pisahKoma(model).flatMap((m) =>
+      pisahKoma(kunci).map((k) => ({ nama, url, kunci: k, model: m, simpanJejakPikir })),
+    );
 
   return [
     ...susun(
@@ -109,7 +120,7 @@ async function panggilPenyedia(
     }),
     signal: AbortSignal.timeout(BATAS_WAKTU_MS),
   });
-  if (!respons.ok) throw new Error(`HTTP ${respons.status}`);
+  if (!respons.ok) throw new GalatHttp(respons.status);
 
   const { message } = skemaBalasan.parse(await respons.json()).choices[0];
   return { isi: hanyaHurufLatin(message.content ?? ""), panggilan: message.tool_calls ?? [], penyedia };
@@ -123,10 +134,14 @@ export async function panggilModel(
   const penyebab: string[] = [];
   for (let percobaan = 0; percobaan < BATAS_PERCOBAAN; percobaan += 1) {
     if (percobaan > 0) await tunggu(JEDA_COBA_LAGI_MS);
+    const modelBermasalah = new Set<string>();
     for (const penyedia of daftarPenyedia) {
+      if (modelBermasalah.has(penyedia.model)) continue;
       try {
         return await panggilPenyedia(penyedia, pesan, alat);
       } catch (galat) {
+        const kunciBermasalah = galat instanceof GalatHttp && STATUS_MASALAH_KUNCI.includes(galat.status);
+        if (!kunciBermasalah) modelBermasalah.add(penyedia.model);
         penyebab.push(`${penyedia.model}: ${galat instanceof Error ? galat.message : String(galat)}`);
       }
     }
