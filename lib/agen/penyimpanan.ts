@@ -1,0 +1,46 @@
+import type {
+  JejakAgen,
+  Pelanggan,
+  Pengetahuan,
+  Pesan,
+  Pesanan,
+  PesananItem,
+  PesanPendamping,
+  Produk,
+  StatusPesanan,
+  Toko,
+} from "@/lib/tipe";
+import type { Jadwal } from "./tanggal";
+
+export type PesananBerisi = Pesanan & { item: PesananItem[] };
+export type ItemBaru = Omit<PesananItem, "id" | "pesanan_id">;
+export type DrafBaru = Pick<Pesanan, "toko_id" | "pelanggan_id" | "tanggal_ambil" | "total" | "catatan"> & {
+  item: ItemBaru[];
+};
+export type IsiProduk = Pick<Produk, "nama" | "deskripsi" | "harga" | "cara_jual" | "stok" | "detail_wajib">;
+export type PerubahanToko = Partial<Omit<Toko, "id" | "pemilik_id" | "status">>;
+export type JejakBaru = Omit<JejakAgen, "id" | "dibuat_pada">;
+
+export interface Penyimpanan {
+  ambilToko(tokoId: string): Promise<Toko>;
+  ambilPelanggan(pelangganId: string): Promise<Pelanggan>;
+  produkAktif(tokoId: string): Promise<Produk[]>;
+  daftarPengetahuan(tokoId: string): Promise<Pengetahuan[]>;
+  jadwal(tokoId: string, dari: string, sampai: string): Promise<Jadwal>;
+
+  riwayatPelanggan(pelangganId: string, batas: number): Promise<Pesan[]>;
+  pesananPelanggan(pelangganId: string, batas: number): Promise<PesananBerisi[]>;
+  simpanDraf(draf: DrafBaru): Promise<PesananBerisi>;
+  ubahStatusPesanan(pesananId: string, dari: StatusPesanan[], ke: StatusPesanan): Promise<boolean>;
+  tandaiPerluDibalas(pelangganId: string): Promise<void>;
+
+  riwayatPendamping(tokoId: string, batas: number): Promise<PesanPendamping[]>;
+  adaPesananUji(tokoId: string): Promise<boolean>;
+  slugTerpakai(slug: string, tokoId: string): Promise<boolean>;
+  ubahToko(tokoId: string, perubahan: PerubahanToko): Promise<Toko>;
+  simpanProduk(tokoId: string, produkId: string | null, isi: IsiProduk): Promise<Produk>;
+  nonaktifkanProduk(tokoId: string, produkId: string): Promise<void>;
+  simpanPengetahuan(tokoId: string, topik: string, isi: string): Promise<Pengetahuan>;
+
+  catatJejak(jejak: JejakBaru): Promise<void>;
+}

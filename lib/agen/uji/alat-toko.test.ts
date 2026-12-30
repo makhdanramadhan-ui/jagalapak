@@ -1,0 +1,177 @@
+import { describe, expect, it } from "vitest";
+import { buatAlatToko } from "../alat-toko";
+import { isiMemori, pelangganContoh, penyimpananMemori, pesananContoh, produkContoh, tokoContoh, type IsiMemori } from "./penyimpanan-memori";
+
+const HARI_INI = "2027-01-04";
+const brownies = produkContoh({ id: "brownies" });
+const ultah = produkContoh({
+  id: "ultah",
+  nama: "Kue Ulang Tahun",
+  harga: 150_000,
+  cara_jual: "preorder",
+  stok: 0,
+  detail_wajib: ["rasa", "tulisan"],
+});
+const kueTokoLain = produkContoh({ id: "bolu", nama: "Bolu", toko_id: "toko-b" });
+const detail = [
+  { nama: "Rasa", isi: "cokelat" },
+  { nama: "tulisan", isi: "Selamat Rani" },
+];
+
+function siapkan(ubah: Partial<IsiMemori> = {}) {
+  const isi = isiMemori({ produk: [{ ...brownies }, { ...ultah }, { ...kueTokoLain }], ...ubah });
+  const sesi = () => {
+    const { alat, samping } = buatAlatToko({
+      penyimpanan: penyimpananMemori(isi),
+      toko: isi.toko,
+      pelanggan: isi.pelanggan[0],
+      hariIni: HARI_INI,
+    });
+    const panggil = (nama: string, masukan: unknown) => alat.find((a) => a.nama === nama)!.jalankan(masukan);
+    return { panggil, samping, nama: alat.map((a) => a.nama) };
+  };
+  return { isi, sesi };
+}
+
+const preorderDisetujui = (tanggal: string, pelanggan_id = "orang-lain") =>
+  pesananContoh({
+    pelanggan_id,
+    status: "disetujui",
+    tanggal_ambil: tanggal,
+    item: [
+      { id: "i", pesanan_id: "p", produk_id: "ultah", nama_produk: "Kue", harga_satuan: 1, cara_jual: "preorder", jumlah: 1, detail: {} },
+    ],
+  });
+
+describe("simpan_draf", () => {
+  it("menghitung total dari harga database dan memakai nama detail milik toko", async () => {
+    const { isi, sesi } = siapkan();
+    await sesi().panggil("simpan_draf", {
+      item: [
+        { produk_id: "brownies", jumlah: 3, harga: 1 },
+        { produk_id: "ultah", jumlah: 1, detail },
+      ],
+      tanggal_ambil: "2027-01-09",
+    });
+    expect(isi.pesanan).toHaveLength(1);
+    expect(isi.pesanan[0].total).toBe(300_000);
+    expect(isi.pesanan[0].item[1].detail).toEqual({ rasa: "cokelat", tulisan: "Selamat Rani" });
+  });
+
+  it("mengganti draf yang sudah ada", async () => {
+    const { isi, sesi } = siapkan();
+    for (const jumlah of [3, 1]) {
+      await sesi().panggil("simpan_draf", { item: [{ produk_id: "brownies", jumlah }], tanggal_ambil: HARI_INI });
+    }
+    expect(isi.pesanan.map((p) => p.total)).toEqual([50_000]);
+  });
+
+  it.each([
+    ["detail wajib kurang", [{ produk_id: "ultah", jumlah: 1, detail: [detail[0]] }], "2027-01-09", "masukan_tidak_valid"],
+    ["stok kurang", [{ produk_id: "brownies", jumlah: 6 }], "2027-01-09", "stok_kurang"],
+    ["stok kurang dari dua baris", [{ produk_id: "brownies", jumlah: 3 }, { produk_id: "brownies", jumlah: 3 }], "2027-01-09", "stok_kurang"],
+    ["kue toko lain", [{ produk_id: "bolu", jumlah: 1 }], "2027-01-09", "tidak_ditemukan"],
+    ["preorder terlalu dekat", [{ produk_id: "ultah", jumlah: 1, detail }], "2027-01-05", "tanggal_terlalu_dekat"],
+    ["tanggal lewat", [{ produk_id: "brownies", jumlah: 1 }], "2027-01-03", "tanggal_terlalu_dekat"],
+    ["toko tutup", [{ produk_id: "brownies", jumlah: 1 }], "2027-01-10", "tanggal_tutup"],
+    ["tanggal penuh", [{ produk_id: "ultah", jumlah: 1, detail }], "2027-01-08", "tanggal_penuh"],
+  ])("menolak %s", async (_, item, tanggal_ambil, code) => {
+    const { isi, sesi } = siapkan({
+      tanggalTutup: ["2027-01-10"],
+      pesanan: [preorderDisetujui("2027-01-08"), preorderDisetujui("2027-01-08")],
+    });
+    await expect(sesi().panggil("simpan_draf", { item, tanggal_ambil })).rejects.toMatchObject({ code });
+    expect(isi.pesanan).toHaveLength(2);
+  });
+
+  it.each([0, -1, 1.5, 1_000_000])("menolak jumlah %s", async (jumlah) => {
+    const { sesi } = siapkan();
+    await expect(
+      sesi().panggil("simpan_draf", { item: [{ produk_id: "brownies", jumlah }], tanggal_ambil: HARI_INI }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("cek_tanggal", () => {
+  it("menawarkan tanggal bebas terdekat setelah tanggal penuh dan tutup", async () => {
+    const { sesi } = siapkan({
+      tanggalTutup: ["2027-01-09"],
+      pesanan: [preorderDisetujui("2027-01-08"), preorderDisetujui("2027-01-08")],
+    });
+    await expect(sesi().panggil("cek_tanggal", { tanggal: "2027-01-08", produk_id: ["ultah"] })).resolves.toEqual({
+      bisa: false,
+      alasan: "penuh",
+      tanggal_terdekat: "2027-01-10",
+    });
+  });
+
+  it("tidak menghitung pesanan percobaan ke kapasitas", async () => {
+    const { sesi } = siapkan({
+      pelanggan: [pelangganContoh(), pelangganContoh({ id: "penguji", kanal: "uji" })],
+      pesanan: [preorderDisetujui("2027-01-08", "penguji"), preorderDisetujui("2027-01-08", "penguji")],
+    });
+    await expect(sesi().panggil("cek_tanggal", { tanggal: "2027-01-08", produk_id: ["ultah"] })).resolves.toMatchObject({
+      bisa: true,
+    });
+  });
+
+  it("menolak tanggal yang tidak ada", async () => {
+    const { sesi } = siapkan();
+    await expect(sesi().panggil("cek_tanggal", { tanggal: "2027-02-30", produk_id: ["ultah"] })).rejects.toThrow();
+  });
+});
+
+describe("ajukan dan batalkan", () => {
+  const draf = { item: [{ produk_id: "brownies", jumlah: 2 }], tanggal_ambil: HARI_INI };
+
+  it("tidak bisa mengajukan draf yang belum dibaca pelanggan", async () => {
+    const { isi, sesi } = siapkan();
+    const pertama = sesi();
+    await pertama.panggil("simpan_draf", draf);
+    const pesanan_id = isi.pesanan[0].id;
+    await expect(pertama.panggil("ajukan_pesanan", { pesanan_id })).rejects.toMatchObject({ code: "status_tidak_sesuai" });
+    expect(isi.pesanan[0].status).toBe("draf");
+
+    await sesi().panggil("ajukan_pesanan", { pesanan_id });
+    expect(isi.pesanan[0].status).toBe("menunggu");
+  });
+
+  it("memeriksa ulang stok saat diajukan", async () => {
+    const { isi, sesi } = siapkan();
+    await sesi().panggil("simpan_draf", draf);
+    isi.produk[0].stok = 1;
+    await expect(sesi().panggil("ajukan_pesanan", { pesanan_id: isi.pesanan[0].id })).rejects.toMatchObject({
+      code: "stok_kurang",
+    });
+  });
+
+  it("tidak menyentuh pesanan pelanggan lain", async () => {
+    const milikLain = pesananContoh({ pelanggan_id: "orang-lain", status: "menunggu" });
+    const { sesi } = siapkan({ pesanan: [milikLain] });
+    await expect(sesi().panggil("batalkan_pesanan", { pesanan_id: milikLain.id })).rejects.toMatchObject({
+      code: "tidak_ditemukan",
+    });
+    expect(milikLain.status).toBe("menunggu");
+  });
+
+  it("tidak membatalkan pesanan yang sudah disetujui", async () => {
+    const pesanan = pesananContoh({ status: "disetujui" });
+    const { sesi } = siapkan({ pesanan: [pesanan] });
+    await expect(sesi().panggil("batalkan_pesanan", { pesanan_id: pesanan.id })).rejects.toMatchObject({
+      code: "status_tidak_sesuai",
+    });
+  });
+});
+
+it("hanya menyediakan alat yang ada di kontrak", () => {
+  const { sesi } = siapkan({ toko: tokoContoh() });
+  expect(sesi().nama).toEqual([
+    "cari_produk",
+    "cek_stok",
+    "cek_tanggal",
+    "simpan_draf",
+    "ajukan_pesanan",
+    "batalkan_pesanan",
+    "teruskan_ke_pemilik",
+  ]);
+});

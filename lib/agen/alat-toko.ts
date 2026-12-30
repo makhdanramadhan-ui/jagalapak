@@ -1,0 +1,244 @@
+import { z } from "zod";
+import type { Pelanggan, Produk, Toko } from "@/lib/tipe";
+import { GalatAlat, type KodeGalat } from "./galat";
+import type { ItemBaru, Penyimpanan, PesananBerisi } from "./penyimpanan";
+import { buatAlat, type Alat } from "./putaran";
+import {
+  alasanTanggalDitolak,
+  batasCari,
+  namaTanggal,
+  tanggalSah,
+  tanggalTerdekat,
+  type AlasanTanggal,
+} from "./tanggal";
+
+const BATAS_JUMLAH = 1000;
+const RIWAYAT_PESANAN = 5;
+
+const jumlah = z.number().int().min(1).max(BATAS_JUMLAH);
+const tanggal = z.string().refine(tanggalSah, "Tanggal harus YYYY-MM-DD").describe("Format YYYY-MM-DD");
+
+const GALAT_TANGGAL: Record<AlasanTanggal, { code: KodeGalat; pesan: string }> = {
+  terlalu_dekat: { code: "tanggal_terlalu_dekat", pesan: "terlalu dekat atau sudah lewat" },
+  tutup: { code: "tanggal_tutup", pesan: "toko tutup" },
+  penuh: { code: "tanggal_penuh", pesan: "pesanan di tanggal itu sudah penuh" },
+};
+
+export type KonteksToko = {
+  penyimpanan: Penyimpanan;
+  toko: Toko;
+  pelanggan: Pelanggan;
+  hariIni: string;
+};
+
+export type HasilSampingToko = { pesananId?: string; diteruskan: boolean };
+
+function ringkasProduk(produk: Produk) {
+  const { id, nama, deskripsi, harga, cara_jual, stok, detail_wajib } = produk;
+  return { id, nama, deskripsi, harga, cara_jual, stok: cara_jual === "siap" ? stok : null, detail_wajib };
+}
+
+function cocokkanProduk(produk: Produk[], kataKunci: string): Produk[] {
+  const kata = kataKunci.toLowerCase().split(/\s+/).filter((k) => k.length > 2);
+  const cocok = produk.filter((p) => {
+    const teks = `${p.nama} ${p.deskripsi}`.toLowerCase();
+    return kata.some((k) => teks.includes(k));
+  });
+  return cocok.length > 0 ? cocok : produk;
+}
+
+function ambilProduk(produk: Produk[], id: string): Produk {
+  const ketemu = produk.find((p) => p.id === id);
+  if (!ketemu) throw new GalatAlat("tidak_ditemukan", `Produk ${id} tidak ada di toko ini. Pakai id dari cari_produk.`);
+  return ketemu;
+}
+
+function periksaStok(item: { produk_id: string; nama_produk: string; cara_jual: string; jumlah: number }[], produk: Produk[]) {
+  const diminta = new Map<string, number>();
+  for (const i of item) {
+    if (i.cara_jual === "siap") diminta.set(i.produk_id, (diminta.get(i.produk_id) ?? 0) + i.jumlah);
+  }
+  for (const [id, total] of diminta) {
+    const { nama, stok } = ambilProduk(produk, id);
+    if (stok < total) throw new GalatAlat("stok_kurang", `Stok ${nama} tinggal ${stok}, diminta ${total}.`);
+  }
+}
+
+function susunItem(
+  masukan: { produk_id: string; jumlah: number; detail: { nama: string; isi: string }[] },
+  produk: Produk[],
+): ItemBaru {
+  const p = ambilProduk(produk, masukan.produk_id);
+  const detail = Object.fromEntries(
+    masukan.detail.map((d) => {
+      const wajib = p.detail_wajib.find((w) => w.toLowerCase() === d.nama.trim().toLowerCase());
+      return [wajib ?? d.nama.trim(), d.isi.trim()];
+    }),
+  );
+  const kurang = p.detail_wajib.filter((nama) => !detail[nama]);
+  if (kurang.length > 0) {
+    throw new GalatAlat("masukan_tidak_valid", `Tanyakan dulu ke pelanggan untuk ${p.nama}: ${kurang.join(", ")}.`);
+  }
+  return {
+    produk_id: p.id,
+    nama_produk: p.nama,
+    harga_satuan: p.harga,
+    cara_jual: p.cara_jual,
+    jumlah: masukan.jumlah,
+    detail,
+  };
+}
+
+export function hitungTotal(item: Pick<ItemBaru, "harga_satuan" | "jumlah">[]): number {
+  return item.reduce((total, i) => total + i.harga_satuan * i.jumlah, 0);
+}
+
+export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: HasilSampingToko } {
+  const { penyimpanan, toko, pelanggan, hariIni } = konteks;
+  const samping: HasilSampingToko = { diteruskan: false };
+  let drafBelumDibaca: string | null = null;
+
+  async function periksaTanggal(diminta: string, adaPreorder: boolean) {
+    const mulai = diminta < hariIni ? hariIni : diminta;
+    const jadwal = await penyimpanan.jadwal(toko.id, hariIni, batasCari(mulai));
+    const aturan = { toko, adaPreorder, hariIni, jadwal };
+    return { alasan: alasanTanggalDitolak(diminta, aturan), terdekat: tanggalTerdekat(diminta, aturan) };
+  }
+
+  async function wajibTanggalBisa(diminta: string, adaPreorder: boolean) {
+    const { alasan, terdekat } = await periksaTanggal(diminta, adaPreorder);
+    if (!alasan) return;
+    const { code, pesan } = GALAT_TANGGAL[alasan];
+    const saran = terdekat ? ` Tanggal terdekat yang bisa: ${namaTanggal(terdekat)} (${terdekat}).` : "";
+    throw new GalatAlat(code, `${namaTanggal(diminta)} tidak bisa: ${pesan}.${saran}`);
+  }
+
+  async function ambilPesanan(id: string): Promise<PesananBerisi> {
+    const pesanan = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find((p) => p.id === id);
+    if (!pesanan) throw new GalatAlat("tidak_ditemukan", "Pesanan itu bukan milik pelanggan ini.");
+    return pesanan;
+  }
+
+  const alat = [
+    buatAlat({
+      nama: "cari_produk",
+      deskripsi:
+        "Cari kue di toko ini beserta harga, stok, dan detail yang wajib ditanyakan. Kalau tidak ada yang cocok, semua kue toko dikembalikan.",
+      skema: z.object({ kata_kunci: z.string().describe("Nama atau jenis kue. Kosongkan untuk melihat semua.") }),
+      jalankan: async ({ kata_kunci }) => {
+        const produk = await penyimpanan.produkAktif(toko.id);
+        return { produk: cocokkanProduk(produk, kata_kunci).map(ringkasProduk) };
+      },
+    }),
+    buatAlat({
+      nama: "cek_stok",
+      deskripsi: "Periksa apakah stok kue siap cukup. Kue preorder selalu cukup karena dibuat setelah dipesan.",
+      skema: z.object({ produk_id: z.string(), jumlah }),
+      jalankan: async (masukan) => {
+        const p = ambilProduk(await penyimpanan.produkAktif(toko.id), masukan.produk_id);
+        return p.cara_jual === "siap"
+          ? { cukup: p.stok >= masukan.jumlah, stok: p.stok }
+          : { cukup: true, stok: null };
+      },
+    }),
+    buatAlat({
+      nama: "cek_tanggal",
+      deskripsi: "Periksa apakah kue bisa diambil di tanggal tertentu. Kalau tidak bisa, tanggal terdekat dikembalikan.",
+      skema: z.object({ tanggal, produk_id: z.array(z.string()).min(1).describe("Semua kue yang akan dipesan") }),
+      jalankan: async (masukan) => {
+        const produk = await penyimpanan.produkAktif(toko.id);
+        const adaPreorder = masukan.produk_id.some((id) => ambilProduk(produk, id).cara_jual === "preorder");
+        const { alasan, terdekat } = await periksaTanggal(masukan.tanggal, adaPreorder);
+        return { bisa: alasan === null, alasan, tanggal_terdekat: terdekat };
+      },
+    }),
+    buatAlat({
+      nama: "simpan_draf",
+      deskripsi:
+        "Simpan draf pesanan setelah kue, jumlah, detail wajib, dan tanggal ambil lengkap. Menyimpan lagi berarti mengganti seluruh isi draf. Total dihitung server.",
+      skema: z.object({
+        item: z
+          .array(
+            z.object({
+              produk_id: z.string(),
+              jumlah,
+              detail: z
+                .array(z.object({ nama: z.string().min(1), isi: z.string().min(1) }))
+                .default([])
+                .describe("Jawaban pelanggan untuk setiap detail_wajib"),
+            }),
+          )
+          .min(1),
+        tanggal_ambil: tanggal,
+        catatan: z.string().optional(),
+      }),
+      jalankan: async (masukan) => {
+        const produk = await penyimpanan.produkAktif(toko.id);
+        const item = masukan.item.map((i) => susunItem(i, produk));
+        periksaStok(item, produk);
+        await wajibTanggalBisa(masukan.tanggal_ambil, item.some((i) => i.cara_jual === "preorder"));
+
+        const pesanan = await penyimpanan.simpanDraf({
+          toko_id: toko.id,
+          pelanggan_id: pelanggan.id,
+          tanggal_ambil: masukan.tanggal_ambil,
+          total: hitungTotal(item),
+          catatan: masukan.catatan?.trim() || null,
+          item,
+        });
+        samping.pesananId = pesanan.id;
+        drafBelumDibaca = pesanan.id;
+        return { pesanan_id: pesanan.id, kode: pesanan.kode, item, total: pesanan.total };
+      },
+    }),
+    buatAlat({
+      nama: "ajukan_pesanan",
+      deskripsi:
+        "Kirim draf ke penjual untuk diputuskan. Hanya setelah pelanggan membaca rincian draf dan menyatakan setuju di pesan berikutnya.",
+      skema: z.object({ pesanan_id: z.string() }),
+      jalankan: async ({ pesanan_id }) => {
+        if (pesanan_id === drafBelumDibaca) {
+          throw new GalatAlat(
+            "status_tidak_sesuai",
+            "Pelanggan belum melihat draf ini. Tunjukkan rincian dan totalnya, lalu tunggu jawabannya.",
+          );
+        }
+        const pesanan = await ambilPesanan(pesanan_id);
+        const produk = await penyimpanan.produkAktif(toko.id);
+        periksaStok(pesanan.item, produk);
+        await wajibTanggalBisa(pesanan.tanggal_ambil, pesanan.item.some((i) => i.cara_jual === "preorder"));
+        if (!(await penyimpanan.ubahStatusPesanan(pesanan.id, ["draf"], "menunggu"))) {
+          throw new GalatAlat("status_tidak_sesuai", "Pesanan ini sudah pernah diajukan atau dibatalkan.");
+        }
+        samping.pesananId = pesanan.id;
+        return { status: "menunggu" };
+      },
+    }),
+    buatAlat({
+      nama: "batalkan_pesanan",
+      deskripsi: "Batalkan pesanan pelanggan ini yang masih draf atau menunggu keputusan penjual.",
+      skema: z.object({ pesanan_id: z.string() }),
+      jalankan: async ({ pesanan_id }) => {
+        const pesanan = await ambilPesanan(pesanan_id);
+        if (!(await penyimpanan.ubahStatusPesanan(pesanan.id, ["draf", "menunggu"], "dibatalkan"))) {
+          throw new GalatAlat("status_tidak_sesuai", "Pesanan sudah diputuskan penjual. Teruskan ke penjual.");
+        }
+        samping.pesananId = pesanan.id;
+        return { status: "dibatalkan" };
+      },
+    }),
+    buatAlat({
+      nama: "teruskan_ke_pemilik",
+      deskripsi:
+        "Serahkan chat ke penjual kalau jawabannya tidak ada di data toko, pelanggan minta bicara dengan orang, atau ada keluhan.",
+      skema: z.object({ alasan: z.string() }),
+      jalankan: async () => {
+        await penyimpanan.tandaiPerluDibalas(pelanggan.id);
+        samping.diteruskan = true;
+        return { diteruskan: true };
+      },
+    }),
+  ];
+
+  return { alat, samping };
+}

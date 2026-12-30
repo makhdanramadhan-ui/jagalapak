@@ -1,0 +1,122 @@
+import type { HasilPendamping, Kemajuan, KunciLangkah, Pengetahuan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
+import type { KebutuhanAgen } from "./agen-toko";
+import { buatAlatPendamping } from "./alat-pendamping";
+import { rupiah } from "./format";
+import { susunKemajuan } from "./kemajuan";
+import type { PesanModel } from "./model";
+import { jalankanPutaran } from "./putaran";
+
+const BATAS_RIWAYAT = 24;
+
+export const SAPAAN =
+  'Halo Kak! Saya bantu siapkan tokonya ya, pelan-pelan saja. Nama usahanya apa? Contohnya "Kue Bunda".';
+
+const PESAN_BINGUNG = "Maaf Kak, saya belum menangkap maksudnya. Boleh diulang pelan-pelan, satu hal dulu saja?";
+const PESAN_GANGGUAN =
+  "Maaf Kak, saya sedang ada gangguan. Yang tadi sudah tersimpan tetap aman. Coba kirim lagi sebentar lagi, atau isi sendiri lewat pengaturan toko.";
+
+const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
+  nama: "Tanyakan nama usahanya.",
+  produk:
+    'Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
+  foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati dulu.",
+  jadwal:
+    "Tanyakan kue paling cepat dipesan berapa hari sebelumnya. Setelah dijawab, tanyakan sehari sanggup membuat berapa pesanan. Simpan setelah keduanya dijawab.",
+  aturan:
+    "Tanyakan satu per satu: cara bayar atau DP, lalu diambil sendiri atau bisa diantar, lalu bagaimana kalau batal. Boleh dilewati.",
+  coba: "Ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati.",
+};
+
+function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string): PesanModel[] {
+  const terakhir = riwayat.at(-1);
+  const sebelumnya = terakhir?.dari === "penjual" && terakhir.isi === pesanBaru ? riwayat.slice(0, -1) : riwayat;
+  return [
+    ...(sebelumnya.length < BATAS_RIWAYAT ? [{ role: "assistant" as const, content: SAPAAN }] : []),
+    ...sebelumnya.map((p) => ({ role: p.dari === "penjual" ? ("user" as const) : ("assistant" as const), content: p.isi })),
+  ];
+}
+
+function tulisProduk(p: Produk): string {
+  const cara = p.cara_jual === "siap" ? `siap, stok ${p.stok}` : "dibuat setelah dipesan";
+  const detail = p.detail_wajib.join(", ") || "tidak ada";
+  return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)}, ${cara}, ditanyakan ke pembeli: ${detail}, foto ${p.foto_url ? "ada" : "belum"}`;
+}
+
+function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kemajuan: Kemajuan): string {
+  const status = kemajuan.langkah
+    .map((l) => `${l.kunci}: ${l.selesai ? "selesai" : l.dilewati ? "dilewati" : "belum"}`)
+    .join(", ");
+  const berikutnya = kemajuan.berikutnya
+    ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
+    : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
+  const keadaan =
+    toko.status === "aktif"
+      ? "Toko SUDAH BUKA. Kamu hanya menjelaskan cara pakai. Perubahan kue, harga, stok, jadwal, dan aturan dilakukan penjual di dashboard, menu pengaturan toko."
+      : berikutnya;
+
+  return `Kamu pendamping yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
+
+CARA BICARA
+- Satu pesan hanya satu pertanyaan. Paling panjang tiga kalimat pendek.
+- Bahasa sehari-hari yang hangat dan sabar. Panggil "Kak". Teks biasa tanpa markdown.
+- Setiap pertanyaan disertai contoh jawaban, atau tombol lewat beri_pilihan.
+- Jangan memakai istilah teknis seperti preorder, stok minimum, kapasitas, slug, data, atau sistem. Katakan "dibuat setelah dipesan" dan "sanggup berapa pesanan sehari".
+- Kalau penjual bingung, jelaskan dengan cara lain yang lebih sederhana. Jangan mengulang kalimat yang sama.
+
+MENYIMPAN JAWABAN
+- Langsung simpan begitu informasinya cukup, lalu sebutkan lagi yang disimpan supaya penjual bisa mengoreksi.
+- Pahami tulisan berantakan: 50rb, 50k, gocap, dan lima puluh ribu berarti Rp50.000. Angka seperti "50" untuk harga kue ditanyakan dulu.
+- Kalau ada beberapa kue dalam satu pesan, simpan semuanya.
+- Jangan mengarang harga, stok, bahan, atau aturan. Kalau belum disebut, tanyakan.
+- Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah.
+- "Tidak tahu" adalah jawaban yang sah. Untuk langkah foto, aturan, dan coba, tawarkan lewati. Untuk langkah lain, bantu dengan tombol pilihan.
+- Kamu tidak bisa membuka toko. Hanya penjual yang bisa, lewat tombol Buka toko setelah memeriksa isinya. Jangan pernah bilang toko sudah dibuka kalau belum.
+
+KEADAAN SEKARANG
+${keadaan}
+Kemajuan: ${status}
+Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}.
+Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
+Kue:
+${produk.map(tulisProduk).join("\n") || "- Belum ada"}
+Aturan toko:
+${pengetahuan.map((p) => `- ${p.topik}: ${p.isi}`).join("\n") || "- Belum ada"}`;
+}
+
+export async function dampingiPenjual(
+  { penyimpanan, penyedia }: KebutuhanAgen,
+  input: { tokoId: string; pesan: string },
+): Promise<HasilPendamping> {
+  const [toko, produk, pengetahuan, adaPesananUji, riwayat] = await Promise.all([
+    penyimpanan.ambilToko(input.tokoId),
+    penyimpanan.produkAktif(input.tokoId),
+    penyimpanan.daftarPengetahuan(input.tokoId),
+    penyimpanan.adaPesananUji(input.tokoId),
+    penyimpanan.riwayatPendamping(input.tokoId, BATAS_RIWAYAT),
+  ]);
+  const kemajuan = susunKemajuan({ toko, produk, pengetahuan, adaPesananUji });
+  const { alat, samping } = buatAlatPendamping(penyimpanan, toko.id);
+
+  const hasil = await jalankanPutaran({
+    penyedia,
+    sistem: instruksi(toko, produk, pengetahuan, kemajuan),
+    riwayat: susunRiwayat(riwayat, input.pesan),
+    pesan: input.pesan,
+    alat,
+    catat: (catatan) =>
+      penyimpanan.catatJejak({
+        ...catatan,
+        toko_id: toko.id,
+        agen: "pendamping",
+        pelanggan_id: null,
+        pesanan_id: null,
+      }),
+  });
+
+  if (hasil.status === "selesai") return { balasan: hasil.balasan, ...samping };
+  return {
+    balasan: hasil.status === "model_gagal" ? PESAN_GANGGUAN : PESAN_BINGUNG,
+    pilihan: [],
+    tersimpan: samping.tersimpan,
+  };
+}
