@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buatAlatToko } from "../alat-toko";
+import { hariDari } from "../tanggal";
 import { isiMemori, pelangganContoh, penyimpananMemori, pesananContoh, produkContoh, tokoContoh, type IsiMemori } from "./penyimpanan-memori";
 
 const HARI_INI = "2027-01-04";
@@ -27,7 +28,14 @@ function siapkan(ubah: Partial<IsiMemori> = {}) {
       pelanggan: isi.pelanggan[0],
       hariIni: HARI_INI,
     });
-    const panggil = (nama: string, masukan: unknown) => alat.find((a) => a.nama === nama)!.jalankan(masukan);
+    const panggil = (nama: string, masukan: Record<string, unknown>) => {
+      const hari = Object.fromEntries(
+        [["tanggal", "hari"], ["tanggal_ambil", "hari_ambil"]]
+          .filter(([kunci]) => typeof masukan[kunci] === "string")
+          .map(([kunci, nama]) => [nama, hariDari(String(masukan[kunci]))]),
+      );
+      return alat.find((a) => a.nama === nama)!.jalankan({ ...hari, ...masukan });
+    };
     return { panggil, samping, nama: alat.map((a) => a.nama) };
   };
   return { isi, sesi };
@@ -115,6 +123,13 @@ describe("cek_tanggal", () => {
     });
   });
 
+  it("menolak hari yang tidak cocok dengan tanggalnya", async () => {
+    const { isi, sesi } = siapkan();
+    const salah = { item: [{ produk_id: "brownies", jumlah: 1 }], tanggal_ambil: "2027-01-07", hari_ambil: "Sabtu" };
+    await expect(sesi().panggil("simpan_draf", salah)).rejects.toThrow("Kamis");
+    expect(isi.pesanan).toHaveLength(0);
+  });
+
   it("menolak tanggal yang tidak ada", async () => {
     const { sesi } = siapkan();
     await expect(sesi().panggil("cek_tanggal", { tanggal: "2027-02-30", produk_id: ["ultah"] })).rejects.toThrow();
@@ -134,6 +149,21 @@ describe("ajukan dan batalkan", () => {
 
     await sesi().panggil("ajukan_pesanan", { pesanan_id });
     expect(isi.pesanan[0].status).toBe("menunggu");
+  });
+
+  it("menerima draf yang disimpan ulang tanpa perubahan, tetapi tidak yang berubah", async () => {
+    const { isi, sesi } = siapkan();
+    await sesi().panggil("simpan_draf", draf);
+    const pesanan_id = isi.pesanan[0].id;
+
+    const berubah = sesi();
+    await berubah.panggil("simpan_draf", { ...draf, item: [{ produk_id: "brownies", jumlah: 3 }] });
+    await expect(berubah.panggil("ajukan_pesanan", { pesanan_id })).rejects.toMatchObject({ code: "status_tidak_sesuai" });
+
+    const sama = sesi();
+    await sama.panggil("simpan_draf", { ...draf, item: [{ produk_id: "Brownies", jumlah: 3 }], catatan: "jangan manis" });
+    await sama.panggil("ajukan_pesanan", { pesanan_id: isi.pesanan[0].kode });
+    expect(isi.pesanan[0]).toMatchObject({ status: "menunggu", total: 150_000, catatan: "jangan manis" });
   });
 
   it("memeriksa ulang stok saat diajukan", async () => {

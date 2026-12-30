@@ -1,5 +1,5 @@
 import { setTimeout as tunggu } from "node:timers/promises";
-import { afterEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Kanal } from "@/lib/tipe";
 import { dampingiPenjual } from "../agen-pendamping";
 import { layaniPelanggan } from "../agen-toko";
@@ -20,7 +20,18 @@ const JEDA_MS = Number(process.env.UJI_JEDA_MS ?? 0);
 const hanya = process.env.UJI_PENYEDIA;
 const penyedia = penyediaDariEnv().filter((p) => !hanya || p.nama === hanya);
 
-afterEach(() => tunggu(JEDA_MS));
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation((pesan) => {
+    throw new Error(String(pesan));
+  });
+});
+
+function tulisJejak(isi: IsiMemori, mulai: number): string {
+  return isi.jejak
+    .slice(mulai)
+    .map((j) => `  [${j.alat}] ${JSON.stringify(j.masukan)} => ${JSON.stringify(j.hasil).slice(0, 220)}`)
+    .join("\n");
+}
 
 function tokoBuka(ubah: Partial<IsiMemori> = {}) {
   const isi = isiMemori({
@@ -51,9 +62,11 @@ function tokoBuka(ubah: Partial<IsiMemori> = {}) {
     });
 
   async function chat(pesan: string) {
+    const mulai = isi.jejak.length;
     catat("masuk", pesan);
     const { balasan } = await layaniPelanggan({ penyimpanan, penyedia, sekarang: SEKARANG }, { pelangganId: "pelanggan-a", pesan });
-    console.log(`Pelanggan: ${pesan}\nAgen: ${balasan}\n`);
+    console.log(`Pelanggan: ${pesan}\n${tulisJejak(isi, mulai)}\nAgen: ${balasan}\n`);
+    await tunggu(JEDA_MS);
     if (balasan) catat("keluar", balasan);
     return balasan ?? "";
   }
@@ -78,8 +91,10 @@ function tokoBaru(ubah: Partial<IsiMemori> = {}) {
   const penyimpanan = penyimpananMemori(isi);
 
   async function chat(pesan: string) {
+    const mulai = isi.jejak.length;
     const hasil = await dampingiPenjual({ penyimpanan, penyedia }, { tokoId: "toko-a", pesan });
-    console.log(`Penjual: ${pesan}\nAgen: ${hasil.balasan}\n  pilihan: ${hasil.pilihan.join(" | ")}\n  tersimpan: ${hasil.tersimpan.join(" | ")}\n`);
+    console.log(`Penjual: ${pesan}\n${tulisJejak(isi, mulai)}\nAgen: ${hasil.balasan}\n  pilihan: ${hasil.pilihan.join(" | ")}\n`);
+    await tunggu(JEDA_MS);
     const baris = { toko_id: "toko-a", pilihan: [], tersimpan: [], dibuat_pada: "" };
     isi.pesanPendamping.push(
       { ...baris, id: idBaru("p"), dari: "penjual", isi: pesan },
@@ -150,6 +165,7 @@ describe("agen pendamping", () => {
       produk: [produkContoh({ cara_jual: "preorder" })],
     });
     const hasil = await chat("maksudnya gimana? gangerti");
+    expect(hasil.pilihan.length).toBeGreaterThan(1);
     expect(isi.toko.minimal_hari_pesan).toBeNull();
     expect(hasil.balasan.length).toBeLessThan(400);
     await chat("h-2 deh, sehari paling 4");

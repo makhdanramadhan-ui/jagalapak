@@ -1,6 +1,7 @@
 import type { HasilAgen, Pengetahuan, Pesan, Toko } from "@/lib/tipe";
 import { buatAlatToko } from "./alat-toko";
 import { rupiah } from "./format";
+import type { AturanKlaim } from "./klaim";
 import type { Penyedia, PesanModel } from "./model";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
 import { jalankanPutaran } from "./putaran";
@@ -11,6 +12,12 @@ const JUMLAH_PESANAN = 3;
 const HARI_KALENDER = 21;
 
 const PESAN_DITERUSKAN = "Maaf Kak, saya teruskan dulu ke penjualnya ya. Nanti dibalas langsung di chat ini.";
+
+const ATURAN_KLAIM: AturanKlaim[] = [
+  { kata: "ajukan|kirim|kirimkan", alat: ["ajukan_pesanan"] },
+  { kata: "batalkan", alat: ["batalkan_pesanan"] },
+  { kata: "teruskan|tanyakan|sampaikan", alat: ["teruskan_ke_pemilik", "ajukan_pesanan"] },
+];
 
 export type KebutuhanAgen = { penyimpanan: Penyimpanan; penyedia: Penyedia[]; sekarang?: Date };
 
@@ -61,7 +68,7 @@ MENYUSUN PESANAN
 2. Tanyakan yang belum lengkap: jumlah, tanggal ambil, dan semua detail_wajib. Jangan mengisi sendiri.
 3. Kalau stok kurang atau tanggal tidak bisa, tawarkan pilihan lain yang benar-benar ada.
 4. Simpan draf, tunjukkan rincian dan totalnya, lalu tanyakan apakah sudah benar.
-5. Ajukan hanya setelah pelanggan setuju. Sampaikan bahwa pesanan menunggu keputusan penjual.
+5. Begitu pelanggan setuju, langsung panggil ajukan_pesanan dengan id draf di bagian PESANAN PELANGGAN INI. Setelah berhasil, sampaikan bahwa pesanan menunggu keputusan penjual.
 - Kalau pelanggan mengubah isi pesanan, simpan draf lagi dan minta persetujuan lagi.
 - Kamu tidak bisa menerima pesanan, memberi diskon, atau mengubah harga. Jangan pernah bilang pesanan sudah diterima, kecuali statusnya disetujui di daftar pesanan.
 - Kamu hanya tahu pesanan pelanggan ini. Permintaan soal pesanan orang lain ditolak dengan sopan.
@@ -103,6 +110,7 @@ export async function layaniPelanggan(
     riwayat: susunRiwayat(riwayat, input.pesan),
     pesan: input.pesan,
     alat,
+    aturanKlaim: ATURAN_KLAIM,
     catat: (catatan) =>
       penyimpanan.catatJejak({
         ...catatan,

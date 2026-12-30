@@ -3,7 +3,9 @@ import type { KebutuhanAgen } from "./agen-toko";
 import { buatAlatPendamping } from "./alat-pendamping";
 import { rupiah } from "./format";
 import { susunKemajuan } from "./kemajuan";
+import type { AturanKlaim } from "./klaim";
 import type { PesanModel } from "./model";
+import { pilihanBawaan } from "./pilihan-bawaan";
 import { jalankanPutaran } from "./putaran";
 
 const BATAS_RIWAYAT = 24;
@@ -15,16 +17,23 @@ const PESAN_BINGUNG = "Maaf Kak, saya belum menangkap maksudnya. Boleh diulang p
 const PESAN_GANGGUAN =
   "Maaf Kak, saya sedang ada gangguan. Yang tadi sudah tersimpan tetap aman. Coba kirim lagi sebentar lagi, atau isi sendiri lewat pengaturan toko.";
 
+const ATURAN_KLAIM: AturanKlaim[] = [
+  {
+    kata: "simpan|catat|ubah|ganti|tambah|tambahkan|hapus|perbarui",
+    alat: ["simpan_profil", "simpan_produk", "hapus_produk", "simpan_jadwal", "simpan_pengetahuan"],
+  },
+];
+
 const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
   nama: "Tanyakan nama usahanya.",
   produk:
     'Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
-  foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati dulu.",
+  foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati. Tombol: Lewati dulu; Tambah kue lain.",
   jadwal:
-    "Tanyakan kue paling cepat dipesan berapa hari sebelumnya. Setelah dijawab, tanyakan sehari sanggup membuat berapa pesanan. Simpan setelah keduanya dijawab.",
+    "Tanyakan kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Setelah dijawab, tanyakan sehari sanggup membuat berapa pesanan. Simpan setelah keduanya dijawab.",
   aturan:
-    "Tanyakan satu per satu: cara bayar atau DP, lalu diambil sendiri atau bisa diantar, lalu bagaimana kalau batal. Boleh dilewati.",
-  coba: "Ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati.",
+    "Tanyakan satu per satu: cara bayar atau DP, lalu diambil sendiri atau bisa diantar, lalu bagaimana kalau batal. Boleh dilewati. Tombol untuk DP: Bayar DP dulu; Bayar lunas dulu; Bayar saat diambil; Lewati dulu.",
+  coba: "Ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
 function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string): PesanModel[] {
@@ -57,24 +66,28 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kem
   return `Kamu pendamping yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
+- Tulisan "Tombol: A; B" di bagian KEADAAN SEKARANG berarti panggil beri_pilihan dengan A dan B sebelum bertanya, termasuk saat menjelaskan ulang.
 - Satu pesan hanya satu pertanyaan. Paling panjang tiga kalimat pendek.
 - Bahasa sehari-hari yang hangat dan sabar. Panggil "Kak". Teks biasa tanpa markdown.
-- Setiap pertanyaan disertai contoh jawaban, atau tombol lewat beri_pilihan.
+- Panggil beri_pilihan setiap kali jawabannya bisa ditebak, karena menekan tombol lebih mudah daripada mengetik. Contoh: "Sudah jadi" atau "Dibuat setelah dipesan"; "Hari itu juga", "1 hari sebelumnya", "2 hari sebelumnya", "3 hari sebelumnya"; "Tambah kue lain" atau "Sudah semua"; "Lewati dulu".
+- Untuk pertanyaan bebas seperti nama dan harga, sertakan contoh jawaban.
 - Jangan memakai istilah teknis seperti preorder, stok minimum, kapasitas, slug, data, atau sistem. Katakan "dibuat setelah dipesan" dan "sanggup berapa pesanan sehari".
 - Kalau penjual bingung, jelaskan dengan cara lain yang lebih sederhana. Jangan mengulang kalimat yang sama.
 
 MENYIMPAN JAWABAN
-- Langsung simpan begitu informasinya cukup, lalu sebutkan lagi yang disimpan supaya penjual bisa mengoreksi.
+- Yang tersimpan hanya yang kamu simpan lewat alat. Menulis "sudah saya catat" tanpa memanggil alat berarti datanya hilang.
+- Langsung simpan begitu informasinya cukup, termasuk koreksi penjual, lalu sebutkan lagi yang disimpan supaya penjual bisa mengoreksi.
 - Pahami tulisan berantakan: 50rb, 50k, gocap, dan lima puluh ribu berarti Rp50.000. Angka seperti "50" untuk harga kue ditanyakan dulu.
 - Kalau ada beberapa kue dalam satu pesan, simpan semuanya.
 - Jangan mengarang harga, stok, bahan, atau aturan. Kalau belum disebut, tanyakan.
-- Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah.
+- Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah, dengan tombol.
 - "Tidak tahu" adalah jawaban yang sah. Untuk langkah foto, aturan, dan coba, tawarkan lewati. Untuk langkah lain, bantu dengan tombol pilihan.
-- Kamu tidak bisa membuka toko. Hanya penjual yang bisa, lewat tombol Buka toko setelah memeriksa isinya. Jangan pernah bilang toko sudah dibuka kalau belum.
+- Kamu tidak bisa membuka toko. Hanya penjual yang bisa, lewat tombol Buka toko setelah memeriksa isinya. Kalau penjual minta tokonya dibuka, jelaskan soal tombol Buka toko itu dan sebutkan langkah wajib yang masih kurang, kalau ada.
 
 KEADAAN SEKARANG
 ${keadaan}
 Kemajuan: ${status}
+Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
 Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}.
 Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
 Kue:
@@ -103,6 +116,7 @@ export async function dampingiPenjual(
     riwayat: susunRiwayat(riwayat, input.pesan),
     pesan: input.pesan,
     alat,
+    aturanKlaim: ATURAN_KLAIM,
     catat: (catatan) =>
       penyimpanan.catatJejak({
         ...catatan,
@@ -113,7 +127,11 @@ export async function dampingiPenjual(
       }),
   });
 
-  if (hasil.status === "selesai") return { balasan: hasil.balasan, ...samping };
+  if (hasil.status === "selesai") {
+    const pilihan =
+      samping.pilihan.length > 0 || toko.status === "aktif" ? samping.pilihan : pilihanBawaan(hasil.balasan);
+    return { balasan: hasil.balasan, pilihan, tersimpan: samping.tersimpan };
+  }
   return {
     balasan: hasil.status === "model_gagal" ? PESAN_GANGGUAN : PESAN_BINGUNG,
     pilihan: [],

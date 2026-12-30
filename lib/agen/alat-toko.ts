@@ -1,11 +1,14 @@
 import { z } from "zod";
 import type { Pelanggan, Produk, Toko } from "@/lib/tipe";
+import { slugDariNama } from "./format";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { ItemBaru, Penyimpanan, PesananBerisi } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
 import {
   alasanTanggalDitolak,
   batasCari,
+  hariDari,
+  NAMA_HARI,
   namaTanggal,
   tanggalSah,
   tanggalTerdekat,
@@ -17,6 +20,8 @@ const RIWAYAT_PESANAN = 5;
 
 const jumlah = z.number().int().min(1).max(BATAS_JUMLAH);
 const tanggal = z.string().refine(tanggalSah, "Tanggal harus YYYY-MM-DD").describe("Format YYYY-MM-DD");
+
+const hari = z.enum(NAMA_HARI).describe("Nama hari dari tanggal itu, lihat KALENDER");
 
 const GALAT_TANGGAL: Record<AlasanTanggal, { code: KodeGalat; pesan: string }> = {
   terlalu_dekat: { code: "tanggal_terlalu_dekat", pesan: "terlalu dekat atau sudah lewat" },
@@ -48,7 +53,7 @@ function cocokkanProduk(produk: Produk[], kataKunci: string): Produk[] {
 }
 
 function ambilProduk(produk: Produk[], id: string): Produk {
-  const ketemu = produk.find((p) => p.id === id);
+  const ketemu = produk.find((p) => p.id === id) ?? produk.find((p) => slugDariNama(p.nama) === slugDariNama(id));
   if (!ketemu) throw new GalatAlat("tidak_ditemukan", `Produk ${id} tidak ada di toko ini. Pakai id dari cari_produk.`);
   return ketemu;
 }
@@ -89,8 +94,26 @@ function susunItem(
   };
 }
 
+function wajibHariCocok(diminta: string, namaHari: string) {
+  if (hariDari(diminta) === namaHari) return;
+  throw new GalatAlat(
+    "masukan_tidak_valid",
+    `${diminta} adalah hari ${hariDari(diminta)}, bukan ${namaHari}. Cocokkan lagi dengan KALENDER sesuai permintaan pelanggan.`,
+  );
+}
+
 export function hitungTotal(item: Pick<ItemBaru, "harga_satuan" | "jumlah">[]): number {
   return item.reduce((total, i) => total + i.harga_satuan * i.jumlah, 0);
+}
+
+type IsiPesanan = Pick<PesananBerisi, "tanggal_ambil"> & { item: ItemBaru[] };
+
+function sidikIsi({ tanggal_ambil, item }: IsiPesanan): string {
+  const baris = item.map((i) => {
+    const detail = Object.entries(i.detail).map(([nama, isi]) => `${nama}=${isi}`);
+    return [i.produk_id, i.jumlah, i.harga_satuan, ...detail.sort()].join("|");
+  });
+  return [tanggal_ambil, ...baris.sort()].join("\n").toLowerCase();
 }
 
 export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: HasilSampingToko } {
@@ -114,7 +137,9 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
   }
 
   async function ambilPesanan(id: string): Promise<PesananBerisi> {
-    const pesanan = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find((p) => p.id === id);
+    const pesanan = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find(
+      (p) => p.id === id || p.kode === id,
+    );
     if (!pesanan) throw new GalatAlat("tidak_ditemukan", "Pesanan itu bukan milik pelanggan ini.");
     return pesanan;
   }
@@ -144,8 +169,9 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
     buatAlat({
       nama: "cek_tanggal",
       deskripsi: "Periksa apakah kue bisa diambil di tanggal tertentu. Kalau tidak bisa, tanggal terdekat dikembalikan.",
-      skema: z.object({ tanggal, produk_id: z.array(z.string()).min(1).describe("Semua kue yang akan dipesan") }),
+      skema: z.object({ tanggal, hari, produk_id: z.array(z.string()).min(1).describe("Semua kue yang akan dipesan") }),
       jalankan: async (masukan) => {
+        wajibHariCocok(masukan.tanggal, masukan.hari);
         const produk = await penyimpanan.produkAktif(toko.id);
         const adaPreorder = masukan.produk_id.some((id) => ambilProduk(produk, id).cara_jual === "preorder");
         const { alasan, terdekat } = await periksaTanggal(masukan.tanggal, adaPreorder);
@@ -170,25 +196,35 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
           )
           .min(1),
         tanggal_ambil: tanggal,
-        catatan: z.string().optional(),
+        hari_ambil: hari,
+        catatan: z.string().optional().describe("Hanya permintaan khusus yang ditulis pelanggan"),
       }),
       jalankan: async (masukan) => {
+        wajibHariCocok(masukan.tanggal_ambil, masukan.hari_ambil);
         const produk = await penyimpanan.produkAktif(toko.id);
         const item = masukan.item.map((i) => susunItem(i, produk));
         periksaStok(item, produk);
         await wajibTanggalBisa(masukan.tanggal_ambil, item.some((i) => i.cara_jual === "preorder"));
 
+        const lama = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find((p) => p.status === "draf");
+        const tidakBerubah = lama !== undefined && sidikIsi(lama) === sidikIsi({ tanggal_ambil: masukan.tanggal_ambil, item });
         const pesanan = await penyimpanan.simpanDraf({
           toko_id: toko.id,
           pelanggan_id: pelanggan.id,
           tanggal_ambil: masukan.tanggal_ambil,
+          catatan: masukan.catatan?.trim() || lama?.catatan || null,
           total: hitungTotal(item),
-          catatan: masukan.catatan?.trim() || null,
           item,
         });
         samping.pesananId = pesanan.id;
-        drafBelumDibaca = pesanan.id;
-        return { pesanan_id: pesanan.id, kode: pesanan.kode, item, total: pesanan.total };
+        if (!tidakBerubah) drafBelumDibaca = pesanan.id;
+        return {
+          pesanan_id: pesanan.id,
+          kode: pesanan.kode,
+          item,
+          total: pesanan.total,
+          tanggal_ambil: namaTanggal(pesanan.tanggal_ambil),
+        };
       },
     }),
     buatAlat({
@@ -197,13 +233,13 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
         "Kirim draf ke penjual untuk diputuskan. Hanya setelah pelanggan membaca rincian draf dan menyatakan setuju di pesan berikutnya.",
       skema: z.object({ pesanan_id: z.string() }),
       jalankan: async ({ pesanan_id }) => {
-        if (pesanan_id === drafBelumDibaca) {
+        const pesanan = await ambilPesanan(pesanan_id);
+        if (pesanan.id === drafBelumDibaca) {
           throw new GalatAlat(
             "status_tidak_sesuai",
             "Pelanggan belum melihat draf ini. Tunjukkan rincian dan totalnya, lalu tunggu jawabannya.",
           );
         }
-        const pesanan = await ambilPesanan(pesanan_id);
         const produk = await penyimpanan.produkAktif(toko.id);
         periksaStok(pesanan.item, produk);
         await wajibTanggalBisa(pesanan.tanggal_ambil, pesanan.item.some((i) => i.cara_jual === "preorder"));

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dampingiPenjual } from "../agen-pendamping";
 import { layaniPelanggan } from "../agen-toko";
 import type { Penyedia } from "../model";
-import { isiMemori, pelangganContoh, penyimpananMemori, produkContoh, tokoContoh } from "./penyimpanan-memori";
+import { isiMemori, pelangganContoh, penyimpananMemori, pesananContoh, produkContoh, tokoContoh } from "./penyimpanan-memori";
 
 const gemini: Penyedia = { nama: "gemini", url: "https://gemini.uji", kunci: "a", model: "g", simpanJejakPikir: true };
 const groq: Penyedia = { nama: "groq", url: "https://groq.uji", kunci: "b", model: "q", simpanJejakPikir: false };
@@ -96,6 +96,20 @@ describe("agen toko", () => {
     expect(hasil.balasan).toContain("teruskan");
     expect(isi.pelanggan[0].perlu_dibalas).toBe(true);
     expect(permintaan.length).toBeLessThanOrEqual(6);
+  });
+
+  it("menegur model yang mengaku mengajukan tanpa memanggil alat", async () => {
+    const draf = pesananContoh();
+    naskah = berurutan(
+      { teks: "Pesanan sudah saya ajukan ya Kak." },
+      { alat: ["ajukan_pesanan", { pesanan_id: draf.id }] },
+      { teks: "Pesanan sudah saya ajukan ya Kak." },
+    );
+    const isi = isiMemori({ pesanan: [draf] });
+    const sekarang = new Date("2027-01-04T03:00:00Z");
+    await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini], sekarang }, input);
+    expect(draf.status).toBe("menunggu");
+    expect(permintaan).toHaveLength(3);
   });
 
   it("memberi tahu model kalau argumen atau nama alat salah, lalu lanjut", async () => {
