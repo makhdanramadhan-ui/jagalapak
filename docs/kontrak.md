@@ -2,14 +2,48 @@
 
 Acuan tunggal untuk nama tabel, status, fungsi, dan endpoint. Pakai nama persis seperti yang tertulis. Kalau ada yang perlu diubah, ubah file ini dulu lewat PR dan kabari tim sebelum mengubah kode.
 
+## Produk
+
+Satu website untuk banyak penjual kue rumahan. Penjual mendaftar, lalu **agen pendamping** mewawancarainya sampai profil toko, produk, dan aturannya terisi. Setelah penjual memeriksa dan membuka tokonya, **agen toko** melayani pelanggan lewat chat dan menyusun pesanan. Penjual yang memutuskan pesanan diterima atau ditolak.
+
+Dua keputusan selalu di tangan penjual: **membuka toko** dan **menerima pesanan**. Kedua agen tidak punya alat untuk melakukannya. Jangan ditambahkan.
+
+## Penjual awam
+
+Anggap penjual tidak mengerti teknologi sama sekali. Aturan ini berlaku untuk semua layar penjual dan semua balasan agen pendamping.
+
+- Satu layar satu tujuan, satu pesan satu pertanyaan.
+- Pakai bahasa sehari-hari. "Sehari sanggup bikin berapa pesanan?", bukan "Atur kapasitas produksi".
+- Setiap pertanyaan punya contoh jawaban atau tombol pilihan.
+- Penjual boleh menjawab tidak tahu, melewati, atau berhenti dan melanjutkan besok dari langkah terakhir.
+- Pesan gagal menjelaskan apa yang harus dilakukan, tanpa kode error dan istilah teknis.
+- Penjual tidak pernah melihat kata seperti token, webhook, API, atau slug.
+
 ## Aturan umum
 
-- Satu instalasi melayani satu toko. Pendaftaran akun ditutup, dan semua akun yang bisa login adalah pemilik.
+- Satu akun memiliki satu toko. Baris `toko` dibuat otomatis oleh trigger saat akun terdaftar.
+- Semua data milik toko dibatasi `toko_id`. Penjual A tidak boleh bisa membaca atau mengubah data penjual B, termasuk dengan menebak `id`.
+- `toko_id` dan `pelanggan_id` selalu ditentukan server dari sesi login, alamat toko, atau nomor WhatsApp. Tidak pernah dari body permintaan atau dari model.
 - Field JSON memakai `snake_case`, sama dengan nama kolom.
 - Uang berupa bilangan bulat rupiah. `25000` ditampilkan sebagai `Rp25.000`.
 - `date` ditulis `YYYY-MM-DD` menurut WIB (`Asia/Jakarta`). `timestamptz` ditulis ISO 8601.
 - Semua `id` berupa UUID.
 - Tipe TypeScript bersama ada di `lib/tipe.ts`. Impor dari sana, jangan didefinisikan ulang.
+
+## Langkah persiapan toko
+
+| Urutan | Kunci | Selesai kalau | Boleh dilewati |
+| --- | --- | --- | :---: |
+| 1 | `nama` | `toko.nama` terisi | Tidak |
+| 2 | `produk` | Ada minimal satu produk aktif | Tidak |
+| 3 | `foto` | Semua produk aktif punya foto | Ya |
+| 4 | `jadwal` | `toko.minimal_hari_pesan` terisi | Tidak |
+| 5 | `aturan` | Ada minimal satu baris `pengetahuan` | Ya |
+| 6 | `coba` | Ada pesanan dari kanal `uji` yang sudah diajukan | Ya |
+
+Setelah itu penjual melihat halaman periksa dan menekan **Buka toko**. Tombol itu aktif kalau semua langkah yang tidak boleh dilewati sudah selesai.
+
+`toko.status` berubah dari `persiapan` ke `aktif` dan tidak kembali. Selama `persiapan`, katalog dan chat hanya bisa dibuka penjualnya sendiri. Setelah `aktif`, agen pendamping hanya menjawab pertanyaan cara pakai; perubahan data dilakukan penjual lewat dashboard.
 
 ## Status pesanan
 
@@ -19,31 +53,81 @@ stateDiagram-v2
     draf --> menunggu: pelanggan setuju
     draf --> dibatalkan: pelanggan batal
     menunggu --> dibatalkan: pelanggan batal
-    menunggu --> disetujui: pemilik menerima
-    menunggu --> ditolak: pemilik menolak
+    menunggu --> disetujui: penjual menerima
+    menunggu --> ditolak: penjual menolak
     disetujui --> selesai: pesanan diambil
 ```
 
 - Perpindahan status di luar diagram ditolak dengan `409 status_tidak_sesuai`.
-- `langsung`: stok dipotong saat pemilik menerima, bukan saat draf dibuat.
-- `booking`: wajib punya `tanggal_ambil` dan tidak memotong stok.
 - Satu pelanggan hanya punya satu `draf`. Menyimpan draf lagi berarti mengganti isi draf yang ada.
-- Pemeriksaan status, pemotongan stok, dan perubahan status berjalan dalam satu transaksi database. Kalau stok kurang, tidak ada yang berubah.
+- Setiap pesanan punya `tanggal_ambil`. Satu pesanan boleh berisi kue siap dan kue pre-order sekaligus.
+- Pesanan dari kanal `uji` tidak memotong stok, tidak dihitung ke kapasitas, dan tidak masuk ringkasan.
+
+### Kue siap dan pre-order
+
+| | `siap` | `preorder` |
+| --- | --- | --- |
+| Contoh | Brownies di etalase | Kue ulang tahun |
+| Pembatas | `produk.stok` | Tanggal ambil |
+| Saat penjual menerima | Stok dipotong | Stok tidak disentuh |
+
+Tanggal ambil untuk pesanan yang berisi kue `preorder` harus:
+
+1. minimal `toko.minimal_hari_pesan` hari dari hari ini,
+2. tidak ada di `tanggal_tutup`,
+3. belum mencapai `toko.kapasitas_harian`, dihitung dari pesanan `disetujui` dan `selesai` di tanggal itu yang berisi kue `preorder`.
+
+Pesanan yang hanya berisi kue `siap` cukup memenuhi aturan nomor 2, dan tanggalnya tidak boleh sudah lewat.
+
+Ketiganya diperiksa saat draf disimpan dan saat diajukan. Saat penjual menerima, yang diperiksa ulang adalah status, stok, dan kapasitas, dalam satu transaksi database. Kalau salah satunya gagal, tidak ada yang berubah.
 
 ## Tabel
 
 Semua kolom wajib diisi kecuali yang ditandai `null`.
+
+### `toko`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | uuid | |
+| `pemilik_id` | uuid | Akun Supabase, unik |
+| `nama` | text, null | Kosong sampai langkah `nama` selesai |
+| `slug` | text, null | Unik, dibuat server dari `nama`, tidak berubah lagi setelah toko `aktif` |
+| `deskripsi` | text | Boleh string kosong |
+| `alamat` | text | Boleh string kosong |
+| `jam_buka` | text | Tulisan bebas, contoh "Senin-Sabtu, 08.00-17.00" |
+| `gaya_bahasa` | text | `santai` atau `sopan` |
+| `warna` | text | `cokelat`, `merah`, `hijau`, atau `biru` |
+| `minimal_hari_pesan` | integer, null | Minimal 0 |
+| `kapasitas_harian` | integer, null | Jumlah pesanan pre-order per hari, `null` berarti tanpa batas |
+| `status` | text | `persiapan` atau `aktif` |
+| `langkah_dilewati` | text[] | Kunci langkah yang dilewati penjual |
+| `wa_phone_number_id` | text, null | Unik, diisi tim untuk toko demo |
+| `nomor_whatsapp` | text, null | Untuk tombol pesan di katalog |
+
+### `pengetahuan`
+
+Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, alergen.
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | uuid | |
+| `toko_id` | uuid | |
+| `topik` | text | Unik per toko, contoh "DP" |
+| `isi` | text | Contoh "DP 50% setelah pesanan diterima" |
 
 ### `produk`
 
 | Kolom | Tipe | Catatan |
 | --- | --- | --- |
 | `id` | uuid | |
-| `nama` | text | |
+| `toko_id` | uuid | |
+| `nama` | text | Ukuran dengan harga berbeda ditulis sebagai produk terpisah |
 | `deskripsi` | text | Boleh string kosong |
-| `kategori` | text | |
-| `harga` | integer | Minimal 0 |
-| `stok` | integer | Minimal 0 |
+| `harga` | integer | Minimal 1 |
+| `cara_jual` | text | `siap` atau `preorder` |
+| `stok` | integer | Minimal 0, diabaikan untuk `preorder` |
+| `detail_wajib` | text[] | Yang harus ditanyakan agen, contoh `["rasa", "tulisan di kue"]` |
 | `foto_url` | text, null | |
 | `aktif` | boolean | `DELETE` mengubahnya menjadi `false`, barisnya tetap ada |
 
@@ -52,10 +136,13 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | Kolom | Tipe | Catatan |
 | --- | --- | --- |
 | `id` | uuid | |
-| `kanal` | text | `whatsapp` atau `simulator` |
-| `id_kanal` | text | Nomor WhatsApp atau ID sesi, unik bersama `kanal` |
+| `toko_id` | uuid | |
+| `kanal` | text | `whatsapp`, `web`, atau `uji` |
+| `id_kanal` | text | Nomor WhatsApp atau ID sesi, unik bersama `toko_id` dan `kanal` |
 | `nama` | text, null | |
-| `perlu_dibalas` | boolean | `true` setelah agen meneruskan ke pemilik |
+| `perlu_dibalas` | boolean | `true` setelah agen meneruskan ke penjual |
+
+`uji` dipakai saat penjual mencoba tokonya sendiri dalam keadaan login.
 
 ### `pesan`
 
@@ -74,11 +161,11 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | Kolom | Tipe | Catatan |
 | --- | --- | --- |
 | `id` | uuid | |
+| `toko_id` | uuid | |
 | `kode` | text | Unik, contoh `JL-0042` |
 | `pelanggan_id` | uuid | |
-| `jenis` | text | `langsung` atau `booking` |
 | `status` | text | Lihat diagram |
-| `tanggal_ambil` | date, null | Wajib untuk `booking` |
+| `tanggal_ambil` | date | |
 | `total` | integer | Dihitung server |
 | `catatan` | text, null | |
 | `alasan_tolak` | text, null | Wajib untuk `ditolak` |
@@ -96,23 +183,40 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `produk_id` | uuid | |
 | `nama_produk` | text | Disalin dari `produk` |
 | `harga_satuan` | integer | Disalin dari `produk` |
+| `cara_jual` | text | Disalin dari `produk` |
 | `jumlah` | integer | Minimal 1 |
+| `detail` | jsonb | Contoh `{ "rasa": "cokelat", "tulisan di kue": "Selamat Rani" }` |
 
-Nama dan harga disalin supaya nota lama tidak berubah saat harga naik.
+Nama dan harga disalin supaya nota lama tidak berubah saat harga naik. Semua isi `detail_wajib` produk harus ada di `detail`.
 
 ### `tanggal_tutup`
 
-| Kolom | Tipe |
-| --- | --- |
-| `tanggal` | date, kunci utama |
-| `alasan` | text, null |
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `toko_id` | uuid | Kunci utama bersama `tanggal` |
+| `tanggal` | date | |
+| `alasan` | text, null | |
+
+### `pesan_pendamping`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | uuid | |
+| `toko_id` | uuid | |
+| `dari` | text | `penjual` atau `agen` |
+| `isi` | text | |
+| `pilihan` | text[] | Tombol jawaban, paling banyak 4 |
+| `tersimpan` | text[] | Yang baru disimpan, contoh "Brownies, Rp50.000" |
+| `dibuat_pada` | timestamptz | |
 
 ### `jejak_agen`
 
 | Kolom | Tipe | Catatan |
 | --- | --- | --- |
 | `id` | uuid | |
-| `pelanggan_id` | uuid | |
+| `toko_id` | uuid | |
+| `agen` | text | `toko` atau `pendamping` |
+| `pelanggan_id` | uuid, null | Kosong untuk `pendamping` |
 | `pesanan_id` | uuid, null | |
 | `alat` | text | Nama alat agen |
 | `masukan` | jsonb | |
@@ -120,35 +224,73 @@ Nama dan harga disalin supaya nota lama tidak berubah saat harga naik.
 | `durasi_ms` | integer | |
 | `dibuat_pada` | timestamptz | |
 
-## Fungsi database
+## Akses database
 
-| Fungsi | Guna |
+- RLS aktif di semua tabel. Penjual yang login hanya boleh **membaca** baris milik tokonya. Pengunjung tanpa login tidak boleh membaca tabel apa pun langsung.
+- Semua penulisan lewat server dengan service role. Service role melewati RLS, jadi setiap query di server wajib memfilter `toko_id`.
+- `ambilTokoSaya()` di `lib/db` mengembalikan toko milik akun yang login, atau gagal dengan `401 belum_login`. Semua endpoint penjual memakainya.
+- `pesanan` dan `pelanggan` masuk publikasi Realtime.
+- Foto disimpan di bucket Supabase Storage `foto` yang bisa dibaca publik.
+
+| Fungsi database | Guna |
 | --- | --- |
-| `setujui_pesanan(p_pesanan_id uuid)` | Mengunci pesanan dan produk, memeriksa status dan stok, memotong stok, lalu mengubah status |
+| `setujui_pesanan(p_toko_id uuid, p_pesanan_id uuid)` | Mengunci toko, pesanan, dan produk, memeriksa status, stok, dan kapasitas, memotong stok, lalu mengubah status |
 | `pakai_kuota(p_kunci text, p_batas integer, p_jendela_detik integer) returns boolean` | Pembatas permintaan, `false` kalau batas sudah habis |
 
-## Alat agen
+Kedua fungsi hanya boleh dijalankan service role.
+
+## Alat agen toko
 
 | Alat | Masukan | Hasil |
 | --- | --- | --- |
-| `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, stok }] }` |
+| `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, cara_jual, stok, detail_wajib }] }` |
 | `cek_stok` | `{ produk_id, jumlah }` | `{ cukup, stok }` |
-| `cek_jadwal_booking` | `{ tanggal }` | `{ tutup, alasan, jumlah_booking }` |
-| `simpan_draf` | `{ jenis, item: [{ produk_id, jumlah }], tanggal_ambil, catatan }` | `{ pesanan_id, kode, item, total }` |
+| `cek_tanggal` | `{ tanggal, produk_id: [] }` | `{ bisa, alasan, tanggal_terdekat }` |
+| `simpan_draf` | `{ item: [{ produk_id, jumlah, detail }], tanggal_ambil, catatan }` | `{ pesanan_id, kode, item, total }` |
 | `ajukan_pesanan` | `{ pesanan_id }` | `{ status: "menunggu" }` |
 | `batalkan_pesanan` | `{ pesanan_id }` | `{ status: "dibatalkan" }` |
 | `teruskan_ke_pemilik` | `{ alasan }` | `{ diteruskan: true }` |
 
-- Alat yang gagal mengembalikan `{ error: { code, message } }` ke model supaya agen bisa mencari jalan lain.
-- `pelanggan_id` diisi server dari percakapan yang sedang berjalan, tidak pernah dari model. Agen hanya bisa membuka pesanan milik pelanggan itu.
-- Tidak ada alat untuk menerima pesanan, mengubah harga, atau mengubah stok. Jangan ditambahkan.
+- `alasan` pada `cek_tanggal` berisi `terlalu_dekat`, `tutup`, `penuh`, atau `null`.
+- Profil toko, semua `pengetahuan`, tanggal hari ini, dan pesanan terakhir pelanggan itu diberikan server sebagai konteks, jadi tidak perlu alat sendiri.
+- Hal yang tidak ada di data toko tidak boleh dijawab dengan tebakan. Agen memakai `teruskan_ke_pemilik`.
+- Tidak ada alat untuk menerima pesanan, mengubah harga, atau mengubah stok.
+
+## Alat agen pendamping
+
+| Alat | Masukan | Hasil |
+| --- | --- | --- |
+| `simpan_profil` | Sebagian dari `{ nama, deskripsi, alamat, jam_buka, gaya_bahasa, warna }` | `{ toko }` |
+| `simpan_produk` | `{ produk_id?, nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
+| `hapus_produk` | `{ produk_id }` | `{ dihapus: true }` |
+| `simpan_jadwal` | `{ minimal_hari_pesan, kapasitas_harian }` | `{ toko }` |
+| `simpan_pengetahuan` | `{ topik, isi }` | `{ pengetahuan }` |
+| `lewati_langkah` | `{ langkah }` | `{ kemajuan }` |
+| `beri_pilihan` | `{ pilihan: [] }` | `{ ditampilkan: true }` |
+
+- Semua alat kecuali `beri_pilihan` ditolak dengan `toko_sudah_aktif` kalau toko sudah `aktif`.
+- Tidak ada alat untuk membuka toko.
+
+Alat kedua agen yang gagal mengembalikan `{ error: { code, message } }` ke model supaya agen bisa mencari jalan lain. Kodenya memakai daftar di bagian Endpoint.
 
 ## Fungsi antarmodul
 
 ```ts
 type HasilAgen = { balasan: string | null; pesananId?: string };
 
+type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "aturan" | "coba";
+
+type Kemajuan = {
+  langkah: { kunci: KunciLangkah; selesai: boolean; dilewati: boolean }[];
+  berikutnya: KunciLangkah | null;
+  siap_dibuka: boolean;
+};
+
+type HasilPendamping = { balasan: string; pilihan: string[]; tersimpan: string[] };
+
 jalankanAgen(input: { pelangganId: string; pesan: string }): Promise<HasilAgen>;
+jalankanPendamping(input: { tokoId: string; pesan: string }): Promise<HasilPendamping>;
+hitungKemajuan(tokoId: string): Promise<Kemajuan>;
 kirimPesan(input: { pelangganId: string; isi: string }): Promise<void>;
 kirimNota(pesananId: string): Promise<void>;
 kirimPenolakan(pesananId: string): Promise<void>;
@@ -156,40 +298,51 @@ kirimPenolakan(pesananId: string): Promise<void>;
 
 | Fungsi | Diekspor dari |
 | --- | --- |
-| `jalankanAgen` | `lib/agen/index.ts` |
+| `jalankanAgen`, `jalankanPendamping`, `hitungKemajuan` | `lib/agen/index.ts` |
 | `kirimPesan`, `kirimNota`, `kirimPenolakan` | `lib/whatsapp/index.ts` |
 
-Urutan satu pesan masuk:
+Urutan satu pesan pelanggan:
 
-1. Webhook atau `/api/coba` menyimpan pesan `masuk` ke tabel `pesan`.
+1. Webhook atau chat web menyimpan pesan `masuk` ke tabel `pesan`.
 2. Pemanggil menjalankan `jalankanAgen`. Fungsi ini tidak menyimpan pesan dan tidak mengirim apa pun.
 3. Kalau `balasan` berisi teks, pemanggil menjalankan `kirimPesan`, yang mengirim sekaligus menyimpan pesan `keluar`.
 
-Selama `perlu_dibalas` bernilai `true`, `jalankanAgen` mengembalikan `balasan: null` supaya agen tidak menyela pemilik. Nilainya kembali `false` setelah pemilik membalas.
+Selama `perlu_dibalas` bernilai `true`, `jalankanAgen` mengembalikan `balasan: null` supaya agen tidak menyela penjual. Nilainya kembali `false` setelah penjual membalas.
 
-Pelanggan dengan kanal `simulator` memakai fungsi yang sama. Pesannya hanya disimpan ke tabel `pesan`, tidak dikirim ke WhatsApp.
+Pelanggan dengan kanal `web` dan `uji` memakai fungsi yang sama. Pesannya hanya disimpan ke tabel `pesan`, tidak dikirim ke WhatsApp.
+
+`jalankanPendamping` juga tidak menyimpan percakapan. `/api/pendamping` yang menyimpan pesan penjual dan balasannya.
 
 ## Endpoint
 
-Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." } }`.
+Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." } }`. `message` ditulis dalam bahasa yang bisa langsung ditampilkan ke penjual atau pelanggan.
 
 | Kode HTTP | `code` |
 | --- | --- |
 | 400 | `masukan_tidak_valid` |
 | 401 | `belum_login` |
-| 404 | `tidak_ditemukan` |
-| 409 | `stok_kurang`, `status_tidak_sesuai` |
+| 404 | `tidak_ditemukan`, termasuk data milik toko lain dan toko yang belum dibuka |
+| 409 | `stok_kurang`, `tanggal_terlalu_dekat`, `tanggal_tutup`, `tanggal_penuh`, `status_tidak_sesuai`, `persiapan_belum_lengkap`, `toko_sudah_aktif` |
 | 429 | `terlalu_sering` |
 
-### Pemilik
+### Penjual
 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
+| `GET /api/toko-saya` | | `Toko` |
+| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian` | `Toko` |
+| `POST /api/toko-saya/buka` | | `Toko` |
+| `GET /api/pendamping` | | `Pendampingan` |
+| `POST /api/pendamping` | `{ pesan }` | `Pendampingan` |
+| `GET /api/pengetahuan` | | `Pengetahuan[]` |
+| `PUT /api/pengetahuan` | `{ topik, isi }` | `Pengetahuan` |
+| `DELETE /api/pengetahuan/[id]` | | `Pengetahuan` |
 | `GET /api/produk` | | `Produk[]`, termasuk yang nonaktif |
-| `POST /api/produk` | Kolom `produk` tanpa `id` | `Produk` |
-| `PATCH /api/produk/[id]` | Sebagian kolom `produk` | `Produk` |
+| `POST /api/produk` | Kolom `produk` tanpa `id`, `toko_id`, dan `foto_url` | `Produk` |
+| `PATCH /api/produk/[id]` | Sebagian kolom yang sama | `Produk` |
 | `DELETE /api/produk/[id]` | | `Produk` |
-| `GET /api/pesanan?status=&jenis=&tanggal=` | | `PesananRingkas[]`, tanpa `draf` |
+| `POST /api/produk/[id]/foto` | `multipart/form-data` dengan `foto` | `Produk` |
+| `GET /api/pesanan?status=&tanggal=` | | `PesananRingkas[]`, tanpa `draf` |
 | `GET /api/pesanan/[id]` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/setujui` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/tolak` | `{ alasan }` | `PesananDetail` |
@@ -202,25 +355,49 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `DELETE /api/tanggal-tutup?tanggal=` | | `TanggalTutup` |
 | `GET /api/ringkasan?dari=&sampai=` | | `Ringkasan` |
 
-Filter `tanggal` pada daftar pesanan mengacu ke `tanggal_ambil`.
+- Filter `tanggal` pada daftar pesanan mengacu ke `tanggal_ambil`.
+- Foto berupa JPG, PNG, atau WebP, paling besar 4 MB. Browser mengecilkannya dulu sebelum mengunggah.
+- `GET /api/pendamping` untuk toko yang belum pernah chat mengembalikan satu pesan sapaan dari agen.
 
 ### Publik
 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
-| `GET /api/katalog` | | `Produk[]` yang aktif |
-| `GET /api/coba` | | `Pesan[]` sesi ini |
-| `POST /api/coba` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
+| `GET /api/toko/[slug]` | | `Katalog` |
+| `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
+| `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |
 
-Sesi simulator disimpan di cookie `httpOnly`. Endpoint webhook mengikuti format respons Meta, bukan format `data` di atas.
+- Selama toko masih `persiapan`, tiga endpoint `/api/toko/[slug]` membalas `404` kecuali untuk penjualnya sendiri.
+- Penjual yang membuka chat tokonya sendiri tercatat sebagai kanal `uji`, pengunjung lain sebagai `web`.
+- Sesi chat web disimpan di cookie `httpOnly`, terpisah per toko.
+- Webhook menentukan toko dari `phone_number_id` di payload dan mengikuti format respons Meta, bukan format `data` di atas.
+
+### Halaman
+
+| Alamat | Isi |
+| --- | --- |
+| `/` | Halaman depan untuk penjual |
+| `/daftar`, `/masuk` | Akun penjual |
+| `/mulai` | Chat dengan agen pendamping, periksa, dan buka toko |
+| `/dashboard` | Semua layar penjual setelah toko dibuka |
+| `/toko/[slug]` | Katalog toko |
+| `/toko/[slug]/chat` | Chat pelanggan dengan agen toko |
+| `/nota/[token]` | Nota pesanan |
 
 ### Bentuk data
 
 ```ts
+type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
+
+type Katalog = {
+  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp">;
+  produk: Produk[];
+};
+
 type PesananRingkas = Pesanan & {
-  pelanggan: { id: string; nama: string | null; kanal: "whatsapp" | "simulator" };
+  pelanggan: { id: string; nama: string | null; kanal: "whatsapp" | "web" | "uji" };
   jumlah_item: number;
 };
 
@@ -241,7 +418,7 @@ type Ringkasan = {
 };
 ```
 
-`Produk`, `Pelanggan`, `Pesan`, `Pesanan`, `PesananItem`, `JejakAgen`, dan `TanggalTutup` berisi semua kolom tabelnya. Ringkasan hanya menghitung pesanan `disetujui` dan `selesai`, dikelompokkan menurut `diputuskan_pada` dalam WIB.
+`Toko`, `Pengetahuan`, `Produk`, `Pelanggan`, `Pesan`, `Pesanan`, `PesananItem`, `PesanPendamping`, `JejakAgen`, dan `TanggalTutup` berisi semua kolom tabelnya. `Katalog` hanya memuat produk aktif. Ringkasan hanya menghitung pesanan `disetujui` dan `selesai`, dikelompokkan menurut `diputuskan_pada` dalam WIB.
 
 ## Environment variable
 
@@ -251,9 +428,9 @@ type Ringkasan = {
 | `SUPABASE_SERVICE_ROLE_KEY` | Akses database dari server |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Model utama |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Model cadangan |
-| `WA_ACCESS_TOKEN`, `WA_PHONE_NUMBER_ID` | Mengirim pesan |
+| `WA_ACCESS_TOKEN` | Mengirim pesan dari nomor toko demo |
 | `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Memeriksa webhook |
-| `APP_URL` | Tautan nota |
+| `APP_URL` | Tautan nota dan katalog |
 
 Selain yang berawalan `NEXT_PUBLIC_`, semuanya hanya boleh dibaca di server.
 
@@ -261,7 +438,7 @@ Selain yang berawalan `NEXT_PUBLIC_`, semuanya hanya boleh dibaca di server.
 
 | Folder | Pemilik |
 | --- | --- |
-| `app/dashboard`, `app/masuk`, `app/layout.tsx`, `app/globals.css`, `app/page.tsx`, `components/ui` | Tugas 1, dashboard |
-| `app/api` selain `coba` dan `whatsapp`, `lib/db`, `lib/tipe.ts`, `supabase`, `package.json`, file konfigurasi, `README.md`, `docs` | Tugas 2, backend |
-| `lib/agen` | Tugas 3, agen AI |
-| `lib/whatsapp`, `app/api/whatsapp`, `app/api/coba`, `app/coba`, `app/katalog`, `app/nota` | Tugas 4, WhatsApp dan pelanggan |
+| `app/daftar`, `app/masuk`, `app/mulai`, `app/dashboard`, `app/layout.tsx`, `app/globals.css`, `components/ui` | Tugas 1, halaman penjual |
+| `app/api` selain yang disebut di tugas 3 dan 4, `lib/db`, `lib/tipe.ts`, `supabase`, `package.json`, file konfigurasi, `README.md`, `docs` | Tugas 2, backend |
+| `lib/agen`, `app/api/pendamping` | Tugas 3, agen AI |
+| `lib/whatsapp`, `app/api/whatsapp`, `app/api/toko/[slug]/chat`, `app/toko`, `app/nota`, `app/page.tsx` | Tugas 4, WhatsApp dan pelanggan |
