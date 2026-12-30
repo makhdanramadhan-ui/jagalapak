@@ -1,0 +1,15 @@
+import { expect, it } from "vitest";
+import { pilihanBawaan } from "../pilihan-bawaan";
+
+it.each([
+  ["Paling cepat dipesan berapa hari sebelumnya, Kak?", "Hari itu juga"],
+  ["Brownies sudah saya simpan. Ada kue lain?", "Tambah kue lain"],
+  ["Kuenya sudah jadi atau dibuat setelah dipesan?", "Sudah jadi"],
+  ["Pembeli perlu bayar DP dulu, Kak?", "Bayar DP dulu"],
+])("memberi tombol untuk: %s", (balasan, pertama) => {
+  expect(pilihanBawaan(balasan)[0]).toBe(pertama);
+});
+
+it("tidak memberi tombol untuk pertanyaan bebas", () => {
+  expect(pilihanBawaan("Ada kue lain sudah saya catat. Nama usahanya apa?")).toEqual([]);
+});

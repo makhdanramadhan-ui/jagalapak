@@ -1,7 +1,11 @@
 import { fileURLToPath } from "node:url";
+import { loadEnv } from "vite";
 import { defineConfig } from "vitest/config";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
-  test: { include: ["lib/**/*.test.ts"] },
-});
+  test:
+    mode === "model"
+      ? { include: ["lib/**/*.model.ts"], env: loadEnv("", process.cwd(), ""), testTimeout: 120_000, fileParallelism: false }
+      : { include: ["lib/**/*.test.ts"] },
+}));

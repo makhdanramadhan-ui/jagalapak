@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GalatAlat } from "./galat";
+import { klaimTanpaAlat, type AturanKlaim } from "./klaim";
 import {
   ModelTidakTersedia,
   panggilModel,
@@ -54,6 +55,14 @@ function galatUntukModel(galat: unknown): { error: { code: string; message: stri
   throw galat;
 }
 
+function berhasil(hasil: unknown): boolean {
+  return !(typeof hasil === "object" && hasil !== null && "error" in hasil);
+}
+
+function pesanKoreksi(alat: string): string {
+  return `[Pemeriksaan otomatis, bukan pesan dari lawan bicara] Balasanmu menyebut sesuatu sudah dilakukan, padahal ${alat} belum dipanggil di giliran ini. Ucapan saja tidak mengubah apa pun. Kalau memang harus dilakukan sekarang, panggil alatnya lalu balas lagi. Kalau yang kamu maksud sudah tercatat sebelumnya atau belum waktunya, tulis ulang balasannya dengan tepat. Jangan menyebut pemeriksaan ini.`;
+}
+
 async function jalankanPanggilan(panggilan: PanggilanAlat, daftarAlat: Alat[]): Promise<CatatanAlat> {
   const mulai = performance.now();
   const { name, arguments: teks } = panggilan.function;
@@ -76,6 +85,7 @@ export async function jalankanPutaran(input: {
   riwayat: PesanModel[];
   pesan: string;
   alat: Alat[];
+  aturanKlaim: AturanKlaim[];
   catat: (catatan: CatatanAlat) => Promise<void>;
 }): Promise<HasilPutaran> {
   const definisi = input.alat.map(definisiAlat);
@@ -84,6 +94,8 @@ export async function jalankanPutaran(input: {
     ...input.riwayat,
     { role: "user", content: input.pesan },
   ];
+  const alatBerhasil = new Set<string>();
+  let sudahDikoreksi = false;
   let penyedia = input.penyedia;
 
   for (let langkah = 0; langkah < BATAS_LANGKAH; langkah += 1) {
@@ -98,13 +110,21 @@ export async function jalankanPutaran(input: {
     penyedia = penyedia.slice(penyedia.indexOf(balasan.penyedia));
 
     if (balasan.panggilan.length === 0) {
-      if (balasan.isi) return { status: "selesai", balasan: balasan.isi };
+      if (!balasan.isi) continue;
+      const alatTerlewat = sudahDikoreksi ? null : klaimTanpaAlat(balasan.isi, alatBerhasil, input.aturanKlaim);
+      if (!alatTerlewat) return { status: "selesai", balasan: balasan.isi };
+      sudahDikoreksi = true;
+      pesan.push(
+        { role: "assistant", content: balasan.isi },
+        { role: "user", content: pesanKoreksi(alatTerlewat) },
+      );
       continue;
     }
 
     pesan.push({ role: "assistant", content: balasan.isi, tool_calls: balasan.panggilan });
     for (const panggilan of balasan.panggilan) {
       const catatan = await jalankanPanggilan(panggilan, input.alat);
+      if (berhasil(catatan.hasil)) alatBerhasil.add(catatan.alat);
       await input.catat(catatan);
       pesan.push({ role: "tool", tool_call_id: panggilan.id, content: JSON.stringify(catatan.hasil) });
     }

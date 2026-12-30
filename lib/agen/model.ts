@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const BATAS_WAKTU_MS = 25_000;
+const BATAS_WAKTU_MS = 12_000;
 
 export type Penyedia = {
   nama: string;
@@ -52,26 +52,29 @@ export class ModelTidakTersedia extends Error {
 }
 
 export function penyediaDariEnv(env: NodeJS.ProcessEnv = process.env): Penyedia[] {
-  const daftar: Penyedia[] = [];
-  if (env.GEMINI_API_KEY && env.GEMINI_MODEL) {
-    daftar.push({
-      nama: "gemini",
-      url: "https://generativelanguage.googleapis.com/v1beta/openai",
-      kunci: env.GEMINI_API_KEY,
-      model: env.GEMINI_MODEL,
-      simpanJejakPikir: true,
-    });
-  }
-  if (env.GROQ_API_KEY && env.GROQ_MODEL) {
-    daftar.push({
-      nama: "groq",
-      url: "https://api.groq.com/openai/v1",
-      kunci: env.GROQ_API_KEY,
-      model: env.GROQ_MODEL,
-      simpanJejakPikir: false,
-    });
-  }
-  return daftar;
+  const susun = (nama: string, url: string, kunci: string | undefined, model = "", simpanJejakPikir = false) =>
+    kunci
+      ? model
+          .split(",")
+          .map((m) => m.trim())
+          .filter(Boolean)
+          .map((m) => ({ nama, url, kunci, model: m, simpanJejakPikir }))
+      : [];
+
+  return [
+    ...susun(
+      "gemini",
+      "https://generativelanguage.googleapis.com/v1beta/openai",
+      env.GEMINI_API_KEY,
+      env.GEMINI_MODEL,
+      true,
+    ),
+    ...susun("groq", "https://api.groq.com/openai/v1", env.GROQ_API_KEY, env.GROQ_MODEL),
+  ];
+}
+
+function hanyaHurufLatin(teks: string): string {
+  return teks.replace(/[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]/gu, "").trim();
 }
 
 function sesuaikanPesan(pesan: PesanModel[], penyedia: Penyedia): PesanModel[] {
@@ -106,7 +109,7 @@ async function panggilPenyedia(
   if (!respons.ok) throw new Error(`HTTP ${respons.status}`);
 
   const { message } = skemaBalasan.parse(await respons.json()).choices[0];
-  return { isi: message.content?.trim() ?? "", panggilan: message.tool_calls ?? [], penyedia };
+  return { isi: hanyaHurufLatin(message.content ?? ""), panggilan: message.tool_calls ?? [], penyedia };
 }
 
 export async function panggilModel(
@@ -119,7 +122,7 @@ export async function panggilModel(
     try {
       return await panggilPenyedia(penyedia, pesan, alat);
     } catch (galat) {
-      penyebab.push(`${penyedia.nama}: ${galat instanceof Error ? galat.message : String(galat)}`);
+      penyebab.push(`${penyedia.model}: ${galat instanceof Error ? galat.message : String(galat)}`);
     }
   }
   throw new ModelTidakTersedia(penyebab);

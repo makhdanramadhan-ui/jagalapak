@@ -24,6 +24,12 @@ export function namaTanggal(tanggal: string): string {
   return new Date(tanggal).toLocaleDateString("id-ID", { dateStyle: "full", timeZone: "UTC" });
 }
 
+export const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
+
+export function hariDari(tanggal: string): (typeof NAMA_HARI)[number] {
+  return NAMA_HARI[new Date(tanggal).getUTCDay()];
+}
+
 export function batasCari(tanggal: string): string {
   return tambahHari(tanggal, BATAS_CARI_HARI);
 }
