@@ -1,0 +1,154 @@
+export type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "aturan" | "coba";
+export type CaraJual = "siap" | "preorder";
+export type Kanal = "whatsapp" | "web" | "uji";
+export type StatusPesanan = "draf" | "menunggu" | "disetujui" | "ditolak" | "dibatalkan" | "selesai";
+
+export type Toko = {
+  id: string;
+  pemilik_id: string;
+  nama: string | null;
+  slug: string | null;
+  deskripsi: string;
+  alamat: string;
+  jam_buka: string;
+  gaya_bahasa: "santai" | "sopan";
+  warna: "cokelat" | "merah" | "hijau" | "biru";
+  minimal_hari_pesan: number | null;
+  kapasitas_harian: number | null;
+  status: "persiapan" | "aktif";
+  langkah_dilewati: KunciLangkah[];
+  wa_phone_number_id: string | null;
+  nomor_whatsapp: string | null;
+};
+
+export type Pengetahuan = {
+  id: string;
+  toko_id: string;
+  topik: string;
+  isi: string;
+};
+
+export type Produk = {
+  id: string;
+  toko_id: string;
+  nama: string;
+  deskripsi: string;
+  harga: number;
+  cara_jual: CaraJual;
+  stok: number;
+  detail_wajib: string[];
+  foto_url: string | null;
+  aktif: boolean;
+};
+
+export type Pelanggan = {
+  id: string;
+  toko_id: string;
+  kanal: Kanal;
+  id_kanal: string;
+  nama: string | null;
+  perlu_dibalas: boolean;
+};
+
+export type Pesan = {
+  id: string;
+  pelanggan_id: string;
+  arah: "masuk" | "keluar";
+  isi: string;
+  wa_message_id: string | null;
+  status_kirim: "diterima" | "terkirim" | "gagal";
+  dibuat_pada: string;
+};
+
+export type Pesanan = {
+  id: string;
+  toko_id: string;
+  kode: string;
+  pelanggan_id: string;
+  status: StatusPesanan;
+  tanggal_ambil: string;
+  total: number;
+  catatan: string | null;
+  alasan_tolak: string | null;
+  token_nota: string;
+  nota_terkirim: boolean;
+  dibuat_pada: string;
+  diputuskan_pada: string | null;
+};
+
+export type PesananItem = {
+  id: string;
+  pesanan_id: string;
+  produk_id: string;
+  nama_produk: string;
+  harga_satuan: number;
+  cara_jual: CaraJual;
+  jumlah: number;
+  detail: Record<string, string>;
+};
+
+export type TanggalTutup = {
+  toko_id: string;
+  tanggal: string;
+  alasan: string | null;
+};
+
+export type PesanPendamping = {
+  id: string;
+  toko_id: string;
+  dari: "penjual" | "agen";
+  isi: string;
+  pilihan: string[];
+  tersimpan: string[];
+  dibuat_pada: string;
+};
+
+export type JejakAgen = {
+  id: string;
+  toko_id: string;
+  agen: "toko" | "pendamping";
+  pelanggan_id: string | null;
+  pesanan_id: string | null;
+  alat: string;
+  masukan: unknown;
+  hasil: unknown;
+  durasi_ms: number;
+  dibuat_pada: string;
+};
+
+export type Kemajuan = {
+  langkah: { kunci: KunciLangkah; selesai: boolean; dilewati: boolean }[];
+  berikutnya: KunciLangkah | null;
+  siap_dibuka: boolean;
+};
+
+export type HasilAgen = { balasan: string | null; pesananId?: string };
+export type HasilPendamping = { balasan: string; pilihan: string[]; tersimpan: string[] };
+
+export type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
+
+export type Katalog = {
+  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp">;
+  produk: Produk[];
+};
+
+export type PesananRingkas = Pesanan & {
+  pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
+  jumlah_item: number;
+};
+
+export type PesananDetail = Pesanan & {
+  pelanggan: Pelanggan;
+  item: PesananItem[];
+  pesan: Pesan[];
+  jejak: JejakAgen[];
+};
+
+export type Percakapan = { pelanggan: Pelanggan; pesan: Pesan[] };
+
+export type Ringkasan = {
+  total_penjualan: number;
+  jumlah_pesanan: number;
+  harian: { tanggal: string; total: number; jumlah_pesanan: number }[];
+  terlaris: { produk_id: string; nama_produk: string; jumlah: number }[];
+};
