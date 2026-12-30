@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dampingiPenjual } from "../agen-pendamping";
 import { layaniPelanggan } from "../agen-toko";
 import type { Penyedia } from "../model";
-import { isiMemori, pelangganContoh, penyimpananMemori, pesananContoh, produkContoh, tokoContoh } from "./penyimpanan-memori";
+import { isiMemori, pelangganContoh, penyimpananMemori, pesanContoh, pesananContoh, produkContoh, tokoContoh } from "./penyimpanan-memori";
 
 const gemini: Penyedia = { nama: "gemini", url: "https://gemini.uji", kunci: "a", model: "g", simpanJejakPikir: true };
 const groq: Penyedia = { nama: "groq", url: "https://groq.uji", kunci: "b", model: "q", simpanJejakPikir: false };
@@ -44,31 +44,60 @@ describe("agen toko", () => {
   it("diam selama chat menunggu balasan penjual", async () => {
     naskah = berurutan({ teks: "halo" });
     const isi = isiMemori({ pelanggan: [pelangganContoh({ perlu_dibalas: true })] });
-    const hasil = await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
     expect(hasil.balasan).toBeNull();
     expect(permintaan).toHaveLength(0);
   });
 
   it("mencatat jejak dan tidak menggandakan pesan terakhir", async () => {
-    naskah = berurutan({ alat: ["cari_produk", { kata_kunci: "brownies" }] }, { teks: "Ada, Kak." });
+    naskah = berurutan({ alat: ["cek_stok", { produk_id: "Brownies", jumlah: 1 }] }, { teks: "Ada, Kak." });
     const isi = isiMemori({
       produk: [produkContoh()],
-      pesan: [
-        {
-          id: "1",
-          pelanggan_id: "pelanggan-a",
-          arah: "masuk",
-          isi: input.pesan,
-          wa_message_id: null,
-          status_kirim: "diterima",
-          dibuat_pada: "",
-        },
-      ],
+      pesan: [pesanContoh({ isi: input.pesan })],
     });
-    const hasil = await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
     expect(hasil.balasan).toBe("Ada, Kak.");
-    expect(isi.jejak).toMatchObject([{ agen: "toko", alat: "cari_produk", pelanggan_id: "pelanggan-a" }]);
+    expect(isi.jejak).toMatchObject([{ agen: "toko", alat: "cek_stok", pelanggan_id: "pelanggan-a" }]);
     expect(permintaan[0].body.messages.filter((p) => p.role === "user")).toHaveLength(1);
+  });
+
+  it("menggabungkan chat beruntun menjadi satu balasan", async () => {
+    naskah = berurutan({ teks: "Siap Kak." });
+    const isi = isiMemori({ pesan: [pesanContoh({ arah: "keluar", isi: "Ada yang bisa dibantu?" })] });
+    const kirim = (pesan: string) => {
+      isi.pesan.push(pesanContoh({ isi: pesan }));
+      return layaniPelanggan(
+        { penyimpanan: penyimpananMemori(isi), penyedia: [gemini], jedaMs: 60 },
+        { pelangganId: "pelanggan-a", pesan },
+      );
+    };
+    const jawaban: Promise<{ balasan: string | null }>[] = [];
+    for (const pesan of ["kak", "brownies ada ga", "eh 2 deng"]) {
+      jawaban.push(kirim(pesan));
+      await new Promise((lanjut) => setTimeout(lanjut, 15));
+    }
+    expect((await Promise.all(jawaban)).map((j) => j.balasan)).toEqual([null, null, "Siap Kak."]);
+    expect(permintaan).toHaveLength(1);
+    expect(permintaan[0].body.messages.at(-1)?.content).toBe("kak\nbrownies ada ga\neh 2 deng");
+  });
+
+  it.each([
+    [30, 1, false],
+    [31, 0, true],
+  ])("dengan %i chat dalam sejam memanggil model %i kali", async (jumlah, dipanggil, diteruskan) => {
+    naskah = berurutan({ teks: "Ada, Kak." });
+    const lama = pesanContoh({ dibuat_pada: "2027-01-04T01:00:00.000Z" });
+    const isi = isiMemori({
+      pesan: [lama, ...Array.from({ length: jumlah }, () => pesanContoh({ isi: input.pesan }))],
+    });
+    const sekarang = new Date("2027-01-04T03:30:00Z");
+    const hasil = await layaniPelanggan(
+      { penyimpanan: penyimpananMemori(isi), penyedia: [gemini], sekarang, jedaMs: 0 },
+      input,
+    );
+    expect(permintaan).toHaveLength(dipanggil);
+    expect(isi.pelanggan[0].perlu_dibalas).toBe(diteruskan);
+    expect(hasil.balasan?.includes("owner")).toBe(diteruskan);
   });
 
   it("pindah ke Groq di tengah jalan tanpa membawa data khusus Gemini", async () => {
@@ -76,10 +105,10 @@ describe("agen toko", () => {
     naskah = (url) => {
       if (url.startsWith(groq.url)) return { teks: "Ada, Kak." };
       panggilanGemini += 1;
-      return panggilanGemini === 1 ? { alat: ["cari_produk", { kata_kunci: "" }] } : 429;
+      return panggilanGemini === 1 ? { alat: ["cek_stok", { produk_id: "Brownies", jumlah: 1 }] } : 429;
     };
     const isi = isiMemori({ produk: [produkContoh()] });
-    const hasil = await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini, groq] }, input);
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini, groq] }, input);
     expect(hasil.balasan).toBe("Ada, Kak.");
     expect(JSON.stringify(permintaan[1].body)).toContain("thought_signature");
     expect(permintaan.at(-1)!.url).toContain(groq.url);
@@ -88,12 +117,12 @@ describe("agen toko", () => {
 
   it.each([
     ["semua model gagal", () => 500 as Balasan],
-    ["agen berputar terus", () => ({ alat: ["cari_produk", { kata_kunci: "" }] }) as Balasan],
+    ["agen berputar terus", () => ({ alat: ["cek_stok", { produk_id: "Brownies", jumlah: 1 }] }) as Balasan],
   ])("meneruskan ke penjual kalau %s", async (_, naskahnya) => {
     naskah = naskahnya;
     const isi = isiMemori();
-    const hasil = await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini, groq] }, input);
-    expect(hasil.balasan).toContain("teruskan");
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini, groq] }, input);
+    expect(hasil.balasan).toContain("owner");
     expect(isi.pelanggan[0].perlu_dibalas).toBe(true);
     expect(permintaan.length).toBeLessThanOrEqual(6);
   });
@@ -107,15 +136,26 @@ describe("agen toko", () => {
     );
     const isi = isiMemori({ pesanan: [draf] });
     const sekarang = new Date("2027-01-04T03:00:00Z");
-    await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini], sekarang }, input);
+    await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini], sekarang }, input);
     expect(draf.status).toBe("menunggu");
     expect(permintaan).toHaveLength(3);
+  });
+
+  it("mencoba lagi sebelum menyerah kalau semua model sedang penuh", async () => {
+    naskah = berurutan(503, 429, { teks: "Ada, Kak." });
+    const isi = isiMemori();
+    const hasil = await layaniPelanggan(
+      { jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini, groq] },
+      input,
+    );
+    expect(hasil.balasan).toBe("Ada, Kak.");
+    expect(isi.pelanggan[0].perlu_dibalas).toBe(false);
   });
 
   it("memberi tahu model kalau argumen atau nama alat salah, lalu lanjut", async () => {
     naskah = berurutan({ alat: ["setujui_pesanan", {}] }, { alat: ["cek_stok", { jumlah: 0 }] }, { teks: "Maaf Kak." });
     const isi = isiMemori();
-    const hasil = await layaniPelanggan({ penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
     expect(hasil.balasan).toBe("Maaf Kak.");
     expect(isi.jejak.map((j) => (j.hasil as { error: { code: string } }).error.code)).toEqual([
       "tidak_ditemukan",
@@ -131,7 +171,7 @@ describe("agen pendamping", () => {
     naskah = berurutan(
       { alat: ["simpan_profil", { nama: "Dapur Rani" }] },
       { alat: ["beri_pilihan", { pilihan: ["Brownies", "Bolu"] }] },
-      { teks: "Kue apa yang paling laku?" },
+      { teks: "Kue apa yang paling laku?\n\nTombol: Brownies; Bolu" },
     );
     const isi = isiPersiapan();
     const hasil = await dampingiPenjual(

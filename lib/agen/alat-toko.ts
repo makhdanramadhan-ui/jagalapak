@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Pelanggan, Produk, Toko } from "@/lib/tipe";
-import { slugDariNama } from "./format";
+import { temukanProduk } from "./cari-produk";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { ItemBaru, Penyimpanan, PesananBerisi } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
@@ -53,8 +53,8 @@ function cocokkanProduk(produk: Produk[], kataKunci: string): Produk[] {
 }
 
 function ambilProduk(produk: Produk[], id: string): Produk {
-  const ketemu = produk.find((p) => p.id === id) ?? produk.find((p) => slugDariNama(p.nama) === slugDariNama(id));
-  if (!ketemu) throw new GalatAlat("tidak_ditemukan", `Produk ${id} tidak ada di toko ini. Pakai id dari cari_produk.`);
+  const ketemu = temukanProduk(produk, id);
+  if (!ketemu) throw new GalatAlat("tidak_ditemukan", `Produk ${id} tidak ada di toko ini. Pakai id dari DAFTAR KUE.`);
   return ketemu;
 }
 

@@ -29,6 +29,7 @@ export interface Penyimpanan {
   jadwal(tokoId: string, dari: string, sampai: string): Promise<Jadwal>;
 
   riwayatPelanggan(pelangganId: string, batas: number): Promise<Pesan[]>;
+  hitungPesanMasuk(pelangganId: string, sejak: string): Promise<number>;
   pesananPelanggan(pelangganId: string, batas: number): Promise<PesananBerisi[]>;
   simpanDraf(draf: DrafBaru): Promise<PesananBerisi>;
   ubahStatusPesanan(pesananId: string, dari: StatusPesanan[], ke: StatusPesanan): Promise<boolean>;

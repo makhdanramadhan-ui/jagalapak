@@ -93,6 +93,17 @@ export function penyimpananSupabase(): Penyimpanan {
       return pesan.reverse();
     },
 
+    async hitungPesanMasuk(pelangganId, sejak) {
+      const { count, error } = await db
+        .from("pesan")
+        .select("id", { count: "exact", head: true })
+        .eq("pelanggan_id", pelangganId)
+        .eq("arah", "masuk")
+        .gte("dibuat_pada", sejak);
+      if (error || count === null) throw new Error(`Menghitung pesan: ${error?.message ?? "jumlah kosong"}`);
+      return count;
+    },
+
     async pesananPelanggan(pelangganId, batas) {
       return wajib(
         await db

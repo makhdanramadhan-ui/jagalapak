@@ -3,6 +3,7 @@ import { pilihanBawaan } from "../pilihan-bawaan";
 
 it.each([
   ["Paling cepat dipesan berapa hari sebelumnya, Kak?", "Hari itu juga"],
+  ["Misalnya H-1 atau hari itu juga. Jadi, pelanggan harus pesan kapan?", "Hari itu juga"],
   ["Brownies sudah saya simpan. Ada kue lain?", "Tambah kue lain"],
   ["Kuenya sudah jadi atau dibuat setelah dipesan?", "Sudah jadi"],
   ["Pembeli perlu bayar DP dulu, Kak?", "Bayar DP dulu"],

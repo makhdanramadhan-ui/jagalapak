@@ -1,6 +1,9 @@
+import { setTimeout as tunggu } from "node:timers/promises";
 import { z } from "zod";
 
 const BATAS_WAKTU_MS = 12_000;
+const BATAS_PERCOBAAN = 2;
+const JEDA_COBA_LAGI_MS = 2_000;
 
 export type Penyedia = {
   nama: string;
@@ -118,11 +121,14 @@ export async function panggilModel(
   alat: DefinisiAlat[],
 ): Promise<BalasanModel> {
   const penyebab: string[] = [];
-  for (const penyedia of daftarPenyedia) {
-    try {
-      return await panggilPenyedia(penyedia, pesan, alat);
-    } catch (galat) {
-      penyebab.push(`${penyedia.model}: ${galat instanceof Error ? galat.message : String(galat)}`);
+  for (let percobaan = 0; percobaan < BATAS_PERCOBAAN; percobaan += 1) {
+    if (percobaan > 0) await tunggu(JEDA_COBA_LAGI_MS);
+    for (const penyedia of daftarPenyedia) {
+      try {
+        return await panggilPenyedia(penyedia, pesan, alat);
+      } catch (galat) {
+        penyebab.push(`${penyedia.model}: ${galat instanceof Error ? galat.message : String(galat)}`);
+      }
     }
   }
   throw new ModelTidakTersedia(penyebab);

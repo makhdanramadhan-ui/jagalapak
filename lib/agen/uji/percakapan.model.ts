@@ -61,11 +61,12 @@ function tokoBuka(ubah: Partial<IsiMemori> = {}) {
       dibuat_pada: "",
     });
 
-  async function chat(pesan: string) {
+  async function chat(...beruntun: string[]) {
     const mulai = isi.jejak.length;
-    catat("masuk", pesan);
-    const { balasan } = await layaniPelanggan({ penyimpanan, penyedia, sekarang: SEKARANG }, { pelangganId: "pelanggan-a", pesan });
-    console.log(`Pelanggan: ${pesan}\n${tulisJejak(isi, mulai)}\nAgen: ${balasan}\n`);
+    beruntun.forEach((teks) => catat("masuk", teks));
+    const pesan = beruntun[beruntun.length - 1];
+    const { balasan } = await layaniPelanggan({ penyimpanan, penyedia, sekarang: SEKARANG, jedaMs: 0 }, { pelangganId: "pelanggan-a", pesan });
+    console.log(`Pelanggan: ${beruntun.join(" / ")}\n${tulisJejak(isi, mulai)}\nAgen: ${balasan}\n`);
     await tunggu(JEDA_MS);
     if (balasan) catat("keluar", balasan);
     return balasan ?? "";
@@ -118,6 +119,13 @@ describe("agen toko", () => {
     expect(isi.pesanan[0].status).toBe("menunggu");
   });
 
+  it("membalas sekali untuk chat beruntun dan memakai jumlah terakhir", async () => {
+    const { isi, chat } = tokoBuka();
+    await chat("kak", "mau pesen", "brownies ada ga", "3 ya", "eh 2 deng", "buat besok");
+    if (isi.pesanan.length === 0) await chat("iya betul");
+    expect(isi.pesanan[0]).toMatchObject({ total: 100_000, tanggal_ambil: "2027-01-05" });
+  });
+
   it("menawarkan jalan keluar saat stok kurang", async () => {
     const { isi, chat } = tokoBuka();
     const balasan = await chat("brownies 20 buat hari ini bisa?");
@@ -163,6 +171,17 @@ describe("agen pendamping", () => {
     const { isi, chat } = tokoBaru({
       toko: tokoContoh({ status: "persiapan", minimal_hari_pesan: null, kapasitas_harian: null, langkah_dilewati: ["foto"] }),
       produk: [produkContoh({ cara_jual: "preorder" })],
+      pesanPendamping: [
+        {
+          id: "p",
+          toko_id: "toko-a",
+          dari: "agen",
+          isi: "Kue paling cepat dipesan berapa hari sebelumnya, Kak?",
+          pilihan: [],
+          tersimpan: [],
+          dibuat_pada: "",
+        },
+      ],
     });
     const hasil = await chat("maksudnya gimana? gangerti");
     expect(hasil.pilihan.length).toBeGreaterThan(1);
