@@ -1,0 +1,126 @@
+import { z } from "zod";
+
+const BATAS_WAKTU_MS = 25_000;
+
+export type Penyedia = {
+  nama: string;
+  url: string;
+  kunci: string;
+  model: string;
+  simpanJejakPikir: boolean;
+};
+
+const skemaPanggilan = z.object({
+  id: z.string(),
+  type: z.literal("function").default("function"),
+  function: z.object({ name: z.string(), arguments: z.string() }),
+  extra_content: z.unknown().optional(),
+});
+
+const skemaBalasan = z.object({
+  choices: z
+    .array(
+      z.object({
+        message: z.object({
+          content: z.string().nullish(),
+          tool_calls: z.array(skemaPanggilan).nullish(),
+        }),
+      }),
+    )
+    .min(1),
+});
+
+export type PanggilanAlat = z.infer<typeof skemaPanggilan>;
+
+export type PesanModel =
+  | { role: "system" | "user"; content: string }
+  | { role: "assistant"; content: string; tool_calls?: PanggilanAlat[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export type DefinisiAlat = {
+  type: "function";
+  function: { name: string; description: string; parameters: Record<string, unknown> };
+};
+
+export type BalasanModel = { isi: string; panggilan: PanggilanAlat[]; penyedia: Penyedia };
+
+export class ModelTidakTersedia extends Error {
+  constructor(readonly penyebab: string[]) {
+    super(`Semua model gagal: ${penyebab.join("; ")}`);
+    this.name = "ModelTidakTersedia";
+  }
+}
+
+export function penyediaDariEnv(env: NodeJS.ProcessEnv = process.env): Penyedia[] {
+  const daftar: Penyedia[] = [];
+  if (env.GEMINI_API_KEY && env.GEMINI_MODEL) {
+    daftar.push({
+      nama: "gemini",
+      url: "https://generativelanguage.googleapis.com/v1beta/openai",
+      kunci: env.GEMINI_API_KEY,
+      model: env.GEMINI_MODEL,
+      simpanJejakPikir: true,
+    });
+  }
+  if (env.GROQ_API_KEY && env.GROQ_MODEL) {
+    daftar.push({
+      nama: "groq",
+      url: "https://api.groq.com/openai/v1",
+      kunci: env.GROQ_API_KEY,
+      model: env.GROQ_MODEL,
+      simpanJejakPikir: false,
+    });
+  }
+  return daftar;
+}
+
+function sesuaikanPesan(pesan: PesanModel[], penyedia: Penyedia): PesanModel[] {
+  if (penyedia.simpanJejakPikir) return pesan;
+  return pesan.map((p) =>
+    p.role === "assistant" && p.tool_calls
+      ? {
+          ...p,
+          tool_calls: p.tool_calls.map((t) => ({ id: t.id, type: t.type, function: t.function })),
+        }
+      : p,
+  );
+}
+
+async function panggilPenyedia(
+  penyedia: Penyedia,
+  pesan: PesanModel[],
+  alat: DefinisiAlat[],
+): Promise<BalasanModel> {
+  const respons = await fetch(`${penyedia.url}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${penyedia.kunci}` },
+    body: JSON.stringify({
+      model: penyedia.model,
+      messages: sesuaikanPesan(pesan, penyedia),
+      tools: alat,
+      reasoning_effort: "low",
+      stream: false,
+    }),
+    signal: AbortSignal.timeout(BATAS_WAKTU_MS),
+  });
+  if (!respons.ok) throw new Error(`HTTP ${respons.status}`);
+
+  const { message } = skemaBalasan.parse(await respons.json()).choices[0];
+  return { isi: message.content?.trim() ?? "", panggilan: message.tool_calls ?? [], penyedia };
+}
+
+export async function panggilModel(
+  daftarPenyedia: Penyedia[],
+  pesan: PesanModel[],
+  alat: DefinisiAlat[],
+): Promise<BalasanModel> {
+  const penyebab: string[] = [];
+  for (const penyedia of daftarPenyedia) {
+    try {
+      return await panggilPenyedia(penyedia, pesan, alat);
+    } catch (galat) {
+      penyebab.push(`${penyedia.nama}: ${galat instanceof Error ? galat.message : String(galat)}`);
+    }
+  }
+  throw new ModelTidakTersedia(penyebab);
+}
