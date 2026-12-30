@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Kemajuan, Toko } from "@/lib/tipe";
+import { temukanProduk } from "./cari-produk";
 import { rupiah, slugDariNama } from "./format";
 import { GalatAlat } from "./galat";
 import { LANGKAH_BOLEH_DILEWATI, susunKemajuan } from "./kemajuan";
@@ -99,9 +100,7 @@ export function buatAlatPendamping(
           );
         }
         const produk = await penyimpanan.produkAktif(tokoId);
-        const lama = masukan.produk_id
-          ? produk.find((p) => p.id === masukan.produk_id)
-          : produk.find((p) => p.nama.toLowerCase() === masukan.nama.toLowerCase());
+        const lama = temukanProduk(produk, masukan.produk_id ?? masukan.nama) ?? temukanProduk(produk, masukan.nama);
         if (masukan.produk_id && !lama) throw new GalatAlat("tidak_ditemukan", "Kue itu tidak ada di toko ini.");
 
         const tersimpan = await penyimpanan.simpanProduk(tokoId, lama?.id ?? null, {
@@ -126,9 +125,9 @@ export function buatAlatPendamping(
       skema: z.object({ produk_id: z.string() }),
       jalankan: async ({ produk_id }) => {
         await tokoPersiapan();
-        const produk = (await penyimpanan.produkAktif(tokoId)).find((p) => p.id === produk_id);
+        const produk = temukanProduk(await penyimpanan.produkAktif(tokoId), produk_id);
         if (!produk) throw new GalatAlat("tidak_ditemukan", "Kue itu tidak ada di toko ini.");
-        await penyimpanan.nonaktifkanProduk(tokoId, produk_id);
+        await penyimpanan.nonaktifkanProduk(tokoId, produk.id);
         samping.tersimpan.push(`${produk.nama} dihapus`);
         return { dihapus: true };
       },

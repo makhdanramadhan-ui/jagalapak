@@ -87,6 +87,19 @@ export function pesananContoh(ubah: Partial<PesananBerisi> = {}): PesananBerisi 
   };
 }
 
+export function pesanContoh(ubah: Partial<Pesan> = {}): Pesan {
+  return {
+    id: idBaru("pesan"),
+    pelanggan_id: "pelanggan-a",
+    arah: "masuk",
+    isi: "halo",
+    wa_message_id: null,
+    status_kirim: "diterima",
+    dibuat_pada: "2027-01-04T03:00:00.000Z",
+    ...ubah,
+  };
+}
+
 export function isiMemori(ubah: Partial<IsiMemori> = {}): IsiMemori {
   return {
     toko: tokoContoh(),
@@ -130,6 +143,8 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
       return { tutup: isi.tanggalTutup, terisi };
     },
     riwayatPelanggan: async (id, batas) => isi.pesan.filter((p) => p.pelanggan_id === id).slice(-batas),
+    hitungPesanMasuk: async (id, sejak) =>
+      isi.pesan.filter((p) => p.pelanggan_id === id && p.arah === "masuk" && p.dibuat_pada >= sejak).length,
     pesananPelanggan: async (id, batas) => isi.pesanan.filter((p) => p.pelanggan_id === id).slice(-batas).reverse(),
     simpanDraf: async ({ item, ...draf }) => {
       const barisItem = (pesananId: string) => item.map((i) => ({ ...i, id: idBaru("item"), pesanan_id: pesananId }));

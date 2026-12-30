@@ -47,6 +47,13 @@ describe("simpan_produk", () => {
     expect(isi.produk[0]).toMatchObject({ harga: 55_000, stok: 7, detail_wajib: ["rasa"] });
   });
 
+  it("mengenali id yang ditulis model dengan awalan", async () => {
+    const lama = produkContoh();
+    const { isi, panggil } = siapkan({ produk: [lama] });
+    await panggil("simpan_produk", { produk_id: `id ${lama.id}`, nama: "Brownies Kukus", harga: 45_000, cara_jual: "siap" });
+    expect(isi.produk).toMatchObject([{ id: lama.id, nama: "Brownies Kukus", harga: 45_000 }]);
+  });
+
   it("menolak harga janggal", async () => {
     const { isi, panggil } = siapkan();
     await expect(panggil("simpan_produk", { nama: "Brownies", harga: 50, cara_jual: "siap" })).rejects.toThrow("Rp50.000");

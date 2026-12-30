@@ -36,6 +36,10 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
   coba: "Ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
+function tanpaDaftarTombol(balasan: string): string {
+  return balasan.replace(/(^|[.?!]\s*)tombol\s*:.*$/gim, "$1").trim() || balasan;
+}
+
 function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string): PesanModel[] {
   const terakhir = riwayat.at(-1);
   const sebelumnya = terakhir?.dari === "penjual" && terakhir.isi === pesanBaru ? riwayat.slice(0, -1) : riwayat;
@@ -77,7 +81,7 @@ CARA BICARA
 MENYIMPAN JAWABAN
 - Yang tersimpan hanya yang kamu simpan lewat alat. Menulis "sudah saya catat" tanpa memanggil alat berarti datanya hilang.
 - Langsung simpan begitu informasinya cukup, termasuk koreksi penjual, lalu sebutkan lagi yang disimpan supaya penjual bisa mengoreksi.
-- Pahami tulisan berantakan: 50rb, 50k, gocap, dan lima puluh ribu berarti Rp50.000. Angka seperti "50" untuk harga kue ditanyakan dulu.
+- Pahami tulisan berantakan: 50rb, 50k, dan lima puluh ribu berarti Rp50.000. Istilah uang: goceng = Rp5.000, ceban = Rp10.000, gocap atau goban = Rp50.000, cepek = Rp100.000. Jadi "bolu gocap" berarti bolu seharga Rp50.000. Angka seperti "50" untuk harga kue ditanyakan dulu.
 - Kalau ada beberapa kue dalam satu pesan, simpan semuanya.
 - Jangan mengarang harga, stok, bahan, atau aturan. Kalau belum disebut, tanyakan.
 - Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah, dengan tombol.
@@ -87,13 +91,15 @@ MENYIMPAN JAWABAN
 KEADAAN SEKARANG
 ${keadaan}
 Kemajuan: ${status}
-Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
+Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan sekarang, walaupun foto, aturan, atau percobaan belum ada" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
 Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}.
 Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
 Kue:
 ${produk.map(tulisProduk).join("\n") || "- Belum ada"}
 Aturan toko:
-${pengetahuan.map((p) => `- ${p.topik}: ${p.isi}`).join("\n") || "- Belum ada"}`;
+${pengetahuan.map((p) => `- ${p.topik}: ${p.isi}`).join("\n") || "- Belum ada"}
+
+Kalau pesan terakhir penjual meminta tokonya dibuka, jangan menyimpan apa pun. Jawab dulu soal tombol Buka toko sesuai keadaan di atas, baru tawarkan langkah berikutnya.`;
 }
 
 export async function dampingiPenjual(
@@ -130,7 +136,7 @@ export async function dampingiPenjual(
   if (hasil.status === "selesai") {
     const pilihan =
       samping.pilihan.length > 0 || toko.status === "aktif" ? samping.pilihan : pilihanBawaan(hasil.balasan);
-    return { balasan: hasil.balasan, pilihan, tersimpan: samping.tersimpan };
+    return { balasan: tanpaDaftarTombol(hasil.balasan), pilihan, tersimpan: samping.tersimpan };
   }
   return {
     balasan: hasil.status === "model_gagal" ? PESAN_GANGGUAN : PESAN_BINGUNG,
