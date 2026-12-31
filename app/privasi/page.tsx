@@ -51,13 +51,13 @@ export default function HalamanPrivasi() {
           <section className="space-y-3 rounded-3xl bg-putih p-6">
             <h2 className="font-serif text-2xl">Menghapus data</h2>
             <p>
-              JagaLapak dibuat oleh tim mahasiswa untuk Tech League 2026. Untuk meminta data Anda dihapus, tulis
+              Kuelola dibuat oleh tim mahasiswa untuk Tech League 2026. Untuk meminta data Anda dihapus, tulis
               permintaan di{" "}
               <a
-                href="https://github.com/makhdanramadhan-ui/jagalapak/issues"
+                href="https://github.com/makhdanramadhan-ui/kuelola/issues"
                 className="font-semibold text-beri underline underline-offset-4"
               >
-                halaman GitHub JagaLapak
+                halaman GitHub Kuelola
               </a>{" "}
               tanpa mencantumkan data pribadi, lalu tim akan menghubungi Anda.
             </p>

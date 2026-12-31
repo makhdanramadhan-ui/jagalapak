@@ -1,4 +1,4 @@
-# Database JagaLapak
+# Database Kuelola
 
 [Migrasi awal](migrations/20261231060000_jagalapak.sql) mengikuti [kontrak tim](../docs/kontrak.md) dan desain fase 0 di commit `89909d7`. Satu transaksi membuat 10 tabel aplikasi, hak akses, trigger, fungsi, bucket foto dan publikasi Realtime. [Migrasi kedua](migrations/20270101000000_instagram_pembayaran_notifikasi.sql) menambah kanal `instagram`, cara bayar, tabel `bukti_bayar` dan `langganan_notifikasi`, serta bucket tertutup `bukti`. Aman dijalankan ulang. Data uji hanya ada di folder `uji`.
 

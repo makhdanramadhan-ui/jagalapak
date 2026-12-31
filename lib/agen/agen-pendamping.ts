@@ -11,7 +11,7 @@ import { jalankanPutaran } from "./putaran";
 const BATAS_RIWAYAT = 24;
 
 export const SAPAAN =
-  'Halo Kak! Saya asisten AI JagaLapak. Saya bantu siapkan tokonya ya, pelan-pelan saja. Nama usahanya apa? Contohnya "Kue Bunda".';
+  'Halo Kak! Saya asisten AI Kuelola. Saya bantu siapkan tokonya ya, pelan-pelan saja. Nama usahanya apa? Contohnya "Kue Bunda".';
 
 const PESAN_BINGUNG = "Maaf Kak, saya belum menangkap maksudnya. Boleh diulang pelan-pelan, satu hal dulu saja?";
 const PESAN_GANGGUAN =
@@ -76,7 +76,7 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kem
       ? "Toko SUDAH BUKA. Kamu hanya menjelaskan cara pakai. Perubahan kue, harga, stok, jadwal, pembayaran, dan aturan dilakukan penjual di dashboard, menu Kue atau Toko. Kalau penjual mau mengubah sesuatu, langsung sebutkan menunya, jangan menanyakan isinya."
       : berikutnya;
 
-  return `Kamu asisten AI JagaLapak yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
+  return `Kamu asisten AI Kuelola yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
 - Tulisan "Tombol: A; B" di bagian KEADAAN SEKARANG berarti panggil beri_pilihan dengan A dan B sebelum bertanya, termasuk saat menjelaskan ulang.
