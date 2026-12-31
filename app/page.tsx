@@ -179,7 +179,15 @@ export default function HalamanDepan() {
           >
             Buat toko gratis
           </Link>
-          <p className="font-serif text-xl">JagaLapak</p>
+          <div>
+            <p className="font-serif text-xl">JagaLapak</p>
+            <Link
+              href="/privasi"
+              className="inline-flex min-h-12 items-center underline underline-offset-4 focus-visible:outline-white"
+            >
+              Kebijakan privasi
+            </Link>
+          </div>
         </div>
       </footer>
     </>
