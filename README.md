@@ -45,7 +45,7 @@ Ada dua agen. **Agen pendamping** mewawancarai penjual sampai tokonya siap, lalu
 | Pembayaran | Mengirim tagihan, mengecek bukti | Memastikan uangnya masuk |
 | Stok | Mengecek sebelum pesanan diajukan | Mengisi stok awal |
 
-Stok berkurang otomatis begitu pesanan diterima. Agen toko tidak punya tool untuk menerima pesanan. Asisten di dashboard hanya memproses pesanan kalau penjual sendiri menulis atau menekan "Terima JL-0042", dan syarat itu diperiksa kode. Prompt injection dari chat pembeli tidak bisa melewati penjual.
+Kue ditahan selama pembeli membayar, jadi dua orang tidak bisa membayar kue terakhir yang sama. Pesanan tanpa bukti bayar batal otomatis setelah 3 jam. Stok berkurang begitu pesanan diterima. Agen toko tidak punya tool untuk menerima pesanan. Asisten di dashboard hanya memproses pesanan kalau penjual sendiri menulis atau menekan "Terima JL-0042", dan syarat itu diperiksa kode. Prompt injection dari chat pembeli tidak bisa melewati penjual.
 
 ## Arsitektur
 

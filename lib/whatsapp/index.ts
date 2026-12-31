@@ -3,7 +3,7 @@ import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
 import { kirimInstagram } from "@/lib/instagram";
 import type { Pelanggan, Toko } from "@/lib/tipe";
-import { tulisNota, tulisPenolakan, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan";
+import { tulisKedaluwarsa, tulisNota, tulisPenolakan, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan";
 
 const ALAMAT_API = "https://graph.facebook.com/v27.0";
 const BATAS_WAKTU_MS = 10_000;
@@ -90,4 +90,9 @@ export async function kirimPenolakan(pesananId: string): Promise<void> {
 export async function kirimUangBelumMasuk(pesananId: string): Promise<void> {
   const pesanan = await bacaPesanan(pesananId);
   await kirimPesan({ pelangganId: pesanan.pelanggan_id, isi: tulisUangBelumMasuk(pesanan) });
+}
+
+export async function kirimKedaluwarsa(pesananId: string): Promise<void> {
+  const pesanan = await bacaPesanan(pesananId);
+  await kirimPesan({ pelangganId: pesanan.pelanggan_id, isi: tulisKedaluwarsa(pesanan) });
 }

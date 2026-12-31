@@ -68,7 +68,10 @@ function periksaStok(item: { produk_id: string; nama_produk: string; cara_jual: 
   }
   for (const [id, total] of diminta) {
     const { nama, stok } = ambilProduk(produk, id);
-    if (stok < total) throw new GalatAlat("stok_kurang", `Stok ${nama} tinggal ${stok}, diminta ${total}.`);
+    if (stok < total) {
+      const sisa = stok === 0 ? `${nama} sedang habis atau sudah dipesan orang lain.` : `Stok ${nama} tinggal ${stok}, diminta ${total}.`;
+      throw new GalatAlat("stok_kurang", sisa);
+    }
   }
 }
 
@@ -289,7 +292,7 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
         samping.pesananId = pesanan.id;
         samping.diajukan = true;
         if (toko.cara_bayar !== "di_muka") return { status: "menunggu" };
-        samping.tagihan = tulisTagihan(toko, pesanan);
+        samping.tagihan = tulisTagihan(toko, { ...pesanan, diajukan_pada: new Date().toISOString() });
         return { status: "menunggu", pembayaran: "Tagihan otomatis ditampilkan di bawah balasanmu." };
       },
     }),

@@ -11,13 +11,14 @@ const banyak = tokoContoh({
 });
 
 it("menampilkan semua cara bayar dalam satu tagihan", () => {
-  expect(tulisTagihan(banyak, { kode: "JL-0001", total: 65_000 })).toBe(
+  expect(tulisTagihan(banyak, { kode: "JL-0001", total: 65_000, bukti: [], diajukan_pada: "2027-01-04T06:45:00Z" })).toBe(
     [
       "Pembayaran JL-0001: Rp65.000",
       "Bayar lewat salah satu:",
       "- QRIS a.n. KUE BUNDA",
       "- BCA 1234567890 a.n. Siti Aminah",
       "- GoPay 0812-3456-7890 a.n. Budi",
+      "Dibayar paling lambat Senin 16.45 WIB ya, lewat dari itu pesanan batal otomatis.",
       "Setelah bayar, kirim foto buktinya di chat ini ya, Kak.",
     ].join("\n"),
   );

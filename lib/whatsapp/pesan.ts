@@ -54,3 +54,7 @@ export function tulisPenolakan(pesanan: PesananUntukPesan): string {
     : "Kalau mau ganti kue atau tanggal, tulis saja di sini ya.";
   return `Maaf Kak, pesanan ${pesanan.kode} belum bisa diterima ${pesanan.toko.nama}. Alasannya: ${pesanan.alasan_tolak}. ${lanjutan}`;
 }
+
+export function tulisKedaluwarsa(pesanan: PesananUntukPesan): string {
+  return `Kak, pesanan ${pesanan.kode} di ${pesanan.toko.nama} batal otomatis karena belum ada bukti pembayaran. Kalau Kakak sudah telanjur bayar, kirim foto buktinya di sini, nanti owner yang mengecek. Kalau masih mau kuenya, tulis saja mau pesan lagi ya.`;
+}

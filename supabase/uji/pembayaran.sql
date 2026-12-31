@@ -51,6 +51,23 @@ begin
   perform pg_temp.harus_gagal(format('update pesanan set ongkir=0, total=total-10000 where id=%L', antar), 'status_tidak_sesuai');
   perform public.setujui_pesanan(a, antar);
 
+  perform pg_temp.harus_gagal(format('select pemicu_sah(%L)', 'x'), '22P02');
+  assert pemicu_sah((select kunci from private.pemicu)) and not pemicu_sah(gen_random_uuid());
+
+  update produk set stok = 3 where id = barang.id;
+  for urutan in 1..2 loop
+    insert into pelanggan(toko_id, kanal, id_kanal) values (a, 'web', 'tahan-' || urutan) returning id into pembeli;
+    insert into pesanan(toko_id, pelanggan_id, tanggal_ambil, total) values (a, pembeli, current_date + 5, 100000) returning id into antar;
+    insert into pesanan_item(pesanan_id, produk_id, jumlah) values (antar, barang.id, 2);
+    if urutan = 1 then
+      update pesanan set status = 'menunggu' where id = antar;
+      assert (select jumlah = 2 from stok_ditahan(a) where produk_id = barang.id), 'stok harus ditahan';
+      assert not exists (select 1 from batalkan_kedaluwarsa()), 'pesanan baru tidak boleh batal';
+    else
+      perform pg_temp.harus_gagal(format('update pesanan set status=''menunggu'' where id=%L', antar), 'stok_kurang');
+    end if;
+  end loop;
+
   insert into langganan_notifikasi(toko_id, endpoint, p256dh, auth) values (a, 'https://uji', 'k', 'a');
   insert into langganan_notifikasi(toko_id, endpoint, p256dh, auth)
     values ((select id from toko where slug = 'uji-2'), 'https://uji', 'k', 'a')
@@ -72,4 +89,37 @@ begin
   assert (select count(*) = 0 from bukti_bayar), 'toko lain tidak boleh melihat bukti';
 end;
 $$;
+rollback;
+
+begin;
+do $$
+declare
+  a uuid := (select id from toko where slug = 'uji-1');
+  barang produk;
+  pembeli uuid;
+  telat uuid[];
+  baru uuid;
+begin
+  update toko set cara_bayar = 'di_muka', rekening = 'BCA 1' where id = a;
+  insert into produk(toko_id, nama, harga, cara_jual, stok) values (a, 'Kue telat', 50000, 'siap', 2) returning * into barang;
+  for urutan in 1..2 loop
+    insert into pelanggan(toko_id, kanal, id_kanal) values (a, 'web', 'telat-' || urutan) returning id into pembeli;
+    insert into pesanan(toko_id, pelanggan_id, tanggal_ambil, total) values (a, pembeli, current_date + 5, 50000) returning id into baru;
+    insert into pesanan_item(pesanan_id, produk_id, jumlah) values (baru, barang.id, 1);
+    update pesanan set status = 'menunggu' where id = baru;
+    telat := telat || baru;
+  end loop;
+  insert into bukti_bayar(toko_id, pelanggan_id, pesanan_id, foto, sidik, status) values (a, pembeli, baru, 'f', repeat('e', 64), 'tidak_cocok');
+  alter table pesanan disable trigger user;
+  update pesanan set diajukan_pada = now() - interval '4 hours' where id = any(telat);
+  alter table pesanan enable trigger user;
+  assert (select jumlah = 1 from stok_ditahan(a) where produk_id = barang.id), 'hanya yang berbukti tetap ditahan';
+  assert (select array_agg(x) = telat[1:1] from batalkan_kedaluwarsa() x), 'hanya yang tanpa bukti dibatalkan';
+  assert (select status = 'menunggu' from pesanan where id = telat[2]);
+end;
+$$;
+set local role authenticated;
+select pg_temp.harus_gagal('select batalkan_kedaluwarsa()', '42501');
+select pg_temp.harus_gagal('select * from stok_ditahan(gen_random_uuid())', '42501');
+select pg_temp.harus_gagal('select pemicu_sah(gen_random_uuid())', '42501');
 rollback;

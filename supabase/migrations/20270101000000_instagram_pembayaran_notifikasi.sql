@@ -30,7 +30,8 @@ alter table public.pesanan
   add column if not exists jam_ambil time,
   add column if not exists cara_terima text not null default 'ambil',
   add column if not exists alamat_antar text,
-  add column if not exists ongkir integer not null default 0;
+  add column if not exists ongkir integer not null default 0,
+  add column if not exists diajukan_pada timestamptz;
 alter table public.pesanan drop constraint if exists pesanan_cara_terima_check;
 alter table public.pesanan add constraint pesanan_cara_terima_check check (
   (cara_terima = 'ambil' and alamat_antar is null and ongkir = 0)
@@ -61,6 +62,57 @@ begin
 end;
 $$;
 
+create table if not exists public.bukti_bayar (
+  id uuid primary key default gen_random_uuid(),
+  toko_id uuid not null references public.toko on delete restrict,
+  pelanggan_id uuid not null,
+  pesanan_id uuid not null,
+  status text not null check (status in ('cocok', 'tidak_cocok', 'belum_dicek')),
+  foto text not null check (foto ~ '[^[:space:]]'),
+  sidik text not null check (length(sidik) = 64),
+  nomor_referensi text,
+  temuan text[] not null default '{}',
+  dibuat_pada timestamptz not null default now(),
+  foreign key (toko_id, pelanggan_id, pesanan_id)
+    references public.pesanan(toko_id, pelanggan_id, id) on delete restrict
+);
+create index if not exists bukti_pesanan on public.bukti_bayar (pesanan_id, dibuat_pada desc);
+create unique index if not exists bukti_satu_per_pesanan on public.bukti_bayar (pesanan_id) where status = 'cocok';
+create unique index if not exists bukti_foto_sekali on public.bukti_bayar (toko_id, sidik) where status = 'cocok';
+create unique index if not exists bukti_referensi_sekali on public.bukti_bayar (toko_id, nomor_referensi)
+  where status = 'cocok';
+
+create or replace function public.stok_ditahan(p_toko_id uuid) returns table (produk_id uuid, jumlah integer)
+language sql stable security invoker set search_path = '' as $$
+  select i.produk_id, sum(i.jumlah)::integer
+  from public.pesanan p
+  join public.toko t on t.id = p.toko_id
+  join public.pelanggan c on c.id = p.pelanggan_id
+  join public.pesanan_item i on i.pesanan_id = p.id
+  where p.toko_id = p_toko_id and p.status = 'menunggu' and t.cara_bayar = 'di_muka'
+    and c.kanal <> 'uji' and i.cara_jual = 'siap'
+    and (coalesce(p.diajukan_pada, p.dibuat_pada) > now() - interval '3 hours'
+         or exists (select 1 from public.bukti_bayar b where b.pesanan_id = p.id))
+  group by i.produk_id;
+$$;
+
+create or replace function private.cek_stok(p public.pesanan) returns void
+language plpgsql set search_path = '' as $$
+begin
+  if exists (
+    select 1 from public.pesanan_item i
+    join public.produk b on b.id = i.produk_id
+    join public.toko t on t.id = b.toko_id and t.cara_bayar = 'di_muka'
+    where i.pesanan_id = p.id and i.cara_jual = 'siap'
+    group by b.id
+    having sum(i.jumlah) > b.stok - coalesce(
+      (select d.jumlah from public.stok_ditahan(p.toko_id) d where d.produk_id = b.id), 0)
+  ) then
+    raise exception 'stok_kurang';
+  end if;
+end;
+$$;
+
 create or replace function private.jaga_pesanan() returns trigger
 language plpgsql set search_path = '' as $$
 begin
@@ -84,12 +136,16 @@ begin
     raise exception 'status_tidak_sesuai';
   end if;
 
+  new.diajukan_pada := old.diajukan_pada;
   if new.status = old.status then
     if new.status = 'draf' then
       perform private.cek_tanggal(new.toko_id, new.tanggal_ambil, false);
     end if;
   elsif old.status = 'draf' and new.status = 'menunggu' then
+    perform 1 from public.toko where id = new.toko_id for update;
     perform private.cek_tanggal(new.toko_id, new.tanggal_ambil, private.cek_isi(old, true));
+    perform private.cek_stok(old);
+    new.diajukan_pada := clock_timestamp();
   elsif old.status = 'menunggu' and new.status in ('disetujui', 'ditolak') then
     new.diputuskan_pada := clock_timestamp();
   elsif not ((old.status in ('draf', 'menunggu') and new.status = 'dibatalkan')
@@ -100,25 +156,36 @@ begin
 end;
 $$;
 
-create table if not exists public.bukti_bayar (
-  id uuid primary key default gen_random_uuid(),
-  toko_id uuid not null references public.toko on delete restrict,
-  pelanggan_id uuid not null,
-  pesanan_id uuid not null,
-  status text not null check (status in ('cocok', 'tidak_cocok', 'belum_dicek')),
-  foto text not null check (foto ~ '[^[:space:]]'),
-  sidik text not null check (length(sidik) = 64),
-  nomor_referensi text,
-  temuan text[] not null default '{}',
-  dibuat_pada timestamptz not null default now(),
-  foreign key (toko_id, pelanggan_id, pesanan_id)
-    references public.pesanan(toko_id, pelanggan_id, id) on delete restrict
+create or replace function public.batalkan_kedaluwarsa() returns setof uuid
+language sql volatile security invoker set search_path = '' as $$
+  update public.pesanan p set status = 'dibatalkan'
+  from public.toko t, public.pelanggan c
+  where t.id = p.toko_id and c.id = p.pelanggan_id
+    and p.status = 'menunggu' and t.cara_bayar = 'di_muka' and c.kanal <> 'uji'
+    and coalesce(p.diajukan_pada, p.dibuat_pada) <= now() - interval '3 hours'
+    and not exists (select 1 from public.bukti_bayar b where b.pesanan_id = p.id)
+  returning p.id;
+$$;
+
+create table if not exists private.pemicu (
+  satu boolean primary key default true check (satu),
+  kunci uuid not null default gen_random_uuid()
 );
-create index if not exists bukti_pesanan on public.bukti_bayar (pesanan_id, dibuat_pada desc);
-create unique index if not exists bukti_satu_per_pesanan on public.bukti_bayar (pesanan_id) where status = 'cocok';
-create unique index if not exists bukti_foto_sekali on public.bukti_bayar (toko_id, sidik) where status = 'cocok';
-create unique index if not exists bukti_referensi_sekali on public.bukti_bayar (toko_id, nomor_referensi)
-  where status = 'cocok';
+insert into private.pemicu default values on conflict do nothing;
+alter table private.pemicu enable row level security;
+revoke all on private.pemicu from public, anon, authenticated, service_role;
+grant select on private.pemicu to service_role;
+create or replace function public.pemicu_sah(p_kunci uuid) returns boolean
+language sql stable security invoker set search_path = '' as $$
+  select exists (select 1 from private.pemicu where kunci = p_kunci);
+$$;
+
+revoke all on function
+  public.stok_ditahan(uuid), private.cek_stok(public.pesanan), public.batalkan_kedaluwarsa(), public.pemicu_sah(uuid)
+from public, anon, authenticated;
+grant execute on function
+  public.stok_ditahan(uuid), private.cek_stok(public.pesanan), public.batalkan_kedaluwarsa(), public.pemicu_sah(uuid)
+to service_role;
 
 create table if not exists public.langganan_notifikasi (
   id uuid primary key default gen_random_uuid(),

@@ -12,7 +12,7 @@ with tabel(nama) as (
 select
   (select count(*) = 11 from objek where oid is not null)
     and to_regclass('public.langganan_notifikasi') is not null as tabel_lengkap,
-  (select count(*) = 115 from information_schema.columns
+  (select count(*) = 116 from information_schema.columns
     where table_schema='public' and table_name in (select nama from tabel)) as kolom_lengkap,
   (select count(*) = 11 from objek o join pg_class c on o.oid=c.oid where c.relrowsecurity
     and not has_table_privilege('anon',c.oid,'select,insert,update,delete,truncate')

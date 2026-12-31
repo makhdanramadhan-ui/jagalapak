@@ -1,8 +1,10 @@
-import { rupiah } from "@/lib/format";
+import { rupiah, tulisJam } from "@/lib/format";
 import type { Toko } from "@/lib/tipe";
+import { jamWib } from "./jam";
 import type { PesananBerisi } from "./penyimpanan";
 import { bacaRekening, tulisSatuRekening } from "./rekening";
 
+const BATAS_BAYAR_MS = 3 * 60 * 60 * 1000;
 const BLOK_TAGIHAN = /(^|\n)\s*Pembayaran JL-\d+:[\s\S]*$/;
 
 export function tanpaTagihan(teks: string): string {
@@ -24,11 +26,23 @@ export function tujuanBayar(toko: Pick<Toko, "qris_url" | "rekening" | "nama_pen
   ];
 }
 
-export function tulisTagihan(toko: Toko, { kode, total }: Pick<PesananBerisi, "kode" | "total">): string {
+function batasBayar(diajukanPada: string): string {
+  const batas = new Date(Date.parse(diajukanPada) + BATAS_BAYAR_MS);
+  const hari = batas.toLocaleDateString("id-ID", { weekday: "long", timeZone: "Asia/Jakarta" });
+  return `${hari} ${tulisJam(jamWib(batas))}`;
+}
+
+export function tulisTagihan(
+  toko: Toko,
+  { kode, total, bukti, diajukan_pada }: Pick<PesananBerisi, "kode" | "total" | "bukti" | "diajukan_pada">,
+): string {
   const tujuan = tujuanBayar(toko);
   return [
     `Pembayaran ${kode}: ${rupiah(total)}`,
     ...(tujuan.length > 1 ? ["Bayar lewat salah satu:", ...tujuan.map((t) => `- ${t}`)] : tujuan),
+    ...(bukti.length === 0 && diajukan_pada
+      ? [`Dibayar paling lambat ${batasBayar(diajukan_pada)} ya, lewat dari itu pesanan batal otomatis.`]
+      : []),
     "Setelah bayar, kirim foto buktinya di chat ini ya, Kak.",
   ].join("\n");
 }

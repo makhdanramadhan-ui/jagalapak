@@ -87,6 +87,7 @@ export function pesananContoh(ubah: Partial<PesananBerisi> = {}): PesananBerisi 
     cara_terima: "ambil",
     alamat_antar: null,
     ongkir: 0,
+    diajukan_pada: null,
     total: 50_000,
     catatan: null,
     alasan_tolak: null,

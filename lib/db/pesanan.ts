@@ -2,7 +2,7 @@ import "server-only";
 import type { BuktiBayar, JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, PesananTerjadwal, StatusPesanan } from "@/lib/tipe";
 import { UANG_BELUM_MASUK } from "@/lib/agen/bukti-bayar";
 import { alamatBukti } from "@/lib/pembayaran";
-import { kirimNota, kirimPenolakan, kirimUangBelumMasuk } from "@/lib/whatsapp";
+import { kirimKedaluwarsa, kirimNota, kirimPenolakan, kirimUangBelumMasuk } from "@/lib/whatsapp";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
 
@@ -164,4 +164,10 @@ export async function kirimUlangNota(tokoId: string, id: string): Promise<Pesana
   }
   await kirimNota(id).catch((galat: unknown) => console.error("Nota gagal dikirim", galat));
   return detailPesanan(tokoId, id);
+}
+
+export async function batalkanYangTelatBayar(): Promise<void> {
+  const batal = hasilWajib<string[]>(await dbServer().rpc("batalkan_kedaluwarsa"), "Membatalkan pesanan telat bayar");
+  const kabar = await Promise.allSettled(batal.map(kirimKedaluwarsa));
+  for (const k of kabar) if (k.status === "rejected") console.error("Kabar batal otomatis gagal dikirim", k.reason);
 }

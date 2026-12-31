@@ -80,6 +80,8 @@ Tanggal ambil untuk pesanan yang berisi kue `preorder` harus:
 
 Pesanan yang hanya berisi kue `siap` cukup memenuhi aturan nomor 2, dan tanggalnya tidak boleh sudah lewat.
 
+Untuk toko `di_muka`, stok kue `siap` ditahan sejak pesanan `menunggu`. Pembeli lain hanya melihat sisanya, dan database menolak pengajuan yang melebihi sisa itu. Pesanan tanpa bukti sama sekali batal otomatis 3 jam setelah diajukan. Pesanan yang pernah mengirim bukti tidak pernah batal otomatis.
+
 Ketiganya diperiksa saat draf disimpan dan saat diajukan. Saat penjual menerima, yang diperiksa ulang adalah status, stok, dan kapasitas, dalam satu transaksi database. Kalau salah satunya gagal, tidak ada yang berubah.
 
 ## Tabel
@@ -193,6 +195,7 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `cara_terima` | text | `ambil` atau `antar` |
 | `alamat_antar` | text, null | Wajib untuk `antar` |
 | `ongkir` | integer | Disalin dari `toko`, sudah termasuk di `total` |
+| `diajukan_pada` | timestamptz, null | Diisi trigger saat pesanan menjadi `menunggu` |
 | `tujuan_lat` | float8, null | Belum dipakai aplikasi |
 | `tujuan_lng` | float8, null | Belum dipakai aplikasi |
 | `jarak_m` | integer, null | Belum dipakai aplikasi |
@@ -456,6 +459,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
 | `POST /api/toko/[slug]/chat/foto` | `multipart/form-data` dengan `foto` | `Pesan[]` sesi ini setelah bukti diperiksa |
 | `POST /api/toko/[slug]/pesan` | `{ item: [{ produk_id, jumlah, detail: [{ nama, isi }] }], tanggal_ambil, jam_ambil, cara_terima, alamat_antar?, catatan? }` | `{ diajukan: true }`, pesanan langsung `menunggu` dan kabarnya muncul di chat sesi ini |
+| `POST /api/pemicu` | Header `x-pemicu` | `{ berjalan }`. Dipanggil Supabase tiap 10 detik (`supabase/pemicu.sql`): membalas DM dan membatalkan pesanan telat bayar |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |
 

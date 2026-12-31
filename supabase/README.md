@@ -13,7 +13,7 @@ node supabase/uji/jalankan.mjs
 
 Setiap proses membuat klaster kosong di direktori sementara, memakai sandi acak dan hanya menerima koneksi lokal. Proses berhenti dan klaster dibersihkan setelah uji. Skrip tidak membaca `.env.local`. Jangan menjalankan berkas dalam `uji` di SQL Editor Supabase.
 
-Skrip memeriksa urutan, tipe dan kewajiban isi 121 kolom, hak akses, data dua toko, status pesanan, aturan tanggal WIB, draf, batas angka dan kuota. Dua sesi PostgreSQL saling menunggu kunci untuk menguji persetujuan dan kapasitas. Skema Auth dan Storage serta publikasi Realtime disimulasikan di PostgreSQL.
+Skrip memeriksa urutan, tipe dan kewajiban isi 122 kolom, hak akses, data dua toko, status pesanan, aturan tanggal WIB, draf, batas angka dan kuota. Dua sesi PostgreSQL saling menunggu kunci untuk menguji persetujuan dan kapasitas. Skema Auth dan Storage serta publikasi Realtime disimulasikan di PostgreSQL.
 
 Data demo ada di `contoh`: `riwayat.sql` untuk penjualan dan kalender, `bayar.sql` untuk rekening fiktif.
 

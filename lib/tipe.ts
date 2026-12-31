@@ -82,6 +82,7 @@ export type Pesanan = {
   cara_terima: CaraTerima;
   alamat_antar: string | null;
   ongkir: number;
+  diajukan_pada: string | null;
   total: number;
   catatan: string | null;
   alasan_tolak: string | null;

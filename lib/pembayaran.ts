@@ -11,13 +11,14 @@ import { GalatApi, hasilWajib } from "@/lib/db/galat";
 import type { Gambar } from "@/lib/db/gambar";
 import { dbServer } from "@/lib/db/klien";
 import { rupiah } from "@/lib/format";
-import type { BuktiBayar, HasilAgen, Pelanggan, Toko } from "@/lib/tipe";
+import type { BuktiBayar, HasilAgen, Pelanggan, StatusPesanan, Toko } from "@/lib/tipe";
 
 const BUCKET_BUKTI = "bukti";
 const BUCKET_FOTO = "foto";
 const BATAS_PERCOBAAN = 5;
 const GANDA = "23505";
 const SATU_JAM_DETIK = 3600;
+const BATAS_TRANSFER_TELAT_MS = 14 * 24 * 60 * 60 * 1000;
 
 const TANPA_TAGIHAN = "Fotonya sudah masuk, Kak, tapi belum ada pesanan yang menunggu pembayaran. Boleh ditulis mau pesan apa?";
 const SEDANG_DIPERIKSA = "Bukti pembayarannya sudah saya terima, Kak. Owner sedang memeriksa uang masuknya, nanti saya kabari di sini.";
@@ -30,7 +31,7 @@ const SUDAH_DIPAKAI = "Bukti ini sudah pernah dipakai untuk pesanan lain.";
 
 type PelangganBertoko = Pelanggan & { toko: Toko };
 type BuktiLama = Pick<BuktiBayar, "status" | "sidik" | "nomor_referensi" | "temuan">;
-type PesananDitagih = { id: string; kode: string; total: number; dibuat_pada: string; bukti: BuktiLama[] };
+type PesananDitagih = { id: string; kode: string; status: StatusPesanan; total: number; dibuat_pada: string; bukti: BuktiLama[] };
 type BuktiBaru = Omit<BuktiBayar, "id" | "dibuat_pada">;
 
 async function bacaBukti(gambar: Gambar): Promise<Bacaan | null> {
@@ -71,22 +72,52 @@ async function tandaiPerluDibalas(pelangganId: string): Promise<void> {
   if (error) throw new Error(`Meneruskan ke penjual: ${error.message}`);
 }
 
+async function terimaTransferTelat(
+  tokoId: string,
+  pelangganId: string,
+  { id, kode }: PesananDitagih,
+  gambar: Gambar,
+): Promise<HasilAgen> {
+  await catatBukti({
+    toko_id: tokoId,
+    pelanggan_id: pelangganId,
+    pesanan_id: id,
+    status: "belum_dicek",
+    foto: await unggah(BUCKET_BUKTI, `${tokoId}/${id}`, gambar),
+    sidik: createHash("sha256").update(gambar.isi).digest("hex"),
+    nomor_referensi: null,
+    temuan: ["Perhatikan: bukti datang setelah pesanan batal, cek uangnya lalu balas pembeli"],
+  });
+  await tandaiPerluDibalas(pelangganId);
+  return {
+    balasan: `Fotonya sudah masuk, Kak. Pesanan ${kode} sudah telanjur batal, jadi saya teruskan ke owner untuk mengecek uangnya. Owner akan membalas di chat ini.`,
+    pesananId: id,
+    kejadian: "bukti_masuk",
+  };
+}
+
 export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<HasilAgen> {
   const db = dbServer();
   const { toko } = hasilWajib<PelangganBertoko>(
     await db.from("pelanggan").select("*, toko!inner(*)").eq("id", pelangganId).maybeSingle<PelangganBertoko>(),
     "Membaca pelanggan",
   );
-  const menunggu = hasilWajib<PesananDitagih[]>(
+  const terbaru = hasilWajib<PesananDitagih[]>(
     await db
       .from("pesanan")
-      .select("id, kode, total, dibuat_pada, bukti:bukti_bayar(status, sidik, nomor_referensi, temuan)")
+      .select("id, kode, status, total, dibuat_pada, bukti:bukti_bayar(status, sidik, nomor_referensi, temuan)")
       .eq("pelanggan_id", pelangganId)
-      .eq("status", "menunggu")
+      .in("status", ["menunggu", "dibatalkan"])
+      .gte("dibuat_pada", new Date(Date.now() - BATAS_TRANSFER_TELAT_MS).toISOString())
       .order("dibuat_pada", { ascending: false }),
     "Membaca pesanan",
   );
+  const menunggu = terbaru.filter((p) => p.status === "menunggu");
   const pesanan = menunggu.find((p) => p.bukti.every((b) => b.status === "tidak_cocok"));
+  const telanjurBatal = terbaru.find((p) => p.status === "dibatalkan" && p.bukti.length === 0);
+  if (toko.cara_bayar === "di_muka" && menunggu.length === 0 && telanjurBatal) {
+    return terimaTransferTelat(toko.id, pelangganId, telanjurBatal, gambar);
+  }
   if (toko.cara_bayar !== "di_muka" || !pesanan) {
     return { balasan: toko.cara_bayar === "di_muka" && menunggu.length > 0 ? SEDANG_DIPERIKSA : TANPA_TAGIHAN };
   }
