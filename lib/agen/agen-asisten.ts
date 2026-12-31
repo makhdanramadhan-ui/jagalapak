@@ -1,15 +1,16 @@
 import { rupiah } from "@/lib/format";
-import type { HasilPendamping, Pengetahuan, Percakapan, Produk, Ringkasan, TanggalTutup, Toko } from "@/lib/tipe";
+import type { HasilPendamping, Pengetahuan, Percakapan, Produk, Ringkasan, StatusPesanan, TanggalTutup, Toko } from "@/lib/tipe";
 import { susunRiwayat } from "./agen-pendamping";
 import { tulisKalender, tulisTerima, type KebutuhanAgen } from "./agen-toko";
 import { buatAlatAsisten } from "./alat-asisten";
 import type { Kantor, PesananToko } from "./kantor";
 import type { AturanKlaim } from "./klaim";
 import { jalankanPutaran } from "./putaran";
-import { hariIniWib, tambahHari } from "./tanggal";
+import { hariIniWib, namaTanggal, tambahHari } from "./tanggal";
 
 const BATAS_RIWAYAT = 24;
 const HARI_PENJUALAN = 30;
+const AKTIF = new Set<StatusPesanan>(["menunggu", "disetujui"]);
 
 export const SAPAAN_ASISTEN = "Halo Kak! Mau cek pesanan, ubah harga, atau atur libur? Tulis saja di sini.";
 export const PILIHAN_ASISTEN = ["Pesanan yang belum diproses", "Jadwal minggu ini", "Kue paling laku"];
@@ -52,6 +53,19 @@ function tulisPesanan(toko: Toko, pesanan: PesananToko): string {
     })
     .join("; ");
   return `- ${kode}, ${status}${tulisBayar(toko, pesanan)}, ${pelanggan.nama ?? "tanpa nama"}, ${tulisTerima(pesanan)}, ${isi}, ${rupiah(total)}${catatan ? `, catatan: ${catatan}` : ""}`;
+}
+
+function tulisPesananAktif(toko: Toko, pesanan: PesananToko[]): string {
+  const perTanggal = Map.groupBy(
+    pesanan
+      .filter((p) => AKTIF.has(p.status))
+      .toSorted((a, b) => (a.tanggal_ambil + a.jam_ambil).localeCompare(b.tanggal_ambil + b.jam_ambil)),
+    (p) => p.tanggal_ambil,
+  );
+  const bagian = [...perTanggal].map(
+    ([tanggal, isi]) => `${namaTanggal(tanggal)}, ${isi.length} pesanan:\n${tulisDaftar(isi, (p) => tulisPesanan(toko, p))}`,
+  );
+  return bagian.join("\n") || "- Tidak ada";
 }
 
 function tulisKue(p: Produk): string {
@@ -106,8 +120,11 @@ ${tulisDaftar(produk, tulisKue)}
 ATURAN TOKO
 ${tulisDaftar(aturan, (a) => `- ${a.topik}: ${a.isi}`)}
 
-PESANAN (terbaru di atas; menunggu = belum diputuskan owner)
-${tulisDaftar(pesanan, (p) => tulisPesanan(toko, p))}
+PESANAN AKTIF per tanggal ambil atau antar (menunggu = belum diputuskan owner, disetujui = sudah diterima). Kalau ditanya satu tanggal, sebutkan SEMUA pesanan di tanggal itu, termasuk yang menunggu.
+${tulisPesananAktif(toko, pesanan)}
+
+PESANAN SELESAI ATAU BATAL TERAKHIR
+${tulisDaftar(pesanan.filter((p) => !AKTIF.has(p.status)), (p) => tulisPesanan(toko, p))}
 
 PENJUALAN ${HARI_PENJUALAN} HARI TERAKHIR
 ${rupiah(penjualan.total_penjualan)} dari ${penjualan.jumlah_pesanan} pesanan.
