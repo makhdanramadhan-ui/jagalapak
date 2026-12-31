@@ -18,7 +18,8 @@ it("menuntun dari toko kosong sampai siap dibuka", async () => {
   const kemajuan = () => ambilKemajuan(penyimpanan, isi.toko.id);
   expect(await kemajuan()).toMatchObject({ berikutnya: "nama", siap_dibuka: false });
 
-  await panggil("simpan_profil", { nama: "Dapur Rani" });
+  await panggil("simpan_profil", { nama: "dapur rani" });
+  expect(isi.toko.nama).toBe("Dapur Rani");
   expect(isi.toko.slug).toBe("dapur-rani-2");
   expect((await kemajuan()).berikutnya).toBe("produk");
 

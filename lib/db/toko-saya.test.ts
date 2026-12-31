@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ambilTokoSaya, BelumLogin } from "@/lib/db";
+import { ambilTokoSaya } from "@/lib/db";
 
 const kue = vi.hoisted(() => ({ daftar: [] as { name: string; value: string }[] }));
 vi.mock("server-only", () => ({}));
@@ -33,14 +33,14 @@ afterEach(() => {
 });
 
 it("menolak pengunjung tanpa login", async () => {
-  await expect(ambilTokoSaya()).rejects.toBeInstanceOf(BelumLogin);
+  await expect(ambilTokoSaya()).rejects.toMatchObject({ code: "belum_login" });
   expect(ambil).not.toHaveBeenCalled();
 });
 
 it("menolak sesi yang ditolak Supabase", async () => {
   masuk();
   ambil.mockResolvedValue(Response.json({ code: 403, error_code: "bad_jwt", msg: "invalid" }, { status: 403 }));
-  await expect(ambilTokoSaya()).rejects.toBeInstanceOf(BelumLogin);
+  await expect(ambilTokoSaya()).rejects.toMatchObject({ code: "belum_login" });
 });
 
 it("memilih toko dari akun yang disahkan Supabase, bukan dari isi cookie", async () => {
@@ -56,5 +56,5 @@ it("memilih toko dari akun yang disahkan Supabase, bukan dari isi cookie", async
 it("tidak menganggap gangguan Supabase sebagai belum login", async () => {
   masuk();
   ambil.mockResolvedValue(new Response("", { status: 503 }));
-  await expect(ambilTokoSaya()).rejects.not.toBeInstanceOf(BelumLogin);
+  await expect(ambilTokoSaya()).rejects.not.toHaveProperty("code");
 });

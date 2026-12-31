@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { Kemajuan, Toko } from "@/lib/tipe";
 import { temukanProduk } from "./cari-produk";
-import { rupiah, slugDariNama } from "./format";
+import { rupiah } from "@/lib/format";
+import { rapikanNama, slugDariNama } from "./format";
 import { GalatAlat } from "./galat";
 import { LANGKAH_BOLEH_DILEWATI, susunKemajuan } from "./kemajuan";
 import type { Penyimpanan, PerubahanToko } from "./penyimpanan";
@@ -22,7 +23,7 @@ export async function ambilKemajuan(penyimpanan: Penyimpanan, tokoId: string): P
   return susunKemajuan({ toko, produk, pengetahuan, adaPesananUji });
 }
 
-async function slugUnik(penyimpanan: Penyimpanan, tokoId: string, nama: string): Promise<string> {
+export async function slugUnik(penyimpanan: Penyimpanan, tokoId: string, nama: string): Promise<string> {
   const dasar = slugDariNama(nama);
   let slug = dasar;
   for (let urutan = 2; await penyimpanan.slugTerpakai(slug, tokoId); urutan += 1) slug = `${dasar}-${urutan}`;
@@ -62,9 +63,12 @@ export function buatAlatPendamping(
       jalankan: async (masukan) => {
         await tokoPersiapan();
         const perubahan: PerubahanToko = { ...masukan };
-        if (masukan.nama) perubahan.slug = await slugUnik(penyimpanan, tokoId, masukan.nama);
+        if (masukan.nama) {
+          perubahan.nama = rapikanNama(masukan.nama);
+          perubahan.slug = await slugUnik(penyimpanan, tokoId, masukan.nama);
+        }
         const toko = await penyimpanan.ubahToko(tokoId, perubahan);
-        if (masukan.nama) samping.tersimpan.push(`Nama toko: ${masukan.nama}`);
+        if (masukan.nama) samping.tersimpan.push(`Nama toko: ${toko.nama}`);
         if (masukan.alamat) samping.tersimpan.push(`Alamat: ${masukan.alamat}`);
         if (masukan.jam_buka) samping.tersimpan.push(`Jam buka: ${masukan.jam_buka}`);
         const { nama, deskripsi, alamat, jam_buka, gaya_bahasa, warna } = toko;
@@ -104,7 +108,7 @@ export function buatAlatPendamping(
         if (masukan.produk_id && !lama) throw new GalatAlat("tidak_ditemukan", "Kue itu tidak ada di toko ini.");
 
         const tersimpan = await penyimpanan.simpanProduk(tokoId, lama?.id ?? null, {
-          nama: masukan.nama,
+          nama: rapikanNama(masukan.nama),
           harga: masukan.harga,
           cara_jual: masukan.cara_jual,
           stok: masukan.stok ?? lama?.stok ?? 0,
