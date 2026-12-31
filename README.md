@@ -60,7 +60,7 @@ Agen tidak punya alat untuk membuka toko atau menerima pesanan. Jadi, chat yang 
 flowchart LR
     J[Penjual] --> M[Agen pendamping]
     M --> D[(PostgreSQL)]
-    P[Pelanggan] -->|DM Instagram, WhatsApp, atau chat web| A[Agen toko]
+    P[Pelanggan] -->|Chat web atau DM Instagram| A[Agen toko]
     A <--> D
     D --> O[Dashboard penjual]
     J --> O
@@ -73,7 +73,7 @@ flowchart LR
 | Web dan API | Next.js, TypeScript, Tailwind CSS |
 | Database, login, foto, pembaruan langsung | Supabase |
 | Agen | Gemini API dengan function calling dan pembacaan gambar, Groq sebagai cadangan |
-| Pesan | Instagram API, WhatsApp Cloud API, dan chat web |
+| Pesan | Chat web dan Instagram API. Sambungan WhatsApp Cloud API tersedia di kode, belum dibuka |
 | Notifikasi perangkat | Web Push dan PWA |
 | Hosting | Vercel |
 
