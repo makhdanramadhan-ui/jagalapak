@@ -1,0 +1,162 @@
+"use client";
+
+import { Minus, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import { FotoKue } from "@/components/ui/foto-kue";
+import { Isian, IsianPanjang } from "@/components/ui/isian";
+import { PesanGalat } from "@/components/ui/keadaan";
+import { Tombol } from "@/components/ui/tombol";
+import { tambahHari } from "@/lib/agen/tanggal";
+import { rupiah } from "@/lib/format";
+import { kirim } from "@/lib/klien/api";
+import { useAksi } from "@/lib/klien/use-aksi";
+import type { Produk } from "@/lib/tipe";
+
+const BATAS_JUMLAH = 1000;
+
+type Pilihan = Record<string, { jumlah: number; detail: Record<string, string> }>;
+
+type Props = { slug: string; kue: Produk[]; awal: string | undefined; hariIni: string; jarakPreorder: number };
+
+function hurufAwalBesar(teks: string): string {
+  return teks.charAt(0).toUpperCase() + teks.slice(1);
+}
+
+function PengaturJumlah({ kue, jumlah, onUbah }: { kue: Produk; jumlah: number; onUbah: (jumlah: number) => void }) {
+  const maksimal = kue.cara_jual === "siap" ? kue.stok : BATAS_JUMLAH;
+  const gayaTombol =
+    "grid size-11 place-items-center rounded-full bg-toko text-white transition-transform active:scale-95 disabled:bg-toko-muda disabled:text-redup";
+  return (
+    <div className="flex shrink-0 items-center">
+      {jumlah > 0 && (
+        <>
+          <button
+            type="button"
+            aria-label={`Kurangi ${kue.nama}`}
+            onClick={() => onUbah(jumlah - 1)}
+            className={gayaTombol}
+          >
+            <Minus aria-hidden className="size-5" />
+          </button>
+          <output aria-label={`Jumlah ${kue.nama}`} className="w-9 text-center text-lg font-semibold tabular-nums">
+            {jumlah}
+          </output>
+        </>
+      )}
+      <button
+        type="button"
+        aria-label={`Tambah ${kue.nama}`}
+        disabled={jumlah >= maksimal}
+        onClick={() => onUbah(jumlah + 1)}
+        className={gayaTombol}
+      >
+        <Plus aria-hidden className="size-5" />
+      </button>
+    </div>
+  );
+}
+
+export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder }: Props) {
+  const router = useRouter();
+  const { sibuk, galat, jalankan } = useAksi();
+  const [pilihan, setPilihan] = useState<Pilihan>(awal ? { [awal]: { jumlah: 1, detail: {} } } : {});
+  const [tanggal, setTanggal] = useState("");
+  const [catatan, setCatatan] = useState("");
+
+  const dipesan = kue.flatMap((k) => (pilihan[k.id]?.jumlah ? [{ kue: k, ...pilihan[k.id] }] : []));
+  const total = dipesan.reduce((jumlah, d) => jumlah + d.kue.harga * d.jumlah, 0);
+  const adaPreorder = dipesan.some((d) => d.kue.cara_jual === "preorder");
+
+  function ubah(id: string, perubahan: Partial<Pilihan[string]>) {
+    setPilihan((lama) => ({ ...lama, [id]: { ...(lama[id] ?? { jumlah: 0, detail: {} }), ...perubahan } }));
+  }
+
+  function pesan(e: FormEvent) {
+    e.preventDefault();
+    void jalankan(async () => {
+      await kirim("POST", `/api/toko/${slug}/pesan`, {
+        item: dipesan.map((d) => ({
+          produk_id: d.kue.id,
+          jumlah: d.jumlah,
+          detail: d.kue.detail_wajib.map((nama) => ({ nama, isi: d.detail[nama] ?? "" })),
+        })),
+        tanggal_ambil: tanggal,
+        catatan: catatan || undefined,
+      });
+      router.push(`/toko/${slug}/chat`);
+    });
+  }
+
+  if (kue.length === 0) return <p className="px-5 py-20 text-center text-lg text-redup">Semua kue sedang habis</p>;
+
+  return (
+    <form onSubmit={pesan} className="mx-auto max-w-2xl space-y-4 px-4 pt-5">
+      <ul className="space-y-3">
+        {kue.map((k) => {
+          const { jumlah, detail } = pilihan[k.id] ?? { jumlah: 0, detail: {} };
+          return (
+            <li key={k.id} className="rounded-3xl bg-putih p-4">
+              <div className="flex items-center gap-3">
+                <FotoKue url={k.foto_url} nama={k.nama} sizes="72px" className="size-18 shrink-0 rounded-2xl" />
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-serif text-xl leading-tight">{k.nama}</h2>
+                  <p className="mt-1 font-semibold text-toko tabular-nums">{rupiah(k.harga)}</p>
+                  {k.cara_jual === "siap" && <p className="text-sm text-redup">Sisa {k.stok}</p>}
+                </div>
+                <PengaturJumlah kue={k} jumlah={jumlah} onUbah={(j) => ubah(k.id, { jumlah: j })} />
+              </div>
+              {jumlah > 0 && k.detail_wajib.length > 0 && (
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  {k.detail_wajib.map((nama) => (
+                    <Isian
+                      key={nama}
+                      label={hurufAwalBesar(nama)}
+                      required
+                      maxLength={200}
+                      value={detail[nama] ?? ""}
+                      onChange={(e) => ubah(k.id, { detail: { ...detail, [nama]: e.target.value } })}
+                    />
+                  ))}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="space-y-5 rounded-3xl bg-putih p-5">
+        <Isian
+          label="Tanggal ambil"
+          type="date"
+          required
+          min={adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni}
+          value={tanggal}
+          onChange={(e) => setTanggal(e.target.value)}
+        />
+        <IsianPanjang
+          label="Catatan (boleh kosong)"
+          maxLength={500}
+          rows={2}
+          value={catatan}
+          onChange={(e) => setCatatan(e.target.value)}
+        />
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 bg-putih shadow-[0_-8px_24px_-12px_rgb(59_23_32/0.35)]">
+        <div className="mx-auto max-w-2xl space-y-3 px-4 py-4">
+          <PesanGalat>{galat}</PesanGalat>
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-redup">Total</p>
+              <p className="text-2xl font-bold tabular-nums">{rupiah(total)}</p>
+            </div>
+            <Tombol ragam="toko" type="submit" disabled={sibuk || dipesan.length === 0} className="min-w-40">
+              {sibuk ? "Mengirim" : "Pesan"}
+            </Tombol>
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,50 @@
+import type { HasilAgen } from "@/lib/tipe";
+import { rupiah } from "@/lib/format";
+import { buatAlatToko, type HasilSampingToko, type KonteksToko } from "./alat-toko";
+import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
+import { hariDari, hariIniWib, namaTanggal } from "./tanggal";
+
+export type MasukanPesanan = {
+  item: { produk_id: string; jumlah: number; detail: { nama: string; isi: string }[] }[];
+  tanggal_ambil: string;
+  catatan?: string;
+};
+
+export type HasilPesanLangsung = HasilAgen & { ringkasan: string };
+
+async function pakaiAlat(konteks: KonteksToko, nama: string, masukan: unknown): Promise<HasilSampingToko> {
+  const { alat, samping } = buatAlatToko(konteks);
+  await alat.find((a) => a.nama === nama)?.jalankan(masukan);
+  return samping;
+}
+
+function tulisRingkasan({ item, tanggal_ambil }: PesananBerisi, catatan?: string): string {
+  const baris = item.map((i) => {
+    const detail = Object.entries(i.detail).map(([nama, isi]) => `${nama}: ${isi}`);
+    return `${i.jumlah}x ${i.nama_produk}${detail.length > 0 ? ` (${detail.join(", ")})` : ""}`;
+  });
+  return [...baris, `Ambil: ${namaTanggal(tanggal_ambil)}`, ...(catatan ? [`Catatan: ${catatan}`] : [])].join("\n");
+}
+
+export async function pesanLangsung(
+  { penyimpanan, sekarang = new Date() }: { penyimpanan: Penyimpanan; sekarang?: Date },
+  { pelangganId, ...masukan }: MasukanPesanan & { pelangganId: string },
+): Promise<HasilPesanLangsung> {
+  const pelanggan = await penyimpanan.ambilPelanggan(pelangganId);
+  const toko = await penyimpanan.ambilToko(pelanggan.toko_id);
+  const konteks = { penyimpanan, toko, pelanggan, hariIni: hariIniWib(sekarang) };
+
+  const { pesananId } = await pakaiAlat(konteks, "simpan_draf", {
+    ...masukan,
+    hari_ambil: hariDari(masukan.tanggal_ambil),
+  });
+  await pakaiAlat(konteks, "ajukan_pesanan", { pesanan_id: pesananId });
+
+  const pesanan = (await penyimpanan.pesananPelanggan(pelangganId, 1)).find((p) => p.id === pesananId);
+  if (!pesanan) throw new Error(`Pesanan ${pesananId} tidak terbaca setelah diajukan`);
+  return {
+    pesananId,
+    ringkasan: tulisRingkasan(pesanan, masukan.catatan),
+    balasan: `Pesanan ${pesanan.kode} sudah masuk, Kak. Totalnya ${rupiah(pesanan.total)}. Owner cek dulu ya, nanti saya kabari di sini.`,
+  };
+}
