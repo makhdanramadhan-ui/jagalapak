@@ -73,7 +73,7 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
         value={jamBuka}
         onChange={(e) => setJamBuka(e.target.value)}
       />
-      <PilihSatu label="Cara asisten bicara" nama="gaya_bahasa" opsi={GAYA} nilai={gaya} onPilih={setGaya} />
+      <PilihSatu label="Cara AI bicara" nama="gaya_bahasa" opsi={GAYA} nilai={gaya} onPilih={setGaya} />
       <PilihSatu label="Warna toko" nama="warna" opsi={WARNA} nilai={warna} onPilih={setWarna} />
     </FormulirSimpan>
   );

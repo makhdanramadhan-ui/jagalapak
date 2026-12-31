@@ -159,7 +159,7 @@ export function DetailPesanan({ id }: { id: string }) {
           </div>
           {langkah.length > 0 && (
             <>
-              <h2 className="mt-10 font-serif text-2xl">Yang dikerjakan asisten</h2>
+              <h2 className="mt-10 font-serif text-2xl">Yang dikerjakan AI</h2>
               <ol className="mt-4 divide-y divide-garis border-y border-garis">
                 {langkah.map((l) => (
                   <li key={l.id} className="py-3">

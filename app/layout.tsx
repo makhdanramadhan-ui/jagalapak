@@ -7,7 +7,7 @@ const serif = Young_Serif({ subsets: ["latin"], weight: "400", variable: "--huru
 
 export const metadata: Metadata = {
   title: { default: "JagaLapak", template: "%s | JagaLapak" },
-  description: "Penjual kue cukup mengobrol, lalu tokonya punya katalog dan asisten yang melayani pesanan.",
+  description: "Penjual kue cukup mengobrol, lalu tokonya punya asisten AI yang melayani pembeli.",
 };
 
 export const viewport: Viewport = { themeColor: "#fffaf4" };

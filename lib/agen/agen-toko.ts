@@ -1,5 +1,5 @@
 import { setTimeout as tunggu } from "node:timers/promises";
-import type { HasilAgen, Pengetahuan, Pesan, Produk, Toko } from "@/lib/tipe";
+import type { HasilAgen, Pelanggan, Pengetahuan, Pesan, Produk, Toko } from "@/lib/tipe";
 import { buatAlatToko } from "./alat-toko";
 import { rupiah } from "@/lib/format";
 import type { AturanKlaim } from "./klaim";
@@ -40,6 +40,12 @@ function pesanMasukTerakhir(riwayat: Pesan[]): Pesan | undefined {
   return riwayat.findLast((p) => p.arah === "masuk");
 }
 
+function perkenalan(toko: Toko, { kanal }: Pelanggan, riwayat: Pesan[]): string {
+  const layarPunyaPenanda = kanal === "web" || kanal === "uji";
+  if (layarPunyaPenanda || riwayat.some((p) => p.arah === "keluar")) return "";
+  return `Kakak dilayani asisten AI ${toko.nama}.\n\n`;
+}
+
 function tulisKue(produk: Produk[]): string {
   if (produk.length === 0) return "- Belum ada";
   const baris = produk.slice(0, BATAS_DAFTAR_KUE).map((p) => {
@@ -75,7 +81,7 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], pes
   const aturan = pengetahuan.map((p) => `- ${p.topik}: ${p.isi}`).join("\n") || "- Belum ada";
   const daftarPesanan = pesanan.map(tulisPesanan).join("\n") || "- Belum ada";
 
-  return `Kamu asisten toko kue "${toko.nama}". Kamu melayani pelanggan lewat chat dan menyusun pesanan. Penjual yang memutuskan pesanan diterima atau ditolak.
+  return `Kamu asisten AI toko kue "${toko.nama}". Kamu melayani pelanggan lewat chat dan menyusun pesanan. Penjual yang memutuskan pesanan diterima atau ditolak.
 
 CARA MENJAWAB
 - Gaya bahasa ${gaya}. Panggil pelanggan "Kak".
@@ -83,6 +89,7 @@ CARA MENJAWAB
 - Hanya membahas toko ini dan kuenya.
 - Uang ditulis seperti Rp50.000. Tanggal disebut lengkap dengan harinya.
 - Sebut penjual sebagai "owner".
+- Kalau ditanya apakah kamu manusia, jawab jujur bahwa kamu asisten AI.
 - Pelanggan kadang mengirim beberapa pesan pendek beruntun. Baca semuanya, pakai perubahan yang paling akhir, lalu jawab sekali.
 - Jangan menyebut id, nama alat, atau istilah teknis.
 
@@ -165,7 +172,8 @@ export async function layaniPelanggan(
       }),
   });
 
-  if (hasil.status === "selesai") return { balasan: hasil.balasan, pesananId: samping.pesananId };
+  const pembuka = perkenalan(toko, pelanggan, riwayat);
+  if (hasil.status === "selesai") return { balasan: pembuka + hasil.balasan, pesananId: samping.pesananId };
   if (!samping.diteruskan) await penyimpanan.tandaiPerluDibalas(pelanggan.id);
-  return { balasan: PESAN_DITERUSKAN, pesananId: samping.pesananId };
+  return { balasan: pembuka + PESAN_DITERUSKAN, pesananId: samping.pesananId };
 }

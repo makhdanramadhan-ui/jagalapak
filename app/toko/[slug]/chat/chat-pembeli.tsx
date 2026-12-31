@@ -70,7 +70,10 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
           <Link href={`/toko/${slug}`} aria-label="Kembali ke katalog" className="grid size-12 place-items-center">
             <ArrowLeft aria-hidden />
           </Link>
-          <h1 className="truncate font-serif text-2xl">{nama}</h1>
+          <div className="min-w-0">
+            <h1 className="truncate font-serif text-2xl leading-tight">{nama}</h1>
+            <p className="text-sm">Dibalas asisten AI</p>
+          </div>
         </div>
       </header>
       {milikSendiri && (
@@ -89,7 +92,7 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
 
       <div ref={daftar} aria-live="polite" className="flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto max-w-2xl space-y-3">
-          <Gelembung milikSaya={false}>{`Halo Kak! Mau pesan kue apa dari ${nama}?`}</Gelembung>
+          <Gelembung milikSaya={false}>{`Halo Kak! Saya asisten AI ${nama}. Mau pesan kue apa?`}</Gelembung>
           {pesan.map((p) => (
             <Gelembung key={p.id} milikSaya={p.arah === "masuk"} waktu={jam(p.dibuat_pada)}>
               <TeksBertautan>{p.isi}</TeksBertautan>
