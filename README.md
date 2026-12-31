@@ -33,17 +33,9 @@ Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap 
 
 ## Cara kerja
 
-```mermaid
-flowchart LR
-    A[Pembeli menulis pesan] --> B[Agen memeriksa stok dan tanggal]
-    B --> C[Pembeli menyetujui rincian]
-    C --> D[Agen mengirim QRIS dan mencocokkan bukti]
-    D --> E{Penjual memeriksa uang masuk}
-    E -->|Terima| F[Stok berkurang, nota terkirim]
-    E -->|Tolak| G[Pembeli dikabari beserta alasannya]
-```
+![Alur pesanan: pembeli menulis pesan, agen menyusun pesanan dan mencocokkan bukti bayar, penjual memutuskan, stok berkurang dan nota terkirim](docs/gambar/alur.png)
 
-Toko yang dibayar saat kue diambil melewati langkah pembayaran.
+Kalau pesanan ditolak, pembeli dikabari beserta alasannya. Toko yang dibayar saat kue diambil melewati langkah pembayaran.
 
 ### Pembagian peran AI dan penjual
 
@@ -59,17 +51,7 @@ Alat untuk membuka toko dan menerima pesanan tidak diberikan kepada AI. Chat yan
 
 ## Arsitektur
 
-```mermaid
-flowchart LR
-    J[Penjual] --> W[Antarmuka dan API]
-    P[Pembeli] -->|Chat web atau DM Instagram| W
-    W --> AP[Agen pendamping]
-    W --> AT[Agen toko]
-    AP & AT <--> M[Gemini, cadangan Groq]
-    AP & AT --> X[Pelaksana alat]
-    X <--> D[(Supabase PostgreSQL)]
-    D -->|Pembaruan langsung| W
-```
+![Arsitektur Kuelola: antarmuka dan API, dua agen AI, pelaksana alat, model AI, dan Supabase](docs/gambar/arsitektur.png)
 
 Setiap alat memvalidasi masukannya, dan setiap pemanggilan disimpan sebagai jejak yang bisa dibaca penjual. Struktur data, daftar alat, dan endpoint ada di [docs/kontrak.md](docs/kontrak.md).
 
