@@ -42,17 +42,18 @@ function PanelCoba() {
 type Props = {
   kemajuan: Kemajuan;
   membahasFoto: boolean;
+  menungguQris: boolean;
   onBerubah: () => Promise<unknown>;
   onFotoLengkap: () => void;
   onQrisTerpasang: () => void;
 };
 
-export function PanelLangkah({ kemajuan, membahasFoto, onBerubah, onFotoLengkap, onQrisTerpasang }: Props) {
+export function PanelLangkah({ kemajuan, membahasFoto, menungguQris, onBerubah, onFotoLengkap, onQrisTerpasang }: Props) {
+  if (menungguQris || kemajuan.berikutnya === "bayar") {
+    return <TombolQris terpasang={false} className="w-full" onSelesai={onQrisTerpasang} />;
+  }
   if (kemajuan.berikutnya === "foto") {
     return membahasFoto ? <PanelFoto onBerubah={onBerubah} onLengkap={onFotoLengkap} /> : null;
-  }
-  if (kemajuan.berikutnya === "bayar") {
-    return <TombolQris terpasang={false} className="w-full" onSelesai={onQrisTerpasang} />;
   }
   if (kemajuan.berikutnya === "coba") return <PanelCoba />;
   if (kemajuan.berikutnya === null) {

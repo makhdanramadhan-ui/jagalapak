@@ -108,8 +108,8 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `ig_account_id` | text, null | Unik, ID akun Instagram profesional, diisi tim untuk toko demo |
 | `cara_bayar` | text, null | `di_muka` atau `saat_ambil`, `null` berarti belum diatur. `di_muka` butuh `qris_url` atau `rekening` |
 | `qris_url` | text, null | Foto QRIS di bucket `foto` |
-| `rekening` | text | Bank atau e-wallet dan nomornya |
-| `nama_penerima` | text | Dicocokkan dengan bukti pembayaran |
+| `rekening` | text | Satu baris per bank atau e-wallet, contoh `BCA 1234567890 a.n. Siti Aminah`. Dibaca `lib/agen/rekening.ts` |
+| `nama_penerima` | text | Nama di QRIS. Bukti pembayaran dicocokkan dengan nama ini dan semua nama di `rekening` |
 | `ongkir` | integer, null | `null` berarti tidak mengantar, `0` gratis, selain itu satu ongkir untuk semua alamat |
 | `wilayah_antar` | text | Batas antar dalam kalimat penjual, contoh "Paling jauh 5 km" |
 | `gaya` | text | `klasik`, `galeri`, atau `ringkas`. Belum dipakai aplikasi |
@@ -386,7 +386,7 @@ Pelanggan dengan kanal `web` dan `uji` memakai fungsi yang sama. Pesannya hanya 
 
 Pembayaran di muka:
 
-1. Setelah pesanan diajukan, balasan agen disertai QRIS atau rekening dan totalnya. Rincian itu disusun kode, bukan model.
+1. Setelah pesanan diajukan, balasan agen disertai foto QRIS, semua rekening dan e-wallet, dan totalnya. Rincian itu disusun kode, bukan model.
 2. Foto dari pembeli dibaca model, lalu dinilai `nilaiBukti` di `lib/agen/bukti-bayar.ts`: nominal, penerima, tanggal, status berhasil, dan pemakaian ulang.
 3. Bukti yang cocok memicu notifikasi ke penjual. Penjual memeriksa uang masuk, lalu menerima pesanan.
 

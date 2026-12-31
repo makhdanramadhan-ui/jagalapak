@@ -15,6 +15,8 @@ Setiap proses membuat klaster kosong di direktori sementara, memakai sandi acak 
 
 Skrip memeriksa urutan, tipe dan kewajiban isi 121 kolom, hak akses, data dua toko, status pesanan, aturan tanggal WIB, draf, batas angka dan kuota. Dua sesi PostgreSQL saling menunggu kunci untuk menguji persetujuan dan kapasitas. Skema Auth dan Storage serta publikasi Realtime disimulasikan di PostgreSQL.
 
+Data demo ada di `contoh`: `riwayat.sql` untuk penjualan dan kalender, `bayar.sql` untuk rekening fiktif.
+
 Untuk ikut menguji relasi agen melalui HTTP, instal PostgREST di luar repo. Contoh berikut memakai PostgREST 14.18. Sesuaikan lokasi program.
 
 ```powershell

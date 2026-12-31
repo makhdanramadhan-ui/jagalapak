@@ -16,7 +16,7 @@ export const skemaToko = z
     minimal_hari_pesan: z.number().int().min(0).max(60),
     kapasitas_harian: z.number().int().min(1).max(1000).nullable(),
     cara_bayar: z.enum(["di_muka", "saat_ambil"]),
-    rekening: z.string().trim().max(120),
+    rekening: z.string().trim().max(1500),
     nama_penerima: z.string().trim().max(80),
     ongkir: z.number().int().min(0).max(1_000_000).nullable(),
     wilayah_antar: z.string().trim().max(120),

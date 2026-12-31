@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { namaMirip, nilaiBukti, type Bacaan } from "../bukti-bayar";
 
-const tagihan = { total: 110_000, namaPenerima: "KUE BUNDA", dipesanPada: "2027-01-04", hariIni: "2027-01-05" };
+const tagihan = { total: 110_000, penerimaSah: ["KUE BUNDA", "Siti Aminah"], dipesanPada: "2027-01-04", hariIni: "2027-01-05" };
 const bacaan = (ubah: Partial<Bacaan> = {}): Bacaan => ({
   bukti_pembayaran: true,
   berhasil: true,
@@ -15,6 +15,10 @@ const bacaan = (ubah: Partial<Bacaan> = {}): Bacaan => ({
 describe("nilaiBukti", () => {
   it("menerima bukti yang sesuai tagihan", () => {
     expect(nilaiBukti(bacaan(), tagihan)).toMatchObject({ cocok: true, alasan: null });
+  });
+
+  it("menerima bukti ke salah satu rekening toko yang lain namanya", () => {
+    expect(nilaiBukti(bacaan({ penerima: "SITI A*****" }), tagihan).cocok).toBe(true);
   });
 
   it.each([

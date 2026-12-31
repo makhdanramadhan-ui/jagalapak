@@ -4,6 +4,7 @@ import { z } from "zod";
 import { nilaiBukti, PERINTAH_BACA_BUKTI, skemaBacaan, type Bacaan } from "@/lib/agen/bukti-bayar";
 import { ModelTidakTersedia, penyediaDariEnv } from "@/lib/agen/model";
 import { lihatGambar } from "@/lib/agen/penglihatan";
+import { penerimaSah } from "@/lib/agen/rekening";
 import { hariIniWib } from "@/lib/agen/tanggal";
 import { GalatApi, hasilWajib } from "@/lib/db/galat";
 import type { Gambar } from "@/lib/db/gambar";
@@ -107,7 +108,7 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
     ? { cocok: false, alasan: SUDAH_DIPAKAI, temuan: [SUDAH_DIPAKAI] }
     : nilaiBukti(bacaan, {
         total: pesanan.total,
-        namaPenerima: toko.nama_penerima,
+        penerimaSah: penerimaSah(toko),
         dipesanPada: hariIniWib(new Date(pesanan.dibuat_pada)),
         hariIni: hariIniWib(new Date()),
       });

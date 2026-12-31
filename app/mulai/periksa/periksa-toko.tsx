@@ -8,6 +8,7 @@ import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
+import { bacaRekening, tulisSatuRekening } from "@/lib/agen/rekening";
 import { rupiah } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
@@ -36,11 +37,11 @@ function tulisJadwal({ minimal_hari_pesan, kapasitas_harian }: Toko): string {
   return kapasitas_harian ? `${jarak}, paling banyak ${kapasitas_harian} pesanan sehari` : jarak;
 }
 
-function tulisBayar({ cara_bayar, qris_url, rekening, nama_penerima }: Toko): string {
-  if (!cara_bayar) return "Belum diisi";
-  if (cara_bayar === "saat_ambil") return "Dibayar saat kue diambil";
-  const tujuan = [qris_url && "QRIS", rekening].filter(Boolean).join(" atau ");
-  return `Dibayar sebelum kue dibuat, lewat ${tujuan}${nama_penerima ? ` a.n. ${nama_penerima}` : ""}`;
+function barisBayar(toko: Toko): string[] {
+  if (!toko.cara_bayar) return ["Belum diisi"];
+  if (toko.cara_bayar === "saat_ambil") return ["Dibayar saat kue diambil"];
+  const qris = toko.qris_url ? [`QRIS${toko.nama_penerima ? ` a.n. ${toko.nama_penerima}` : ""}`] : [];
+  return ["Dibayar sebelum kue dibuat", ...qris, ...bacaRekening(toko).map(tulisSatuRekening)];
 }
 
 function tulisAntar({ ongkir, wilayah_antar }: Toko): string {
@@ -126,7 +127,9 @@ export function PeriksaToko() {
           <p>{tulisJadwal(isi)}</p>
         </Bagian>
         <Bagian judul="Pembayaran" ubah="/dashboard/toko#bayar">
-          <p>{tulisBayar(isi)}</p>
+          {barisBayar(isi).map((baris) => (
+            <p key={baris}>{baris}</p>
+          ))}
         </Bagian>
         <Bagian judul="Pengantaran" ubah="/dashboard/toko#antar">
           <p>{tulisAntar(isi)}</p>

@@ -20,7 +20,7 @@ export const skemaBacaan = z.object({
 });
 
 export type Bacaan = z.output<typeof skemaBacaan>;
-export type Tagihan = { total: number; namaPenerima: string; dipesanPada: string; hariIni: string };
+export type Tagihan = { total: number; penerimaSah: string[]; dipesanPada: string; hariIni: string };
 export type Penilaian = { cocok: boolean; alasan: string | null; temuan: string[] };
 
 const KATA_UMUM = new Set(["toko", "kue", "cake", "bakery", "dapur", "the", "dan", "qris"]);
@@ -43,7 +43,7 @@ export function namaMirip(terbaca: string, diharapkan: string): boolean {
   return cocok / Math.min(a.length, b.length) >= 0.5;
 }
 
-export function nilaiBukti(bacaan: Bacaan, { total, namaPenerima, dipesanPada, hariIni }: Tagihan): Penilaian {
+export function nilaiBukti(bacaan: Bacaan, { total, penerimaSah, dipesanPada, hariIni }: Tagihan): Penilaian {
   const tolak = (alasan: string): Penilaian => ({ cocok: false, alasan, temuan: [alasan] });
   if (!bacaan.bukti_pembayaran) return tolak("Foto itu bukan bukti pembayaran.");
   if (!bacaan.berhasil) return tolak("Di foto itu pembayarannya belum tertulis berhasil.");
@@ -51,8 +51,9 @@ export function nilaiBukti(bacaan: Bacaan, { total, namaPenerima, dipesanPada, h
   if (bacaan.nominal !== total) {
     return tolak(`Nominal di bukti ${rupiah(bacaan.nominal)}, seharusnya ${rupiah(total)}.`);
   }
-  if (bacaan.penerima && namaPenerima && !namaMirip(bacaan.penerima, namaPenerima)) {
-    return tolak(`Penerima di bukti ${bacaan.penerima}, seharusnya ${namaPenerima}.`);
+  const { penerima } = bacaan;
+  if (penerima && penerimaSah.length > 0 && !penerimaSah.some((nama) => namaMirip(penerima, nama))) {
+    return tolak(`Penerima di bukti ${penerima}, seharusnya ${penerimaSah.join(" atau ")}.`);
   }
   const tanggal = bacaan.tanggal && /^\d{4}-\d{2}-\d{2}$/.test(bacaan.tanggal) ? bacaan.tanggal : null;
   if (tanggal && (tanggal < dipesanPada || tanggal > hariIni)) {
@@ -60,8 +61,8 @@ export function nilaiBukti(bacaan: Bacaan, { total, namaPenerima, dipesanPada, h
   }
 
   const temuan = [`Nominal ${rupiah(total)} cocok`];
-  if (!bacaan.penerima) temuan.push("Nama penerima tidak terlihat di bukti");
-  else temuan.push(namaPenerima ? `Penerima ${bacaan.penerima} cocok` : `Penerima tertulis ${bacaan.penerima}`);
+  if (!penerima) temuan.push("Nama penerima tidak terlihat di bukti");
+  else temuan.push(penerimaSah.length > 0 ? `Penerima ${penerima} cocok` : `Penerima tertulis ${penerima}`);
   temuan.push(tanggal ? `Dibayar ${tanggalPanjang(tanggal)}` : "Tanggal tidak terlihat di bukti");
   return { cocok: true, alasan: null, temuan };
 }

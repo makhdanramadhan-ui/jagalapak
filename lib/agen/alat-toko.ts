@@ -295,7 +295,7 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
     }),
     buatAlat({
       nama: "kirim_tagihan",
-      deskripsi: "Tampilkan lagi QRIS atau rekening dan total pesanan yang belum dibayar, kalau pelanggan memintanya.",
+      deskripsi: "Tampilkan lagi semua cara bayar dan total pesanan yang belum dibayar, kalau pelanggan memintanya.",
       skema: z.object({ pesanan_id: z.string() }),
       jalankan: async ({ pesanan_id }) => {
         const pesanan = await ambilPesanan(pesanan_id);

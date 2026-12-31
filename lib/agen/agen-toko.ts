@@ -8,6 +8,7 @@ import type { AturanKlaim } from "./klaim";
 import type { Penyedia, PesanModel } from "./model";
 import type { Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
 import { jalankanPutaran } from "./putaran";
+import { metodeBayar } from "./rekening";
 import { perluDibayar, sudahDibayar, tanpaTagihan } from "./tagihan";
 import { hariIniWib, namaTanggal, tambahHari } from "./tanggal";
 
@@ -76,8 +77,9 @@ function tulisPembayaran(toko: Toko, pesanan: PesananBerisi): string {
 function tulisCaraBayar(toko: Toko): string {
   if (toko.cara_bayar === "saat_ambil") return "Pelanggan membayar saat kue diambil.";
   if (toko.cara_bayar === null) return "Belum diatur owner. Kalau ditanya, teruskan ke owner.";
-  return `Pelanggan membayar lunas sebelum pesanan diproses.
-- Setelah ajukan_pesanan berhasil, QRIS atau rekening dan totalnya otomatis ditampilkan di bawah balasanmu. Jangan menulis nomor rekening, total, atau cara mengirim bukti, karena semuanya sudah tertulis di sana. Cukup satu kalimat: minta pelanggan membayar supaya pesanannya diproses.
+  return `Pelanggan membayar lunas sebelum pesanan diproses. Bisa lewat ${metodeBayar(toko).join(", ")}. Kalau ditanya, sebutkan semuanya.
+- Foto QRIS dan nomor rekening dikirim begitu pelanggan menyetujui rincian pesanan, sebelum owner memutuskan. Kalau diminta lebih awal, minta pelanggan menyetujui rinciannya dulu.
+- Setelah ajukan_pesanan berhasil, semua cara bayar dan totalnya otomatis ditampilkan di bawah balasanmu. Jangan menulis nomor rekening, total, atau cara mengirim bukti, karena semuanya sudah tertulis di sana. Cukup satu kalimat: minta pelanggan membayar supaya pesanannya diproses.
 - Foto bukti diperiksa otomatis di luar kamu. Ucapan "sudah bayar" bukan bukti. Selama statusnya BELUM DIBAYAR, minta fotonya dengan tegas dan sopan.
 - Jangan pernah bilang uang sudah masuk atau pembayaran sah. Itu keputusan owner.`;
 }

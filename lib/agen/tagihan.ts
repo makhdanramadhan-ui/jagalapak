@@ -1,6 +1,7 @@
 import { rupiah } from "@/lib/format";
 import type { Toko } from "@/lib/tipe";
 import type { PesananBerisi } from "./penyimpanan";
+import { bacaRekening, tulisSatuRekening } from "./rekening";
 
 const BLOK_TAGIHAN = /(^|\n)\s*Pembayaran JL-\d+:[\s\S]*$/;
 
@@ -17,11 +18,13 @@ export function perluDibayar(toko: Toko, pesanan: Pick<PesananBerisi, "status" |
 }
 
 export function tulisTagihan(toko: Toko, { kode, total }: Pick<PesananBerisi, "kode" | "total">): string {
-  const atasNama = toko.nama_penerima ? ` a.n. ${toko.nama_penerima}` : "";
+  const tujuan = [
+    ...(toko.qris_url ? [`QRIS di foto${toko.nama_penerima ? ` a.n. ${toko.nama_penerima}` : ""}`] : []),
+    ...bacaRekening(toko).map(tulisSatuRekening),
+  ];
   return [
     `Pembayaran ${kode}: ${rupiah(total)}`,
-    ...(toko.qris_url ? [`QRIS${atasNama}`] : []),
-    ...(toko.rekening ? [`Transfer: ${toko.rekening}${toko.qris_url ? "" : atasNama}`] : []),
+    ...(tujuan.length > 1 ? ["Bayar lewat salah satu:", ...tujuan.map((t) => `- ${t}`)] : tujuan),
     "Setelah bayar, kirim foto buktinya di chat ini ya, Kak.",
   ].join("\n");
 }

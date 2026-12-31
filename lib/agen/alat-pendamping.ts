@@ -8,6 +8,16 @@ import { NAMA_HARI, tulisHariBuka } from "./hari-buka";
 import { LANGKAH_BOLEH_DILEWATI, susunKemajuan } from "./kemajuan";
 import type { Penyimpanan, PerubahanToko } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
+import {
+  bacaRekening,
+  BATAS_REKENING,
+  gabungRekening,
+  metodeBelumLengkap,
+  metodeBayar,
+  nomorTertukar,
+  tulisRekening,
+  tulisSatuRekening,
+} from "./rekening";
 
 const HARGA_JANGGAL = 500;
 const BATAS_HARGA = 100_000_000;
@@ -178,40 +188,64 @@ export function buatAlatPendamping(
     buatAlat({
       nama: "simpan_pembayaran",
       deskripsi:
-        "Simpan kapan pembeli membayar. Untuk bayar di muka lewat transfer, sertakan rekening dan nama_penerima. Foto QRIS dipasang penjual lewat tombol di layar, bukan lewat alat ini.",
+        "Simpan kapan pembeli membayar dan rekening atau e-wallet tujuannya. Metode baru ditambahkan ke yang sudah ada, metode yang sama diganti. Foto QRIS dipasang penjual lewat tombol di layar, bukan lewat alat ini.",
       skema: z.object({
         cara_bayar: z.enum(["di_muka", "saat_ambil"]),
-        rekening: z.string().trim().min(1).max(120).optional().describe('Bank atau e-wallet dan nomornya, contoh "BCA 1234567890"'),
-        nama_penerima: z.string().trim().min(1).max(80).optional().describe("Nama pemilik rekening"),
+        rekening: z
+          .array(
+            z.object({
+              metode: z.string().trim().min(1).max(40).describe('Nama bank atau e-wallet, contoh "BCA" atau "GoPay"'),
+              nomor: z.string().trim().regex(/^\d[\d\s.-]*$/, "Nomor hanya berisi angka").max(40),
+              atas_nama: z.string().trim().min(1).max(80).describe("Nama pemilik nomor itu, sesuai ucapan penjual"),
+            }),
+          )
+          .max(BATAS_REKENING)
+          .default([])
+          .describe("Satu isian untuk tiap bank atau e-wallet. Jangan memasukkan QRIS"),
       }),
-      jalankan: async ({ cara_bayar, rekening, nama_penerima }) => {
+      jalankan: async ({ cara_bayar, rekening }) => {
         const toko = await tokoPersiapan();
-        const adaTujuan = Boolean(rekening || toko.rekening || toko.qris_url);
-        if (cara_bayar === "di_muka" && !adaTujuan) {
+        for (const { metode, nomor, atas_nama } of rekening) {
+          if (!disebutPenjual(nomor, ucapanPenjual)) {
+            throw new GalatAlat("masukan_tidak_valid", `Penjual belum menyebut nomor ${metode} itu. Tanyakan nomornya.`);
+          }
+          if (!disebutPenjual(atas_nama, ucapanPenjual)) {
+            throw new GalatAlat("masukan_tidak_valid", `Penjual belum menyebut nama itu. Tanyakan ${metode} atas nama siapa.`);
+          }
+        }
+        const baru = rekening.map((r) => ({ ...r, atas_nama: rapikanNama(r.atas_nama) }));
+        const semua = gabungRekening(bacaRekening(toko), baru);
+        for (const r of baru) {
+          const pemilik = nomorTertukar(r, semua, ucapanPenjual);
+          if (pemilik) {
+            throw new GalatAlat("masukan_tidak_valid", `${r.nomor} disebut penjual untuk ${pemilik}, bukan ${r.metode}. Simpan ${pemilik} saja dan tanyakan nomor ${r.metode}.`);
+          }
+        }
+        if (cara_bayar === "di_muka" && semua.length === 0 && !toko.qris_url) {
           throw new GalatAlat(
             "masukan_tidak_valid",
             "Belum ada tujuan pembayaran. Minta penjual menekan tombol Pasang foto QRIS, atau menulis nomor rekening dan nama pemiliknya.",
           );
         }
-        if (rekening && !nama_penerima && !toko.nama_penerima) {
-          throw new GalatAlat("masukan_tidak_valid", "Tanyakan rekening itu atas nama siapa.");
-        }
-        if (rekening && !disebutPenjual(rekening, ucapanPenjual)) {
-          throw new GalatAlat("masukan_tidak_valid", "Penjual belum menyebut nomor itu. Tanyakan nomornya.");
-        }
-        if (nama_penerima && !disebutPenjual(nama_penerima, ucapanPenjual)) {
-          throw new GalatAlat("masukan_tidak_valid", "Penjual belum menyebut nama itu. Tanyakan rekeningnya atas nama siapa.");
-        }
-        await penyimpanan.ubahToko(tokoId, {
+        const tersimpan = await penyimpanan.ubahToko(tokoId, {
           cara_bayar,
-          ...(rekening && { rekening }),
-          ...(nama_penerima && { nama_penerima }),
+          ...(baru.length > 0 && { rekening: tulisRekening(semua) }),
         });
         samping.tersimpan.push(
-          cara_bayar === "saat_ambil" ? "Pembeli bayar saat diambil" : "Pembeli bayar sebelum kue dibuat",
-          ...(rekening ? [`Rekening: ${rekening} a.n. ${nama_penerima ?? toko.nama_penerima}`] : []),
+          ...(cara_bayar === toko.cara_bayar
+            ? []
+            : [cara_bayar === "saat_ambil" ? "Pembeli bayar saat diambil" : "Pembeli bayar sebelum kue dibuat"]),
+          ...baru.map(tulisSatuRekening).filter((baris) => !toko.rekening.split("\n").includes(baris)),
         );
-        return { cara_bayar, langkah_berikutnya: await langkahBerikutnya() };
+        const belumLengkap = cara_bayar === "di_muka" ? metodeBelumLengkap(ucapanPenjual, tersimpan) : [];
+        return {
+          tersimpan: metodeBayar(tersimpan),
+          ...(belumLengkap.length > 0
+            ? { belum_lengkap: belumLengkap, tanyakan_sekarang: belumLengkap[0] }
+            : cara_bayar === "di_muka"
+              ? { tanyakan_sekarang: "Ada cara bayar lain?" }
+              : { langkah_berikutnya: await langkahBerikutnya() }),
+        };
       },
     }),
     buatAlat({

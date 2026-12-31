@@ -8,6 +8,7 @@ import { useGulirBawah } from "@/components/chat/use-gulir-bawah";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
+import { metodeBelumLengkap } from "@/lib/agen/rekening";
 import { api } from "@/lib/klien/api";
 import { useObrolan } from "@/lib/klien/use-obrolan";
 import type { Kemajuan, Toko } from "@/lib/tipe";
@@ -42,6 +43,9 @@ export function Wawancara() {
 
   const terakhir = data?.pesan.at(-1);
   const langkah = data?.kemajuan.berikutnya;
+  const ucapan = data?.pesan.filter((p) => p.dari === "penjual").map((p) => p.isi) ?? [];
+  const menungguQris =
+    toko.data?.cara_bayar === "di_muka" && !sudahBuka && metodeBelumLengkap(ucapan, toko.data).includes("QRIS");
   const membahasFoto = langkah === "foto" && /foto/i.test(terakhir?.isi ?? "");
   const pilihan = sibuk || langkah === null ? [] : (terakhir?.pilihan ?? []);
 
@@ -84,6 +88,7 @@ export function Wawancara() {
             <PanelLangkah
               kemajuan={data.kemajuan}
               membahasFoto={membahasFoto}
+              menungguQris={menungguQris}
               onBerubah={() => mutate()}
               onFotoLengkap={() => kirimPesan("Fotonya sudah semua")}
               onQrisTerpasang={() => kirimPesan("Foto QRIS sudah saya pasang")}
