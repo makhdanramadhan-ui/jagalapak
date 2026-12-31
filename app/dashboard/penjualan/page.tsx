@@ -25,11 +25,11 @@ function GrafikHarian({ harian }: Pick<Ringkasan, "harian">) {
   const terbaik = harian.find((h) => h.total === puncak);
   return (
     <figure>
-      <div className="flex h-56 items-end gap-px border-b border-tinta sm:gap-1">
+      <div className="flex h-56 items-end gap-px border-b border-garis-tegas sm:gap-1">
         {harian.map((h) => (
           <div key={h.tanggal} title={`${tanggalPendek(h.tanggal)}: ${rupiah(h.total)}`} className="flex h-full flex-1 items-end">
             <div
-              className={`w-full rounded-t-sm ${h === terbaik ? "bg-beri" : "bg-tinta"}`}
+              className={`w-full rounded-t-md ${h === terbaik ? "bg-beri" : "bg-[#e3a3b2]"}`}
               style={{ height: `${(h.total / puncak) * 100}%` }}
             />
           </div>
@@ -58,8 +58,8 @@ function KueTerlaris({ terlaris }: Pick<Ringkasan, "terlaris">) {
             <span className="font-semibold">{t.nama_produk}</span>
             <span className="tabular-nums">{t.jumlah} terjual</span>
           </p>
-          <div className="mt-2 h-2 rounded-full bg-lembut">
-            <div className="h-full rounded-full bg-tinta" style={{ width: `${(t.jumlah / puncak) * 100}%` }} />
+          <div className="mt-2 h-3 rounded-full bg-lembut">
+            <div className="h-full rounded-full bg-beri" style={{ width: `${(t.jumlah / puncak) * 100}%` }} />
           </div>
         </li>
       ))}
@@ -75,20 +75,22 @@ export default function HalamanPenjualan() {
 
   return (
     <>
-      <h1 className="mb-6 font-serif text-4xl font-medium tracking-[-0.02em]">Hasil jualan</h1>
+      <h1 className="mb-6 font-serif text-4xl tracking-[-0.015em]">Hasil jualan</h1>
       <PilihSatu label="Lihat" nama="rentang" opsi={RENTANG} nilai={hari} onPilih={setHari} />
       <div className="mt-8">
         {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
         {!error && !data && <Memuat />}
         {data?.jumlah_pesanan === 0 && <Kosong>Belum ada penjualan</Kosong>}
         {data && data.jumlah_pesanan > 0 && (
-          <div className="space-y-12">
-            <p className="font-serif text-3xl tracking-[-0.02em] sm:text-4xl">
+          <div className="grid gap-5">
+            <p className="text-3xl font-bold text-beri sm:text-4xl">
               {rupiah(data.total_penjualan)} dari {data.jumlah_pesanan} pesanan
             </p>
-            <GrafikHarian harian={data.harian} />
-            <section>
-              <h2 className="mb-5 font-serif text-2xl font-medium">Paling laku</h2>
+            <div className="rounded-3xl bg-putih p-6">
+              <GrafikHarian harian={data.harian} />
+            </div>
+            <section className="rounded-3xl bg-putih p-6">
+              <h2 className="mb-5 font-serif text-2xl">Paling laku</h2>
               <KueTerlaris terlaris={data.terlaris} />
             </section>
           </div>

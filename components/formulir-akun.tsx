@@ -1,22 +1,28 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
+import { TombolGoogle } from "@/components/tombol-google";
 import { Merek } from "@/components/ui/merek";
 import { Isian } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
+import { Tenda } from "@/components/ui/tenda";
 import { Tombol } from "@/components/ui/tombol";
 import { kirim } from "@/lib/klien/api";
 import { supabaseBrowser } from "@/lib/klien/supabase";
 import { useAksi } from "@/lib/klien/use-aksi";
+import fotoKue from "@/supabase/contoh/foto/cupcake-ceri.jpg";
 
 const PESAN_MASUK: Record<string, string> = {
-  invalid_credentials: "Email atau kata sandinya belum cocok. Coba lagi, Kak.",
+  invalid_credentials: "Email atau kata sandinya belum cocok. Coba lagi.",
   over_request_rate_limit: "Terlalu sering mencoba. Tunggu sebentar, lalu coba lagi.",
 };
 
-export function FormulirAkun({ daftar, lanjut }: { daftar: boolean; lanjut: string }) {
+type Props = { daftar: boolean; lanjut: string; google: boolean; galatAwal?: string };
+
+export function FormulirAkun({ daftar, lanjut, google, galatAwal }: Props) {
   const [email, setEmail] = useState("");
   const [sandi, setSandi] = useState("");
   const [terlihat, setTerlihat] = useState(false);
@@ -27,19 +33,37 @@ export function FormulirAkun({ daftar, lanjut }: { daftar: boolean; lanjut: stri
     void jalankan(async () => {
       if (daftar) await kirim("POST", "/api/daftar", { email: email.trim(), sandi });
       const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password: sandi });
-      if (error) throw new Error(PESAN_MASUK[error.code ?? ""] ?? "Belum bisa masuk. Coba lagi sebentar lagi, Kak.");
+      if (error) throw new Error(PESAN_MASUK[error.code ?? ""] ?? "Belum bisa masuk. Coba lagi sebentar lagi.");
       location.assign(lanjut);
     });
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 py-6">
-      <Merek />
-      <div className="my-auto py-12">
-        <h1 className="font-serif text-4xl font-medium tracking-[-0.02em]">
-          {daftar ? "Buat toko Kakak" : "Masuk ke toko"}
-        </h1>
-        <form onSubmit={submit} className="mt-8 space-y-5">
+    <div className="grid min-h-dvh lg:grid-cols-2">
+      <div className="relative h-44 lg:h-auto">
+        <Image
+          src={fotoKue}
+          alt=""
+          fill
+          priority
+          placeholder="blur"
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="object-cover"
+        />
+        <Tenda className="absolute inset-x-0 top-0" />
+      </div>
+      <main className="mx-auto flex w-full max-w-md flex-col justify-center px-6 py-8">
+        <Merek />
+        <h1 className="mt-6 font-serif text-4xl tracking-[-0.015em]">{daftar ? "Buat toko Anda" : "Masuk ke toko Anda"}</h1>
+        {google && (
+          <div className="mt-8">
+            <TombolGoogle lanjut={lanjut} />
+            <p className="mt-6 flex items-center gap-4 text-redup before:h-px before:flex-1 before:bg-garis after:h-px after:flex-1 after:bg-garis">
+              atau pakai email
+            </p>
+          </div>
+        )}
+        <form onSubmit={submit} className={`space-y-5 ${google ? "mt-6" : "mt-8"}`}>
           <Isian
             label="Email"
             type="email"
@@ -68,21 +92,21 @@ export function FormulirAkun({ daftar, lanjut }: { daftar: boolean; lanjut: stri
               </button>
             }
           />
-          <PesanGalat>{galat}</PesanGalat>
+          <PesanGalat>{galat ?? galatAwal}</PesanGalat>
           <Tombol type="submit" disabled={sibuk} className="w-full">
-            {sibuk ? "Sebentar ya" : daftar ? "Buat toko" : "Masuk"}
+            {sibuk ? "Mohon tunggu" : daftar ? "Buat toko" : "Masuk"}
           </Tombol>
         </form>
         <p className="mt-6 text-center text-redup">
           {daftar ? "Sudah punya toko? " : "Belum punya toko? "}
           <Link
             href={daftar ? "/masuk" : "/daftar"}
-            className="inline-flex min-h-12 items-center font-semibold text-tinta underline underline-offset-4"
+            className="inline-flex min-h-12 items-center font-semibold text-beri underline underline-offset-4"
           >
             {daftar ? "Masuk" : "Buat toko"}
           </Link>
         </p>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

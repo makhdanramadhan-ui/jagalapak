@@ -6,7 +6,7 @@ const MUTU = 0.82;
 
 async function kecilkan(foto: File): Promise<Blob> {
   const gambar = await createImageBitmap(foto).catch(() => {
-    throw new Error("Foto itu tidak bisa dibuka. Pilih foto lain ya, Kak.");
+    throw new Error("Foto itu tidak bisa dibuka. Pilih foto lain.");
   });
   const skala = Math.min(1, SISI_TERPANJANG / Math.max(gambar.width, gambar.height));
   const kanvas = document.createElement("canvas");

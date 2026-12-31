@@ -45,7 +45,7 @@ export function KolomTulis({
         value={isi}
         onChange={(e) => setIsi(e.target.value)}
         onKeyDown={tekan}
-        className="field-sizing-content max-h-36 min-h-12 flex-1 resize-none rounded-2xl border border-garis-tegas bg-putih px-4 py-3 placeholder:text-redup focus:border-tinta focus:outline-none"
+        className="field-sizing-content max-h-36 min-h-12 flex-1 resize-none rounded-3xl border border-garis-tegas bg-putih px-4 py-3 placeholder:text-redup focus:border-toko focus:outline-none"
       />
       <button
         type="submit"

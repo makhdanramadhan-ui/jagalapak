@@ -21,27 +21,37 @@ const KELOMPOK: { nama: string; status: StatusPesanan[]; kosong: string }[] = [
 
 const JEDA_PERIKSA_MS = 30_000;
 
+function LembarTanggal({ tanggal }: { tanggal: string }) {
+  const bagian = (opsi: Intl.DateTimeFormatOptions) =>
+    new Date(tanggal).toLocaleDateString("id-ID", { ...opsi, timeZone: "UTC" });
+  return (
+    <time dateTime={tanggal} aria-label={`Diambil ${tanggalPanjang(tanggal)}`} className="w-16 shrink-0 overflow-hidden rounded-2xl bg-lembut text-center">
+      <span className="block bg-beri py-0.5 text-sm font-semibold text-white">{bagian({ month: "short" })}</span>
+      <span className="block pt-1 text-2xl leading-none font-bold">{bagian({ day: "numeric" })}</span>
+      <span className="block pb-1.5 text-sm text-redup">{bagian({ weekday: "short" })}</span>
+    </time>
+  );
+}
+
 function BarisPesanan({ pesanan }: { pesanan: PesananRingkas }) {
   return (
     <li>
       <Link
         href={`/dashboard/pesanan/${pesanan.id}`}
-        className="group flex items-start justify-between gap-4 py-5 focus-visible:outline-offset-0"
+        className="flex items-center gap-4 rounded-3xl bg-putih p-4 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]"
       >
-        <div className="space-y-1">
-          <p className="flex flex-wrap items-center gap-2">
-            <span className="text-lg font-semibold underline-offset-4 group-hover:underline">
-              {pesanan.pelanggan.nama ?? pesanan.kode}
-            </span>
+        <LembarTanggal tanggal={pesanan.tanggal_ambil} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-lg font-semibold">{pesanan.pelanggan.nama ?? pesanan.kode}</span>
             <LabelStatus status={pesanan.status} />
             {pesanan.pelanggan.kanal === "uji" && <LabelPercobaan />}
           </p>
-          <p>Diambil {tanggalPanjang(pesanan.tanggal_ambil)}</p>
           <p className="text-redup">
             {pesanan.jumlah_item} kue, masuk {waktuRingkas(pesanan.dibuat_pada)}
           </p>
+          <p className="text-lg font-bold text-beri tabular-nums">{rupiah(pesanan.total)}</p>
         </div>
-        <p className="shrink-0 text-lg font-semibold tabular-nums">{rupiah(pesanan.total)}</p>
       </Link>
     </li>
   );
@@ -60,8 +70,8 @@ export default function HalamanPesanan() {
 
   return (
     <>
-      <h1 className="font-serif text-4xl font-medium tracking-[-0.02em]">Pesanan</h1>
-      <div className="mt-6 flex gap-1 overflow-x-auto border-b border-garis">
+      <h1 className="font-serif text-4xl tracking-[-0.015em]">Pesanan</h1>
+      <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 py-1">
         {KELOMPOK.map(({ nama, status }, i) => {
           const jumlah = cocokTanggal.filter((p) => status.includes(p.status)).length;
           return (
@@ -70,8 +80,8 @@ export default function HalamanPesanan() {
               type="button"
               aria-pressed={i === pilihan}
               onClick={() => setPilihan(i)}
-              className={`-mb-px min-h-12 shrink-0 border-b-2 px-3 focus-visible:-outline-offset-2 ${
-                i === pilihan ? "border-tinta font-semibold" : "border-transparent text-redup hover:text-tinta"
+              className={`min-h-12 shrink-0 rounded-full px-5 ${
+                i === pilihan ? "bg-beri font-semibold text-white" : "bg-putih hover:text-beri"
               }`}
             >
               {nama} {jumlah > 0 && <span className="tabular-nums">{jumlah}</span>}
@@ -92,7 +102,7 @@ export default function HalamanPesanan() {
       {!error && !data && <Memuat />}
       {data && tampil.length === 0 && <Kosong>{kelompok.kosong}</Kosong>}
       {tampil.length > 0 && (
-        <ul className="divide-y divide-garis border-y border-garis">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {tampil.map((p) => (
             <BarisPesanan key={p.id} pesanan={p} />
           ))}

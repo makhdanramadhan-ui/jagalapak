@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 const KOTAK =
-  "w-full rounded-lg border border-garis-tegas bg-putih px-4 text-base text-tinta placeholder:text-redup focus:border-tinta focus:outline-2 focus:outline-offset-0 focus:outline-tinta";
+  "w-full rounded-xl border border-garis-tegas bg-putih px-4 text-base text-tinta placeholder:text-redup focus:border-beri focus:outline-2 focus:outline-offset-0 focus:outline-beri";
 
 type Berlabel = { label: string; akhir?: ReactNode };
 
@@ -54,7 +54,7 @@ export function PilihSatu<T extends string>({
         {opsi.map((o) => (
           <label
             key={o.nilai}
-            className="flex min-h-12 cursor-pointer items-center rounded-lg border border-garis-tegas bg-putih px-4 has-checked:border-tinta has-checked:bg-tinta has-checked:text-kertas has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-beri"
+            className="flex min-h-12 cursor-pointer items-center rounded-full border border-garis-tegas bg-putih px-5 has-checked:border-beri has-checked:bg-beri has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-beri"
           >
             <input
               type="radio"

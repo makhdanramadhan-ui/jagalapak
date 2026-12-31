@@ -6,6 +6,7 @@ import { BagikanToko } from "@/components/bagikan-toko";
 import { FotoKue } from "@/components/ui/foto-kue";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
+import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { rupiah } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
@@ -14,9 +15,9 @@ import type { Pendampingan, Pengetahuan, Produk, Toko } from "@/lib/tipe";
 
 function Bagian({ judul, ubah, children }: { judul: string; ubah: string; children: ReactNode }) {
   return (
-    <section className="border-t border-garis py-6">
+    <section className="mb-4 rounded-3xl bg-putih px-6 py-5">
       <div className="mb-2 flex items-center justify-between gap-4">
-        <h2 className="font-serif text-2xl font-medium">{judul}</h2>
+        <h2 className="font-serif text-2xl text-beri">{judul}</h2>
         <TautanTombol ragam="polos" href={ubah} aria-label={`Ubah ${judul.toLowerCase()}`}>
           Ubah
         </TautanTombol>
@@ -29,7 +30,9 @@ function Bagian({ judul, ubah, children }: { judul: string; ubah: string; childr
 function tulisJadwal({ minimal_hari_pesan, kapasitas_harian }: Toko): string {
   if (minimal_hari_pesan === null) return "Belum diisi";
   const jarak =
-    minimal_hari_pesan === 0 ? "Bisa dipesan untuk hari itu juga" : `Dipesan paling lambat ${minimal_hari_pesan} hari sebelumnya`;
+    minimal_hari_pesan === 0
+      ? "Bisa dipesan untuk hari itu juga"
+      : `Dipesan paling lambat ${minimal_hari_pesan} hari sebelumnya`;
   return kapasitas_harian ? `${jarak}, paling banyak ${kapasitas_harian} pesanan sehari` : jarak;
 }
 
@@ -60,13 +63,18 @@ export function PeriksaToko() {
   const isi = toko.data;
   if (isi.status === "aktif" && isi.slug) {
     return (
-      <main className="mx-auto flex min-h-dvh max-w-2xl flex-col justify-center px-5 py-10">
-        <h1 className="font-serif text-5xl font-medium tracking-[-0.03em]">{isi.nama} sudah buka</h1>
-        <p className="mt-4 mb-8 text-xl text-redup">Bagikan alamatnya ke pembeli.</p>
-        <BagikanToko slug={isi.slug} nama={isi.nama ?? "Toko kue"} />
-        <TautanTombol ragam="polos" href="/dashboard" className="mt-6 self-start">
-          Lihat pesanan masuk
-        </TautanTombol>
+      <main className="flex min-h-dvh flex-col bg-lembut">
+        <Tenda />
+        <div className="mx-auto my-auto flex max-w-2xl flex-col px-5 py-10">
+          <h1 className="font-serif text-5xl leading-tight tracking-[-0.02em] text-beri sm:text-6xl">
+            {isi.nama} sudah buka
+          </h1>
+          <p className="mt-4 mb-8 text-xl text-redup">Bagikan alamatnya ke pembeli.</p>
+          <BagikanToko slug={isi.slug} nama={isi.nama ?? "Toko kue"} />
+          <TautanTombol ragam="polos" href="/dashboard" className="mt-6 self-start">
+            Lihat pesanan masuk
+          </TautanTombol>
+        </div>
       </main>
     );
   }
@@ -74,64 +82,68 @@ export function PeriksaToko() {
   const kue = produk.data.filter((p) => p.aktif);
   const siap = pendamping.data.kemajuan.siap_dibuka;
   return (
-    <main className="mx-auto max-w-2xl px-5 pt-4 pb-32">
-      <Merek />
-      <h1 className="mt-10 mb-8 font-serif text-4xl font-medium tracking-[-0.02em]">Sudah benar semua, Kak?</h1>
+    <main className="min-h-dvh bg-lembut">
+      <div className="mx-auto max-w-2xl px-5 pt-4 pb-36">
+        <Merek />
+        <h1 className="mt-8 mb-6 font-serif text-4xl tracking-[-0.015em]">Sudah benar semua?</h1>
 
-      <Bagian judul="Toko" ubah="/dashboard/toko">
-        <p className="text-lg font-semibold">{isi.nama ?? "Nama belum diisi"}</p>
-        {[isi.deskripsi, isi.alamat, isi.jam_buka].filter(Boolean).map((baris) => (
-          <p key={baris}>{baris}</p>
-        ))}
-      </Bagian>
-      <Bagian judul="Kue" ubah="/dashboard/kue">
-        {kue.length === 0 && <p>Belum ada kue</p>}
-        <ul className="divide-y divide-garis">
-          {kue.map((p) => (
-            <li key={p.id} className="flex items-center gap-4 py-3">
-              <FotoKue url={p.foto_url} nama={p.nama} sizes="64px" className="size-16 shrink-0 rounded-lg" />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{p.nama}</p>
-                <p className="text-redup">{p.cara_jual === "siap" ? `Sudah jadi, ada ${p.stok}` : "Dibuat setelah dipesan"}</p>
-              </div>
-              <p className="tabular-nums">{rupiah(p.harga)}</p>
-            </li>
+        <Bagian judul="Toko" ubah="/dashboard/toko">
+          <p className="text-lg font-semibold">{isi.nama ?? "Nama belum diisi"}</p>
+          {[isi.deskripsi, isi.alamat, isi.jam_buka].filter(Boolean).map((baris) => (
+            <p key={baris}>{baris}</p>
           ))}
-        </ul>
-      </Bagian>
-      <Bagian judul="Jadwal" ubah="/dashboard/toko#jadwal">
-        <p>{tulisJadwal(isi)}</p>
-      </Bagian>
-      <Bagian judul="Aturan" ubah="/dashboard/toko#aturan">
-        {aturan.data.length === 0 && <p>Belum ada aturan</p>}
-        {aturan.data.map((a) => (
-          <p key={a.id}>
-            <span className="font-semibold">{a.topik}:</span> {a.isi}
-          </p>
-        ))}
-      </Bagian>
+        </Bagian>
+        <Bagian judul="Kue" ubah="/dashboard/kue">
+          {kue.length === 0 && <p>Belum ada kue</p>}
+          <ul className="divide-y divide-garis">
+            {kue.map((p) => (
+              <li key={p.id} className="flex items-center gap-4 py-3">
+                <FotoKue url={p.foto_url} nama={p.nama} sizes="64px" className="size-16 shrink-0 rounded-xl" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{p.nama}</p>
+                  <p className="text-redup">
+                    {p.cara_jual === "siap" ? `Sudah jadi, ada ${p.stok}` : "Dibuat setelah dipesan"}
+                  </p>
+                </div>
+                <p className="tabular-nums">{rupiah(p.harga)}</p>
+              </li>
+            ))}
+          </ul>
+        </Bagian>
+        <Bagian judul="Jadwal" ubah="/dashboard/toko#jadwal">
+          <p>{tulisJadwal(isi)}</p>
+        </Bagian>
+        <Bagian judul="Aturan" ubah="/dashboard/toko#aturan">
+          {aturan.data.length === 0 && <p>Belum ada aturan</p>}
+          {aturan.data.map((a) => (
+            <p key={a.id}>
+              <span className="font-semibold">{a.topik}:</span> {a.isi}
+            </p>
+          ))}
+        </Bagian>
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-garis bg-kertas px-5 py-3">
-        <div className="mx-auto max-w-2xl space-y-3">
-          <PesanGalat>{galat}</PesanGalat>
-          {siap ? (
-            <Tombol
-              ragam="terima"
-              disabled={sibuk}
-              className="w-full"
-              onClick={() =>
-                void jalankan(async () => {
-                  await toko.mutate(await kirim<Toko>("POST", "/api/toko-saya/buka"), { revalidate: false });
-                })
-              }
-            >
-              {sibuk ? "Membuka toko" : "Buka toko"}
-            </Tombol>
-          ) : (
-            <TautanTombol href="/mulai" className="w-full">
-              Lengkapi dulu
-            </TautanTombol>
-          )}
+        <div className="fixed inset-x-0 bottom-0 bg-putih px-5 py-4 shadow-[0_-8px_24px_-16px_rgb(59_23_32/0.4)]">
+          <div className="mx-auto max-w-2xl space-y-3">
+            <PesanGalat>{galat}</PesanGalat>
+            {siap ? (
+              <Tombol
+                ragam="terima"
+                disabled={sibuk}
+                className="w-full"
+                onClick={() =>
+                  void jalankan(async () => {
+                    await toko.mutate(await kirim<Toko>("POST", "/api/toko-saya/buka"), { revalidate: false });
+                  })
+                }
+              >
+                {sibuk ? "Membuka toko" : "Buka toko"}
+              </Tombol>
+            ) : (
+              <TautanTombol href="/mulai" className="w-full">
+                Lengkapi dulu
+              </TautanTombol>
+            )}
+          </div>
         </div>
       </div>
     </main>

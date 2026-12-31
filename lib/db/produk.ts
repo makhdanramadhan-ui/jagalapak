@@ -69,11 +69,11 @@ export function jenisGambar(isi: Uint8Array): { ekstensi: string; mime: string }
 }
 
 export async function simpanFoto(tokoId: string, produkId: string, foto: unknown): Promise<Produk> {
-  if (!(foto instanceof File)) throw new GalatApi("masukan_tidak_valid", "Pilih fotonya dulu ya, Kak.");
-  if (foto.size > BATAS_FOTO) throw new GalatApi("masukan_tidak_valid", "Fotonya terlalu besar. Pilih foto lain ya, Kak.");
+  if (!(foto instanceof File)) throw new GalatApi("masukan_tidak_valid", "Pilih fotonya dulu.");
+  if (foto.size > BATAS_FOTO) throw new GalatApi("masukan_tidak_valid", "Fotonya terlalu besar. Pilih foto lain.");
   const isi = new Uint8Array(await foto.arrayBuffer());
   const jenis = jenisGambar(isi);
-  if (!jenis) throw new GalatApi("masukan_tidak_valid", "File itu bukan foto. Pilih foto dari galeri ya, Kak.");
+  if (!jenis) throw new GalatApi("masukan_tidak_valid", "File itu bukan foto. Pilih foto dari galeri.");
 
   const db = dbServer();
   hasilWajib(

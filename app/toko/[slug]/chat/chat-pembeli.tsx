@@ -61,49 +61,63 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
   }
 
   return (
-    <div data-warna={warna} className="mx-auto flex h-dvh max-w-2xl flex-col sm:border-x sm:border-garis">
-      <header className="flex items-center gap-1 bg-toko py-2 pr-4 pl-2 text-white">
-        <Link href={`/toko/${slug}`} aria-label="Kembali ke katalog" className="grid size-12 place-items-center">
-          <ArrowLeft aria-hidden />
-        </Link>
-        <h1 className="truncate font-serif text-2xl font-medium">{nama}</h1>
+    <div
+      data-warna={warna}
+      className="flex h-dvh flex-col bg-toko-muda"
+    >
+      <header className="bg-toko text-white">
+        <div className="mx-auto flex max-w-2xl items-center gap-1 py-2 pr-4 pl-2">
+          <Link href={`/toko/${slug}`} aria-label="Kembali ke katalog" className="grid size-12 place-items-center">
+            <ArrowLeft aria-hidden />
+          </Link>
+          <h1 className="truncate font-serif text-2xl">{nama}</h1>
+        </div>
       </header>
       {milikSendiri && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-garis bg-putih px-4">
-          <p className="py-2">Kakak sedang mencoba jadi pembeli</p>
-          <Link href="/mulai" className="inline-flex min-h-12 items-center font-semibold underline underline-offset-4">
-            Selesai mencoba
-          </Link>
+        <div className="bg-mentega px-4">
+          <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-x-4">
+            <p className="py-2">Anda sedang mencoba jadi pembeli</p>
+            <Link
+              href="/mulai"
+              className="inline-flex min-h-12 items-center font-semibold underline underline-offset-4"
+            >
+              Selesai mencoba
+            </Link>
+          </div>
         </div>
       )}
 
-      <div ref={daftar} aria-live="polite" className="flex-1 space-y-3 overflow-y-auto px-4 py-5">
-        <Gelembung milikSaya={false}>{`Halo Kak! Mau pesan kue apa dari ${nama}?`}</Gelembung>
-        {pesan.map((p) => (
-          <Gelembung key={p.id} milikSaya={p.arah === "masuk"} waktu={jam(p.dibuat_pada)}>
-            <TeksBertautan>{p.isi}</TeksBertautan>
-          </Gelembung>
-        ))}
-        {menunggu.map((p) => (
-          <Gelembung key={p.id} milikSaya>
-            {p.isi}
-          </Gelembung>
-        ))}
-        {mengetik && <SedangMengetik />}
+      <div ref={daftar} aria-live="polite" className="flex-1 overflow-y-auto px-4 py-5">
+        <div className="mx-auto max-w-2xl space-y-3">
+          <Gelembung milikSaya={false}>{`Halo Kak! Mau pesan kue apa dari ${nama}?`}</Gelembung>
+          {pesan.map((p) => (
+            <Gelembung key={p.id} milikSaya={p.arah === "masuk"} waktu={jam(p.dibuat_pada)}>
+              <TeksBertautan>{p.isi}</TeksBertautan>
+            </Gelembung>
+          ))}
+          {menunggu.map((p) => (
+            <Gelembung key={p.id} milikSaya>
+              {p.isi}
+            </Gelembung>
+          ))}
+          {mengetik && <SedangMengetik />}
+        </div>
       </div>
 
-      <div className="space-y-3 border-t border-garis bg-kertas px-4 py-3">
-        <PesanGalat>{galat}</PesanGalat>
-        {!isLoading && pesan.length === 0 && menunggu.length === 0 && !awal && (
-          <div className="flex flex-wrap gap-2">
-            {saran.map((s) => (
-              <Tombol key={s} ragam="garis" onClick={() => void kirimPesan(s)}>
-                {s}
-              </Tombol>
-            ))}
-          </div>
-        )}
-        <KolomTulis awal={awal} onKirim={(isi) => void kirimPesan(isi)} />
+      <div className="bg-putih px-4 py-3">
+        <div className="mx-auto max-w-2xl space-y-3">
+          <PesanGalat>{galat}</PesanGalat>
+          {!isLoading && pesan.length === 0 && menunggu.length === 0 && !awal && (
+            <div className="flex flex-wrap gap-2">
+              {saran.map((s) => (
+                <Tombol key={s} ragam="garis" onClick={() => void kirimPesan(s)}>
+                  {s}
+                </Tombol>
+              ))}
+            </div>
+          )}
+          <KolomTulis awal={awal} onKirim={(isi) => void kirimPesan(isi)} />
+        </div>
       </div>
     </div>
   );

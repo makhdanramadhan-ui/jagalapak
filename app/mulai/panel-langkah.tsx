@@ -17,10 +17,10 @@ function PanelFoto({ onBerubah, onLengkap }: { onBerubah: () => Promise<unknown>
   }
 
   return (
-    <ul className="max-h-60 divide-y divide-garis overflow-y-auto rounded-xl border border-garis bg-putih px-4">
+    <ul className="max-h-60 divide-y divide-garis overflow-y-auto rounded-2xl bg-lembut px-4">
       {tanpaFoto(data).map((p) => (
         <li key={p.id} className="flex items-center gap-3 py-3">
-          <FotoKue url={null} nama={p.nama} sizes="56px" className="size-14 shrink-0 rounded-lg" />
+          <FotoKue url={null} nama={p.nama} sizes="56px" className="size-14 shrink-0 rounded-xl" />
           <p className="min-w-0 flex-1 truncate font-semibold">{p.nama}</p>
           <TombolFoto kue={p} onSelesai={selesai} />
         </li>

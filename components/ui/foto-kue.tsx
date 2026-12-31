@@ -7,7 +7,7 @@ export function FotoKue({ url, nama, sizes, className = "" }: { url: string | nu
       {url ? (
         <Image src={url} alt={nama} fill sizes={sizes} className="object-cover" />
       ) : (
-        <CakeSlice aria-hidden strokeWidth={1.25} className="absolute inset-0 m-auto size-1/3 max-h-16 text-garis-tegas" />
+        <CakeSlice aria-hidden strokeWidth={1.25} className="absolute inset-0 m-auto size-1/3 max-h-16 text-beri/50" />
       )}
     </div>
   );

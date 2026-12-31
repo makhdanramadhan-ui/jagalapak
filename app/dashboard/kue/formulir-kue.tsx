@@ -36,7 +36,7 @@ export function FormulirKue({ kue, onSelesai, onBatal }: {
 
   return (
     <form
-      className="space-y-5 py-6"
+      className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         void jalankan(async () => {

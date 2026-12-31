@@ -3,33 +3,41 @@
 @theme inline {
   --font-sans: var(--huruf-sans);
   --font-serif: var(--huruf-serif);
-  --color-kertas: #f6f3ed;
-  --color-putih: #fffefb;
-  --color-tinta: #231c18;
-  --color-redup: #665c54;
-  --color-garis: #dcd5ca;
-  --color-garis-tegas: #9b9086;
-  --color-lembut: #ebe5db;
-  --color-beri: #86294a;
+  --color-kertas: #fffaf4;
+  --color-putih: #ffffff;
+  --color-tinta: #3b1720;
+  --color-redup: #76545a;
+  --color-garis: #f0dcd8;
+  --color-garis-tegas: #ab7f82;
+  --color-lembut: #fbe8e8;
+  --color-beri: #a1264b;
+  --color-beri-tua: #7f1a39;
+  --color-mentega: #ffe7ad;
   --color-pandan: #2b6243;
-  --color-pandan-muda: #e0ebdf;
-  --color-kunyit: #7a5200;
-  --color-kunyit-muda: #f5ebcf;
-  --color-bahaya: #a3242b;
-  --color-toko: var(--toko, var(--color-tinta));
+  --color-pandan-muda: #e2efdf;
+  --color-kunyit: #7a4d00;
+  --color-kunyit-muda: #fff0c9;
+  --color-bahaya: #b3261e;
+  --color-bahaya-muda: #fde6e3;
+  --color-toko: var(--toko, var(--color-beri));
+  --color-toko-muda: var(--toko-muda, var(--color-lembut));
 }
 
 [data-warna="cokelat"] {
-  --toko: #5b3a2a;
+  --toko: #6b3f2a;
+  --toko-muda: #f7ecdf;
 }
 [data-warna="merah"] {
-  --toko: #8c2233;
+  --toko: #a1264b;
+  --toko-muda: #fbe8e8;
 }
 [data-warna="hijau"] {
   --toko: #2b6243;
+  --toko-muda: #e5f1e1;
 }
 [data-warna="biru"] {
-  --toko: #26507a;
+  --toko: #2a5583;
+  --toko-muda: #e3edf7;
 }
 
 @layer base {
@@ -42,6 +50,7 @@
     background: var(--color-kertas);
     color: var(--color-tinta);
     caret-color: var(--color-beri);
+    font-variant-numeric: lining-nums;
   }
   ::selection {
     background: var(--color-tinta);
@@ -80,6 +89,28 @@
 
 @utility muncul {
   animation: masuk 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@utility tenda {
+  --lebar: 3rem;
+  height: 3.25rem;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--toko, var(--color-beri)) 0 var(--lebar),
+    var(--color-putih) var(--lebar) calc(2 * var(--lebar))
+  );
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--lebar) / 2 + 1px) no-repeat,
+    radial-gradient(circle calc(var(--lebar) / 2) at 50% 0, #000 98%, transparent) bottom left / var(--lebar)
+      calc(var(--lebar) / 2) repeat-x;
+}
+@utility tepi-struk {
+  --gigi: 1rem;
+  mask:
+    linear-gradient(#000 0 0) center / 100% calc(100% - var(--gigi) + 1px) no-repeat,
+    radial-gradient(circle calc(var(--gigi) / 2) at 50% 100%, #000 98%, transparent) top left / var(--gigi)
+      calc(var(--gigi) / 2) repeat-x,
+    radial-gradient(circle calc(var(--gigi) / 2) at 50% 0, #000 98%, transparent) bottom left / var(--gigi)
+      calc(var(--gigi) / 2) repeat-x;
 }
 @utility titik-ketik {
   opacity: 0.4;

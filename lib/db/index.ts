@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import type { Toko } from "@/lib/tipe";
 import { GalatApi } from "./galat";
 
-async function klienPenjual() {
+export async function klienPenjual() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const kunci = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !kunci) throw new Error("NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY belum diisi");
