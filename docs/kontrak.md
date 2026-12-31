@@ -38,8 +38,9 @@ Anggap penjual tidak mengerti teknologi sama sekali. Aturan ini berlaku untuk se
 | 2 | `produk` | Ada minimal satu produk aktif | Tidak |
 | 3 | `foto` | Semua produk aktif punya foto | Ya |
 | 4 | `jadwal` | `toko.minimal_hari_pesan` terisi | Tidak |
-| 5 | `aturan` | Ada minimal satu baris `pengetahuan` | Ya |
-| 6 | `coba` | Ada pesanan dari kanal `uji` yang sudah diajukan | Ya |
+| 5 | `bayar` | `toko.cara_bayar` terisi | Ya |
+| 6 | `aturan` | Ada minimal satu baris `pengetahuan` | Ya |
+| 7 | `coba` | Ada pesanan dari kanal `uji` yang sudah diajukan | Ya |
 
 Setelah itu penjual melihat halaman periksa dan menekan **Buka toko**. Tombol itu aktif kalau semua langkah yang tidak boleh dilewati sudah selesai.
 
@@ -105,6 +106,10 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `wa_phone_number_id` | text, null | Unik, diisi tim untuk toko demo |
 | `nomor_whatsapp` | text, null | Untuk tombol pesan di katalog |
 | `ig_account_id` | text, null | Unik, ID akun Instagram profesional, diisi tim untuk toko demo |
+| `cara_bayar` | text, null | `di_muka` atau `saat_ambil`, `null` berarti belum diatur. `di_muka` butuh `qris_url` atau `rekening` |
+| `qris_url` | text, null | Foto QRIS di bucket `foto` |
+| `rekening` | text | Bank atau e-wallet dan nomornya |
+| `nama_penerima` | text | Dicocokkan dengan bukti pembayaran |
 
 ### `pengetahuan`
 
@@ -156,6 +161,7 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `wa_message_id` | text, null | Unik, ID pesan dari WhatsApp atau Instagram |
 | `status_kirim` | text | `diterima`, `terkirim`, atau `gagal` |
 | `dibuat_pada` | timestamptz | |
+| `foto_url` | text, null | QRIS yang dikirim bersama pesan keluar |
 
 ### `pesanan`
 
@@ -225,13 +231,44 @@ Nama dan harga disalin supaya nota lama tidak berubah saat harga naik. Semua isi
 | `durasi_ms` | integer | |
 | `dibuat_pada` | timestamptz | |
 
+### `bukti_bayar`
+
+Satu baris per foto yang dikirim pembeli. Satu pesanan paling banyak punya satu bukti `cocok`, dan foto atau nomor referensi yang sudah `cocok` tidak bisa dipakai lagi di toko yang sama.
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | uuid | |
+| `toko_id` | uuid | |
+| `pelanggan_id` | uuid | |
+| `pesanan_id` | uuid | |
+| `status` | text | `cocok`, `tidak_cocok`, atau `belum_dicek` kalau AI gagal membaca |
+| `foto` | text | Jalur di bucket `bukti` |
+| `sidik` | text | SHA-256 isi foto |
+| `nomor_referensi` | text, null | |
+| `temuan` | text[] | Hasil pemeriksaan yang ditampilkan ke penjual |
+| `dibuat_pada` | timestamptz | |
+
+`cocok` berarti isi foto sesuai tagihan, bukan uangnya sudah masuk. Pesanan tetap `menunggu` sampai penjual menerimanya.
+
+### `langganan_notifikasi`
+
+| Kolom | Tipe | Catatan |
+| --- | --- | --- |
+| `id` | uuid | |
+| `toko_id` | uuid | |
+| `endpoint` | text | Unik per perangkat |
+| `p256dh` | text | |
+| `auth` | text | |
+| `dibuat_pada` | timestamptz | |
+
 ## Akses database
 
 - RLS aktif di semua tabel. Penjual yang login hanya boleh **membaca** baris milik tokonya. Pengunjung tanpa login tidak boleh membaca tabel apa pun langsung.
 - Semua penulisan lewat server dengan service role. Service role melewati RLS, jadi setiap query di server wajib memfilter `toko_id`.
 - `ambilTokoSaya()` di `lib/db` mengembalikan toko milik akun yang login, atau gagal dengan `401 belum_login`. Semua endpoint penjual memakainya.
 - `pesanan` dan `pelanggan` masuk publikasi Realtime.
-- Foto disimpan di bucket Supabase Storage `foto` yang bisa dibaca publik.
+- Foto kue dan QRIS disimpan di bucket `foto` yang bisa dibaca publik. Bukti pembayaran disimpan di bucket `bukti` yang tertutup, penjual melihatnya lewat tautan sementara.
+- `langganan_notifikasi` hanya bisa dibaca server.
 
 | Fungsi database | Guna |
 | --- | --- |
@@ -312,6 +349,12 @@ Selama `perlu_dibalas` bernilai `true`, `jalankanAgen` mengembalikan `balasan: n
 
 Pelanggan dengan kanal `web` dan `uji` memakai fungsi yang sama. Pesannya hanya disimpan ke tabel `pesan`, tidak dikirim ke WhatsApp atau Instagram.
 
+Pembayaran di muka:
+
+1. Setelah pesanan diajukan, balasan agen disertai QRIS atau rekening dan totalnya. Rincian itu disusun kode, bukan model.
+2. Foto dari pembeli dibaca model, lalu dinilai `nilaiBukti` di `lib/agen/bukti-bayar.ts`: nominal, penerima, tanggal, status berhasil, dan pemakaian ulang.
+3. Bukti yang cocok memicu notifikasi ke penjual. Penjual memeriksa uang masuk, lalu menerima pesanan.
+
 `jalankanPendamping` juga tidak menyimpan percakapan. `/api/pendamping` yang menyimpan pesan penjual dan balasannya.
 
 ## Endpoint
@@ -332,7 +375,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
 | `GET /api/toko-saya` | | `Toko` |
-| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian` | `Toko` |
+| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian`, `cara_bayar`, `rekening`, `nama_penerima` | `Toko` |
 | `POST /api/toko-saya/buka` | | `Toko` |
 | `GET /api/pendamping` | | `Pendampingan` |
 | `POST /api/pendamping` | `{ pesan }` | `Pendampingan` |
@@ -352,6 +395,9 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `POST /api/pesanan/[id]/kirim-nota` | | `PesananDetail` |
 | `GET /api/percakapan?perlu_dibalas=true` | | `Percakapan[]` |
 | `POST /api/percakapan/[pelangganId]/balas` | `{ isi }` | `Percakapan` |
+| `POST /api/toko-saya/qris` | `multipart/form-data` dengan `foto` | `Toko` |
+| `POST /api/notifikasi` | `{ endpoint, p256dh, auth }` | `{ nyala }` |
+| `DELETE /api/notifikasi` | `{ endpoint }` | `{ nyala }` |
 | `POST /api/instagram/periksa` | | `{ aktif }`, mengambil DM baru lalu menjalankan agen |
 | `GET /api/tanggal-tutup` | | `TanggalTutup[]` |
 | `POST /api/tanggal-tutup` | `{ tanggal, alasan }` | `TanggalTutup` |
@@ -371,10 +417,11 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/toko/[slug]` | | `Katalog` |
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
+| `POST /api/toko/[slug]/chat/foto` | `multipart/form-data` dengan `foto` | `Pesan[]` sesi ini setelah bukti diperiksa |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |
 
-- Selama toko masih `persiapan`, tiga endpoint `/api/toko/[slug]` membalas `404` kecuali untuk penjualnya sendiri.
+- Selama toko masih `persiapan`, semua endpoint `/api/toko/[slug]` membalas `404` kecuali untuk penjualnya sendiri.
 - Penjual yang membuka chat tokonya sendiri tercatat sebagai kanal `uji`, pengunjung lain sebagai `web`.
 - Sesi chat web disimpan di cookie `httpOnly`, terpisah per toko.
 - Webhook menentukan toko dari `phone_number_id` di payload dan mengikuti format respons Meta, bukan format `data` di atas.
@@ -437,6 +484,7 @@ type Ringkasan = {
 | `WA_ACCESS_TOKEN` | Mengirim pesan dari nomor toko demo |
 | `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Memeriksa webhook |
 | `IG_ACCESS_TOKEN` | Membaca dan membalas DM akun Instagram toko demo |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Notifikasi ke perangkat penjual |
 | `APP_URL` | Tautan nota dan katalog |
 
 Selain yang berawalan `NEXT_PUBLIC_`, semuanya hanya boleh dibaca di server.

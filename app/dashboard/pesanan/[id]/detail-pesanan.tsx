@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { Gelembung } from "@/components/chat/gelembung";
+import { FotoPesan } from "@/components/chat/foto-pesan";
 import { TeksBertautan } from "@/components/chat/teks-bertautan";
 import { LabelPercobaan, LabelStatus } from "@/components/label-status";
 import { IsianPanjang } from "@/components/ui/isian";
@@ -15,8 +16,10 @@ import { kalimatJejak } from "@/lib/kalimat-jejak";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
-import type { PesananDetail } from "@/lib/tipe";
+import type { PesananDetail, Toko } from "@/lib/tipe";
+import { BuktiPembayaran } from "./bukti-pembayaran";
 
+const JEDA_PERIKSA_MS = 10_000;
 const ALASAN_CEPAT = ["Tanggalnya sudah penuh", "Bahannya sedang habis", "Toko sedang libur"];
 
 type Aksi = "setujui" | "tolak" | "selesai" | "kirim-nota";
@@ -29,6 +32,7 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
     void jalankan(async () => {
       await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/${aksi}`, isi));
     });
+  const adaBukti = pesanan.bukti.some((b) => b.status !== "tidak_cocok");
   const diterima = pesanan.status === "disetujui" || pesanan.status === "selesai";
 
   return (
@@ -40,7 +44,7 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
             Tolak
           </Tombol>
           <Tombol ragam="terima" disabled={sibuk} onClick={() => lakukan("setujui")}>
-            {sibuk ? "Mohon tunggu" : "Terima pesanan"}
+            {sibuk ? "Mohon tunggu" : adaBukti ? "Uang masuk, terima" : "Terima pesanan"}
           </Tombol>
         </div>
       )}
@@ -96,7 +100,8 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
 }
 
 export function DetailPesanan({ id }: { id: string }) {
-  const { data, error, mutate } = useSWR(`/api/pesanan/${id}`, api<PesananDetail>);
+  const { data, error, mutate } = useSWR(`/api/pesanan/${id}`, api<PesananDetail>, { refreshInterval: JEDA_PERIKSA_MS });
+  const toko = useSWR("/api/toko-saya", api<Toko>);
   usePesananLangsung(data?.toko_id);
 
   if (error && !data) return <Gagal galat={error} onUlang={() => void mutate()} />;
@@ -145,6 +150,9 @@ export function DetailPesanan({ id }: { id: string }) {
           </p>
           {data.catatan && <p className="pb-5">Catatan: {data.catatan}</p>}
           {data.alasan_tolak && <p className="pb-5">Alasan ditolak: {data.alasan_tolak}</p>}
+          {(data.bukti.length > 0 || (toko.data?.cara_bayar === "di_muka" && data.status === "menunggu")) && (
+            <BuktiPembayaran bukti={data.bukti} />
+          )}
           <Keputusan pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
         </section>
 
@@ -153,6 +161,7 @@ export function DetailPesanan({ id }: { id: string }) {
           <div className="mt-4 max-h-[28rem] space-y-3 overflow-y-auto rounded-2xl bg-lembut p-4">
             {data.pesan.map((p) => (
               <Gelembung key={p.id} milikSaya={p.arah === "keluar"} waktu={waktuRingkas(p.dibuat_pada)}>
+                <FotoPesan url={p.foto_url} />
                 <TeksBertautan>{p.isi}</TeksBertautan>
               </Gelembung>
             ))}

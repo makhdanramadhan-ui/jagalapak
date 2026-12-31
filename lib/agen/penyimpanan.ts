@@ -1,4 +1,5 @@
 import type {
+  BuktiBayar,
   JejakAgen,
   Pelanggan,
   Pengetahuan,
@@ -12,7 +13,7 @@ import type {
 } from "@/lib/tipe";
 import type { Jadwal } from "./tanggal";
 
-export type PesananBerisi = Pesanan & { item: PesananItem[] };
+export type PesananBerisi = Pesanan & { item: PesananItem[]; bukti: Pick<BuktiBayar, "status">[] };
 export type ItemBaru = Omit<PesananItem, "id" | "pesanan_id">;
 export type DrafBaru = Pick<Pesanan, "toko_id" | "pelanggan_id" | "tanggal_ambil" | "total" | "catatan"> & {
   item: ItemBaru[];

@@ -4,7 +4,7 @@ import type { Pelanggan, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } fro
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
 
-const PESANAN_BERISI = "*, item:pesanan_item(*)";
+const PESANAN_BERISI = "*, item:pesanan_item(*), bukti:bukti_bayar(status)";
 
 type Jawaban<T> = { data: T | null; error: { message: string } | null };
 

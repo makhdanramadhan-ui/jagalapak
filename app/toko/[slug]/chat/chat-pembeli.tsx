@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import useSWR from "swr";
+import { FotoPesan } from "@/components/chat/foto-pesan";
 import { Gelembung, SedangMengetik } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
 import { TeksBertautan } from "@/components/chat/teks-bertautan";
@@ -12,9 +13,11 @@ import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { jam } from "@/lib/format";
 import { api, kirim, pesanGalat } from "@/lib/klien/api";
+import { kirimFotoChat } from "@/lib/klien/foto";
 import type { Pesan, Toko } from "@/lib/tipe";
 
 const JEDA_PERIKSA_MS = 4000;
+const ISI_FOTO = "Mengirim foto";
 
 type Tertunda = { id: number; isi: string; dasar: number };
 
@@ -23,6 +26,7 @@ type Props = {
   nama: string;
   warna: Toko["warna"];
   milikSendiri: boolean;
+  terimaFoto: boolean;
   saran: string[];
   awal: string;
 };
@@ -31,7 +35,7 @@ function belumTercatat(tertunda: Tertunda[], pesan: Pesan[]): Tertunda[] {
   return tertunda.filter(({ isi, dasar }) => !pesan.slice(dasar).some((p) => p.arah === "masuk" && p.isi === isi));
 }
 
-export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Props) {
+export function ChatPembeli({ slug, nama, warna, milikSendiri, terimaFoto, saran, awal }: Props) {
   const alamat = `/api/toko/${slug}/chat`;
   const { data: pesan = [], isLoading, mutate } = useSWR(alamat, api<Pesan[]>, { refreshInterval: JEDA_PERIKSA_MS });
   const [tertunda, setTertunda] = useState<Tertunda[]>([]);
@@ -43,14 +47,14 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
   const mengetik = berjalan > 0 && (menunggu.length > 0 || pesan.at(-1)?.arah === "masuk");
   const daftar = useGulirBawah<HTMLDivElement>(`${pesan.length}-${menunggu.length}-${mengetik}`);
 
-  async function kirimPesan(isi: string) {
+  async function kirimLewat(isi: string, lewat: () => Promise<unknown>) {
     nomor.current += 1;
     const baru = { id: nomor.current, isi, dasar: pesan.length };
     setTertunda([...menunggu, baru]);
     setBerjalan((n) => n + 1);
     setGalat(null);
     try {
-      await kirim("POST", alamat, { pesan: isi });
+      await lewat();
       await mutate();
     } catch (g) {
       setGalat(pesanGalat(g));
@@ -59,6 +63,8 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
       setBerjalan((n) => n - 1);
     }
   }
+
+  const kirimPesan = (isi: string) => kirimLewat(isi, () => kirim("POST", alamat, { pesan: isi }));
 
   return (
     <div
@@ -95,6 +101,7 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
           <Gelembung milikSaya={false}>{`Halo Kak! Saya asisten AI ${nama}. Mau pesan kue apa?`}</Gelembung>
           {pesan.map((p) => (
             <Gelembung key={p.id} milikSaya={p.arah === "masuk"} waktu={jam(p.dibuat_pada)}>
+              <FotoPesan url={p.foto_url} />
               <TeksBertautan>{p.isi}</TeksBertautan>
             </Gelembung>
           ))}
@@ -119,7 +126,11 @@ export function ChatPembeli({ slug, nama, warna, milikSendiri, saran, awal }: Pr
               ))}
             </div>
           )}
-          <KolomTulis awal={awal} onKirim={(isi) => void kirimPesan(isi)} />
+          <KolomTulis
+            awal={awal}
+            onKirim={(isi) => void kirimPesan(isi)}
+            onFoto={terimaFoto ? (foto) => void kirimLewat(ISI_FOTO, () => kirimFotoChat(slug, foto)) : undefined}
+          />
         </div>
       </div>
     </div>

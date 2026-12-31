@@ -1,7 +1,13 @@
 import { rupiah, tanggalPanjang } from "@/lib/format";
-import type { Pesanan, PesananItem } from "@/lib/tipe";
+import type { BuktiBayar, Pesanan, PesananItem } from "@/lib/tipe";
 
-export type PesananUntukPesan = Pesanan & { item: PesananItem[]; toko: { nama: string } };
+export type PesananUntukPesan = Pesanan & {
+  item: PesananItem[];
+  bukti: Pick<BuktiBayar, "status">[];
+  toko: { nama: string };
+};
+
+const dibayar = ({ bukti }: PesananUntukPesan) => bukti.some((b) => b.status !== "tidak_cocok");
 
 export function tulisNota(pesanan: PesananUntukPesan, appUrl: string): string {
   const item = pesanan.item.map((i) => {
@@ -12,7 +18,7 @@ export function tulisNota(pesanan: PesananUntukPesan, appUrl: string): string {
     `Pesanan ${pesanan.kode} sudah diterima ${pesanan.toko.nama}. Terima kasih, Kak!`,
     "",
     ...item,
-    `Total: ${rupiah(pesanan.total)}`,
+    `Total: ${rupiah(pesanan.total)}${dibayar(pesanan) ? ", lunas" : ""}`,
     `Diambil: ${tanggalPanjang(pesanan.tanggal_ambil)}`,
     "",
     `Nota: ${appUrl}/nota/${pesanan.token_nota}`,
@@ -20,5 +26,8 @@ export function tulisNota(pesanan: PesananUntukPesan, appUrl: string): string {
 }
 
 export function tulisPenolakan(pesanan: PesananUntukPesan): string {
-  return `Maaf Kak, pesanan ${pesanan.kode} belum bisa diterima ${pesanan.toko.nama}. Alasannya: ${pesanan.alasan_tolak}. Kalau mau ganti kue atau tanggal, tulis saja di sini ya.`;
+  const lanjutan = dibayar(pesanan)
+    ? "Owner akan menghubungi Kakak di chat ini soal pengembalian uangnya."
+    : "Kalau mau ganti kue atau tanggal, tulis saja di sini ya.";
+  return `Maaf Kak, pesanan ${pesanan.kode} belum bisa diterima ${pesanan.toko.nama}. Alasannya: ${pesanan.alasan_tolak}. ${lanjutan}`;
 }

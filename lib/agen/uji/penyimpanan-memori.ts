@@ -34,8 +34,12 @@ export function tokoContoh(ubah: Partial<Toko> = {}): Toko {
     status: "aktif",
     langkah_dilewati: [],
     wa_phone_number_id: null,
-    ig_account_id: null,
     nomor_whatsapp: null,
+    ig_account_id: null,
+    cara_bayar: null,
+    qris_url: null,
+    rekening: "",
+    nama_penerima: "",
     ...ubah,
   };
 }
@@ -85,6 +89,7 @@ export function pesananContoh(ubah: Partial<PesananBerisi> = {}): PesananBerisi 
     dibuat_pada: new Date().toISOString(),
     diputuskan_pada: null,
     item: [],
+    bukti: [],
     ...ubah,
   };
 }
@@ -98,6 +103,7 @@ export function pesanContoh(ubah: Partial<Pesan> = {}): Pesan {
     wa_message_id: null,
     status_kirim: "diterima",
     dibuat_pada: "2027-01-04T03:00:00.000Z",
+    foto_url: null,
     ...ubah,
   };
 }

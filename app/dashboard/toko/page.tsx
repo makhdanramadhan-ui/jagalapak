@@ -7,9 +7,11 @@ import { Gagal, Memuat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { api } from "@/lib/klien/api";
 import { supabaseBrowser } from "@/lib/klien/supabase";
+import { matikanNotifikasi } from "@/lib/klien/notifikasi";
 import type { Toko } from "@/lib/tipe";
+import { PengaturanPerangkat } from "../perangkat";
 import { DaftarAturan, DaftarLibur } from "./daftar-isian";
-import { FormulirJadwal, FormulirProfil } from "./formulir-toko";
+import { FormulirBayar, FormulirJadwal, FormulirProfil } from "./formulir-toko";
 
 function Bagian({ id, judul, children }: { id?: string; judul: string; children: ReactNode }) {
   return (
@@ -21,6 +23,7 @@ function Bagian({ id, judul, children }: { id?: string; judul: string; children:
 }
 
 async function keluar() {
+  await matikanNotifikasi().catch(() => {});
   await supabaseBrowser().auth.signOut({ scope: "local" });
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   location.assign("/");
@@ -46,11 +49,17 @@ export default function HalamanToko() {
       <Bagian id="jadwal" judul="Jadwal">
         <FormulirJadwal toko={data} onBerubah={berubah} />
       </Bagian>
+      <Bagian id="bayar" judul="Pembayaran">
+        <FormulirBayar toko={data} onBerubah={berubah} />
+      </Bagian>
       <Bagian judul="Hari libur">
         <DaftarLibur />
       </Bagian>
       <Bagian id="aturan" judul="Aturan">
         <DaftarAturan />
+      </Bagian>
+      <Bagian judul="Notifikasi">
+        <PengaturanPerangkat />
       </Bagian>
       <div className="pt-2">
         <Tombol ragam="garis" onClick={() => void keluar()}>

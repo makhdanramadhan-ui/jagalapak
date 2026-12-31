@@ -36,6 +36,13 @@ function tulisJadwal({ minimal_hari_pesan, kapasitas_harian }: Toko): string {
   return kapasitas_harian ? `${jarak}, paling banyak ${kapasitas_harian} pesanan sehari` : jarak;
 }
 
+function tulisBayar({ cara_bayar, qris_url, rekening, nama_penerima }: Toko): string {
+  if (!cara_bayar) return "Belum diisi";
+  if (cara_bayar === "saat_ambil") return "Dibayar saat kue diambil";
+  const tujuan = [qris_url && "QRIS", rekening].filter(Boolean).join(" atau ");
+  return `Dibayar sebelum kue dibuat, lewat ${tujuan}${nama_penerima ? ` a.n. ${nama_penerima}` : ""}`;
+}
+
 export function PeriksaToko() {
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const produk = useSWR("/api/produk", api<Produk[]>);
@@ -112,6 +119,9 @@ export function PeriksaToko() {
         </Bagian>
         <Bagian judul="Jadwal" ubah="/dashboard/toko#jadwal">
           <p>{tulisJadwal(isi)}</p>
+        </Bagian>
+        <Bagian judul="Pembayaran" ubah="/dashboard/toko#bayar">
+          <p>{tulisBayar(isi)}</p>
         </Bagian>
         <Bagian judul="Aturan" ubah="/dashboard/toko#aturan">
           {aturan.data.length === 0 && <p>Belum ada aturan</p>}

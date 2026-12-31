@@ -1,6 +1,8 @@
-export type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "aturan" | "coba";
+export type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "bayar" | "aturan" | "coba";
 export type CaraJual = "siap" | "preorder";
 export type Kanal = "whatsapp" | "instagram" | "web" | "uji";
+export type CaraBayar = "di_muka" | "saat_ambil";
+export type StatusBukti = "cocok" | "tidak_cocok" | "belum_dicek";
 export type StatusPesanan = "draf" | "menunggu" | "disetujui" | "ditolak" | "dibatalkan" | "selesai";
 
 export type Toko = {
@@ -18,8 +20,12 @@ export type Toko = {
   status: "persiapan" | "aktif";
   langkah_dilewati: KunciLangkah[];
   wa_phone_number_id: string | null;
-  ig_account_id: string | null;
   nomor_whatsapp: string | null;
+  ig_account_id: string | null;
+  cara_bayar: CaraBayar | null;
+  qris_url: string | null;
+  rekening: string;
+  nama_penerima: string;
 };
 
 export type Pengetahuan = {
@@ -59,6 +65,7 @@ export type Pesan = {
   wa_message_id: string | null;
   status_kirim: "diterima" | "terkirim" | "gagal";
   dibuat_pada: string;
+  foto_url: string | null;
 };
 
 export type Pesanan = {
@@ -75,6 +82,19 @@ export type Pesanan = {
   nota_terkirim: boolean;
   dibuat_pada: string;
   diputuskan_pada: string | null;
+};
+
+export type BuktiBayar = {
+  id: string;
+  toko_id: string;
+  pelanggan_id: string;
+  pesanan_id: string;
+  status: StatusBukti;
+  foto: string;
+  sidik: string;
+  nomor_referensi: string | null;
+  temuan: string[];
+  dibuat_pada: string;
 };
 
 export type PesananItem = {
@@ -123,7 +143,8 @@ export type Kemajuan = {
   siap_dibuka: boolean;
 };
 
-export type HasilAgen = { balasan: string | null; pesananId?: string };
+export type Kejadian = "pesanan_baru" | "bukti_masuk" | "perlu_dibalas";
+export type HasilAgen = { balasan: string | null; pesananId?: string; fotoUrl?: string; kejadian?: Kejadian };
 export type HasilPendamping = { balasan: string; pilihan: string[]; tersimpan: string[] };
 
 export type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
@@ -136,11 +157,13 @@ export type Katalog = {
 export type PesananRingkas = Pesanan & {
   pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
   jumlah_item: number;
+  bukti: Pick<BuktiBayar, "status">[];
 };
 
 export type PesananDetail = Pesanan & {
   pelanggan: Pelanggan;
   item: PesananItem[];
+  bukti: (Pick<BuktiBayar, "id" | "status" | "temuan" | "dibuat_pada"> & { foto_url: string | null })[];
   pesan: Pesan[];
   jejak: JejakAgen[];
 };

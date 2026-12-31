@@ -6,7 +6,8 @@ it.each([
   ["Misalnya H-1 atau hari itu juga. Jadi, pelanggan harus pesan kapan?", "Hari itu juga"],
   ["Brownies sudah saya simpan. Ada kue lain?", "Tambah kue lain"],
   ["Kuenya sudah jadi atau dibuat setelah dipesan?", "Sudah jadi"],
-  ["Pembeli perlu bayar DP dulu, Kak?", "Bayar DP dulu"],
+  ["Pembeli bayarnya kapan, Kak?", "Bayar di muka"],
+  ["Mau pakai QRIS atau transfer, Kak?", "QRIS"],
 ])("memberi tombol untuk: %s", (balasan, pertama) => {
   expect(pilihanBawaan(balasan)[0]).toBe(pertama);
 });

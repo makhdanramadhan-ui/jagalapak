@@ -1,5 +1,6 @@
 import "server-only";
-import type { JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, StatusPesanan } from "@/lib/tipe";
+import type { BuktiBayar, JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, StatusPesanan } from "@/lib/tipe";
+import { alamatBukti } from "@/lib/pembayaran";
 import { kirimNota, kirimPenolakan } from "@/lib/whatsapp";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
@@ -14,7 +15,7 @@ export async function daftarPesanan(
 ): Promise<PesananRingkas[]> {
   let kueri = dbServer()
     .from("pesanan")
-    .select("*, pelanggan!inner(id, nama, kanal), pesanan_item(jumlah)")
+    .select("*, pelanggan!inner(id, nama, kanal), pesanan_item(jumlah), bukti:bukti_bayar(status)")
     .eq("toko_id", tokoId)
     .neq("status", "draf")
     .order("dibuat_pada", { ascending: false })
@@ -28,20 +29,26 @@ export async function daftarPesanan(
   }));
 }
 
+type PesananBerbukti = Omit<PesananDetail, "pesan" | "jejak" | "bukti"> & {
+  bukti: Pick<BuktiBayar, "id" | "status" | "foto" | "temuan" | "dibuat_pada">[];
+};
+
 export async function detailPesanan(tokoId: string, id: string): Promise<PesananDetail> {
   const db = dbServer();
   const pesanan = hasilWajib(
     await db
       .from("pesanan")
-      .select("*, pelanggan!inner(*), item:pesanan_item(*)")
+      .select("*, pelanggan!inner(*), item:pesanan_item(*), bukti:bukti_bayar(id, status, foto, temuan, dibuat_pada)")
       .eq("toko_id", tokoId)
       .eq("id", id)
       .neq("status", "draf")
-      .maybeSingle<Omit<PesananDetail, "pesan" | "jejak">>(),
+      .order("dibuat_pada", { referencedTable: "bukti", ascending: false })
+      .maybeSingle<PesananBerbukti>(),
     "Membaca pesanan",
   );
   const pelanggan: Pelanggan = pesanan.pelanggan;
-  const [pesan, jejak] = await Promise.all([
+  const [bukti, pesan, jejak] = await Promise.all([
+    Promise.all(pesanan.bukti.map(async ({ foto, ...sisa }) => ({ ...sisa, foto_url: await alamatBukti(foto) }))),
     db
       .from("pesan")
       .select("*")
@@ -59,6 +66,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
   ]);
   return {
     ...pesanan,
+    bukti,
     pesan: hasilWajib<Pesan[]>(pesan, "Membaca percakapan").reverse(),
     jejak: hasilWajib<JejakAgen[]>(jejak, "Membaca langkah agen"),
   };
@@ -95,6 +103,12 @@ async function pindahStatus(
 export async function tolakPesanan(tokoId: string, id: string, alasan: string): Promise<PesananDetail> {
   await pindahStatus(tokoId, id, "menunggu", { status: "ditolak", alasan_tolak: alasan });
   await kirimPenolakan(id).catch((galat: unknown) => console.error("Kabar penolakan gagal dikirim", galat));
+  const pesanan = await detailPesanan(tokoId, id);
+  if (pesanan.bukti.every((b) => b.status === "tidak_cocok")) return pesanan;
+  hasilWajib(
+    await dbServer().from("pelanggan").update({ perlu_dibalas: true }).eq("id", pesanan.pelanggan_id).select("id"),
+    "Menandai pengembalian uang",
+  );
   return detailPesanan(tokoId, id);
 }
 

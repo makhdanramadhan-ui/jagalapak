@@ -4,6 +4,7 @@ import { temukanProduk } from "./cari-produk";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { ItemBaru, Penyimpanan, PesananBerisi } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
+import { perluDibayar, sudahDibayar, tulisTagihan } from "./tagihan";
 import {
   alasanTanggalDitolak,
   batasCari,
@@ -36,7 +37,7 @@ export type KonteksToko = {
   hariIni: string;
 };
 
-export type HasilSampingToko = { pesananId?: string; diteruskan: boolean };
+export type HasilSampingToko = { pesananId?: string; diteruskan: boolean; diajukan: boolean; tagihan?: string };
 
 function ringkasProduk(produk: Produk) {
   const { id, nama, deskripsi, harga, cara_jual, stok, detail_wajib } = produk;
@@ -118,7 +119,7 @@ function sidikIsi({ tanggal_ambil, item }: IsiPesanan): string {
 
 export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: HasilSampingToko } {
   const { penyimpanan, toko, pelanggan, hariIni } = konteks;
-  const samping: HasilSampingToko = { diteruskan: false };
+  const samping: HasilSampingToko = { diteruskan: false, diajukan: false };
   let drafBelumDibaca: string | null = null;
 
   async function periksaTanggal(diminta: string, adaPreorder: boolean) {
@@ -247,7 +248,24 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
           throw new GalatAlat("status_tidak_sesuai", "Pesanan ini sudah pernah diajukan atau dibatalkan.");
         }
         samping.pesananId = pesanan.id;
-        return { status: "menunggu" };
+        samping.diajukan = true;
+        if (toko.cara_bayar !== "di_muka") return { status: "menunggu" };
+        samping.tagihan = tulisTagihan(toko, pesanan);
+        return { status: "menunggu", pembayaran: "Tagihan otomatis ditampilkan di bawah balasanmu." };
+      },
+    }),
+    buatAlat({
+      nama: "kirim_tagihan",
+      deskripsi: "Tampilkan lagi QRIS atau rekening dan total pesanan yang belum dibayar, kalau pelanggan memintanya.",
+      skema: z.object({ pesanan_id: z.string() }),
+      jalankan: async ({ pesanan_id }) => {
+        const pesanan = await ambilPesanan(pesanan_id);
+        if (!perluDibayar(toko, pesanan)) {
+          throw new GalatAlat("status_tidak_sesuai", "Pesanan ini tidak sedang menunggu pembayaran.");
+        }
+        samping.pesananId = pesanan.id;
+        samping.tagihan = tulisTagihan(toko, pesanan);
+        return { ditampilkan: true };
       },
     }),
     buatAlat({
@@ -256,6 +274,9 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
       skema: z.object({ pesanan_id: z.string() }),
       jalankan: async ({ pesanan_id }) => {
         const pesanan = await ambilPesanan(pesanan_id);
+        if (sudahDibayar(pesanan)) {
+          throw new GalatAlat("status_tidak_sesuai", "Pesanan ini sudah dibayar. Teruskan ke penjual.");
+        }
         if (!(await penyimpanan.ubahStatusPesanan(pesanan.id, ["draf", "menunggu"], "dibatalkan"))) {
           throw new GalatAlat("status_tidak_sesuai", "Pesanan sudah diputuskan penjual. Teruskan ke penjual.");
         }

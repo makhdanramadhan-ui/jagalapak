@@ -123,6 +123,7 @@ export function Wawancara() {
               membahasFoto={membahasFoto}
               onBerubah={() => mutate()}
               onFotoLengkap={() => kirimPesan("Fotonya sudah semua")}
+              onQrisTerpasang={() => kirimPesan("Foto QRIS sudah saya pasang")}
             />
           )}
           {pilihan.length > 0 && (

@@ -8,8 +8,8 @@ const BAGIAN = [
   {
     judul: "Data yang kami simpan",
     isi: [
-      "Penjual: alamat email, data toko, kue, foto, jadwal, dan obrolan dengan asisten AI.",
-      "Pembeli: isi chat, pesanan, dan penanda sesi di browser. Untuk chat dari WhatsApp atau Instagram, nomor atau ID akun dan nama profil ikut tersimpan.",
+      "Penjual: alamat email, data toko, kue, foto, jadwal, QRIS atau rekening, obrolan dengan asisten AI, dan alamat notifikasi perangkat kalau dinyalakan.",
+      "Pembeli: isi chat, pesanan, foto bukti pembayaran, dan penanda sesi di browser. Untuk chat dari WhatsApp atau Instagram, nomor atau ID akun dan nama profil ikut tersimpan.",
       "Kalau Anda masuk dengan Google, kami menerima nama, alamat email, dan foto profil dari Google. Kami tidak meminta akses ke Gmail, Drive, atau layanan Google lainnya.",
     ],
   },
@@ -17,13 +17,14 @@ const BAGIAN = [
     judul: "Untuk apa data dipakai",
     isi: [
       "Data dipakai untuk masuk ke akun, menampilkan toko, melayani chat, dan memproses pesanan. Data tidak dijual dan tidak dipakai untuk iklan.",
+      "Foto bukti pembayaran dibaca Google Gemini untuk dicocokkan dengan pesanan. Tutup dulu saldo atau data lain yang tidak perlu sebelum mengirimnya.",
       "Isi chat, data toko, dan pesanan diproses oleh layanan AI Google Gemini atau Groq supaya asisten bisa menjawab. Penyedia itu dapat memakai isi chat untuk mengembangkan layanannya, jadi jangan menulis kata sandi, nomor kartu, atau data rahasia di chat.",
     ],
   },
   {
     judul: "Siapa yang bisa melihat",
     isi: [
-      "Penjual hanya bisa melihat data tokonya sendiri. Nota bisa dibuka siapa pun yang memegang tautannya. Data disimpan di Supabase dan aplikasi berjalan di Vercel.",
+      "Penjual hanya bisa melihat data tokonya sendiri. Foto bukti pembayaran hanya bisa dibuka penjual toko itu. Nota bisa dibuka siapa pun yang memegang tautannya. Data disimpan di Supabase dan aplikasi berjalan di Vercel.",
     ],
   },
 ];

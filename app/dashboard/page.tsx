@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
-import { LabelPercobaan, LabelStatus } from "@/components/label-status";
+import { LabelBayar, LabelPercobaan, LabelStatus } from "@/components/label-status";
 import { Isian } from "@/components/ui/isian";
 import { Gagal, Kosong, Memuat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
@@ -33,7 +33,7 @@ function LembarTanggal({ tanggal }: { tanggal: string }) {
   );
 }
 
-function BarisPesanan({ pesanan }: { pesanan: PesananRingkas }) {
+function BarisPesanan({ pesanan, bayarDiMuka }: { pesanan: PesananRingkas; bayarDiMuka: boolean }) {
   return (
     <li>
       <Link
@@ -45,6 +45,7 @@ function BarisPesanan({ pesanan }: { pesanan: PesananRingkas }) {
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-lg font-semibold">{pesanan.pelanggan.nama ?? pesanan.kode}</span>
             <LabelStatus status={pesanan.status} />
+            {bayarDiMuka && pesanan.status === "menunggu" && <LabelBayar bukti={pesanan.bukti} />}
             {pesanan.pelanggan.kanal === "uji" && <LabelPercobaan />}
           </p>
           <p className="text-redup">
@@ -104,7 +105,7 @@ export default function HalamanPesanan() {
       {tampil.length > 0 && (
         <ul className="grid gap-3 lg:grid-cols-2">
           {tampil.map((p) => (
-            <BarisPesanan key={p.id} pesanan={p} />
+            <BarisPesanan key={p.id} pesanan={p} bayarDiMuka={toko.data?.cara_bayar === "di_muka"} />
           ))}
         </ul>
       )}

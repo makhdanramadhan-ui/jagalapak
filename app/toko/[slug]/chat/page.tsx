@@ -23,6 +23,7 @@ export default async function HalamanChat({ params, searchParams }: PageProps<"/
       nama={toko.nama ?? ""}
       warna={toko.warna}
       milikSendiri={milikSendiri}
+      terimaFoto={toko.cara_bayar === "di_muka"}
       saran={produk.slice(0, JUMLAH_SARAN).map((p) => `Mau pesan ${p.nama}`)}
       awal={dipilih ? `Halo, saya mau pesan ${dipilih.nama}` : ""}
     />

@@ -1,12 +1,14 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 import { Isian, IsianPanjang, PilihSatu } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
+import { TombolQris } from "@/components/ui/tombol-foto";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
-import type { Toko } from "@/lib/tipe";
+import type { CaraBayar, Toko } from "@/lib/tipe";
 
 type Props = { toko: Toko; onBerubah: (toko: Toko) => Promise<unknown> };
 
@@ -19,6 +21,11 @@ const WARNA: { nilai: Toko["warna"]; teks: string }[] = [
 const GAYA: { nilai: Toko["gaya_bahasa"]; teks: string }[] = [
   { nilai: "santai", teks: "Santai" },
   { nilai: "sopan", teks: "Sopan" },
+];
+
+const BAYAR: { nilai: CaraBayar; teks: string }[] = [
+  { nilai: "di_muka", teks: "Sebelum dibuat" },
+  { nilai: "saat_ambil", teks: "Saat diambil" },
 ];
 
 function FormulirSimpan({ isi, onBerubah, children }: { isi: () => object; onBerubah: Props["onBerubah"]; children: ReactNode }) {
@@ -75,6 +82,42 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
       />
       <PilihSatu label="Cara AI bicara" nama="gaya_bahasa" opsi={GAYA} nilai={gaya} onPilih={setGaya} />
       <PilihSatu label="Warna toko" nama="warna" opsi={WARNA} nilai={warna} onPilih={setWarna} />
+    </FormulirSimpan>
+  );
+}
+
+export function FormulirBayar({ toko, onBerubah }: Props) {
+  const [cara, setCara] = useState<CaraBayar>(toko.cara_bayar ?? "saat_ambil");
+  const [rekening, setRekening] = useState(toko.rekening);
+  const [penerima, setPenerima] = useState(toko.nama_penerima);
+
+  return (
+    <FormulirSimpan onBerubah={onBerubah} isi={() => ({ cara_bayar: cara, rekening, nama_penerima: penerima })}>
+      <PilihSatu label="Pembeli bayar kapan?" nama="cara_bayar" opsi={BAYAR} nilai={cara} onPilih={setCara} />
+      {cara === "di_muka" && (
+        <>
+          <div className="flex flex-wrap items-center gap-4">
+            {toko.qris_url && (
+              <Image src={toko.qris_url} alt="QRIS toko Anda" width={120} height={120} unoptimized className="h-auto w-28 rounded-xl" />
+            )}
+            <TombolQris
+              terpasang={toko.qris_url !== null}
+              onSelesai={(baru) => {
+                setPenerima(baru.nama_penerima);
+                return onBerubah(baru);
+              }}
+            />
+          </div>
+          <Isian
+            label="Rekening atau e-wallet"
+            maxLength={120}
+            placeholder="Contoh: BCA 1234567890"
+            value={rekening}
+            onChange={(e) => setRekening(e.target.value)}
+          />
+          <Isian label="Atas nama" maxLength={80} value={penerima} onChange={(e) => setPenerima(e.target.value)} />
+        </>
+      )}
     </FormulirSimpan>
   );
 }

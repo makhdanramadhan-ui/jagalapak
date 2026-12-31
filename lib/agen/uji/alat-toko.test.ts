@@ -201,6 +201,7 @@ it("hanya menyediakan alat yang ada di kontrak", () => {
     "cek_tanggal",
     "simpan_draf",
     "ajukan_pesanan",
+    "kirim_tagihan",
     "batalkan_pesanan",
     "teruskan_ke_pemilik",
   ]);

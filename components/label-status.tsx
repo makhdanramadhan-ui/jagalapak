@@ -1,4 +1,4 @@
-import type { StatusPesanan } from "@/lib/tipe";
+import type { BuktiBayar, StatusPesanan } from "@/lib/tipe";
 
 const LABEL: Record<StatusPesanan, { teks: string; gaya: string }> = {
   draf: { teks: "Disusun", gaya: "bg-lembut text-redup" },
@@ -14,6 +14,13 @@ const DASAR = "inline-flex rounded-full px-2.5 py-1 text-sm font-semibold";
 export function LabelStatus({ status }: { status: StatusPesanan }) {
   const { teks, gaya } = LABEL[status];
   return <span className={`${DASAR} ${gaya}`}>{teks}</span>;
+}
+
+export function LabelBayar({ bukti }: { bukti: Pick<BuktiBayar, "status">[] }) {
+  const ada = (status: BuktiBayar["status"]) => bukti.some((b) => b.status === status);
+  if (ada("cocok")) return <span className={`${DASAR} bg-pandan-muda text-pandan`}>Bukti cocok</span>;
+  if (ada("belum_dicek")) return <span className={`${DASAR} bg-kunyit-muda text-kunyit`}>Cek bukti</span>;
+  return <span className={`${DASAR} bg-lembut text-redup`}>Belum dibayar</span>;
 }
 
 export function LabelPercobaan() {

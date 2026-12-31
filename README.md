@@ -12,7 +12,7 @@ Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap 
 
 **Menyiapkan toko**
 
-1. Penjual mendaftar, lalu agen pendamping bertanya satu per satu: nama toko, kue yang dijual, harga, dan jadwal.
+1. Penjual mendaftar, lalu agen pendamping bertanya satu per satu: nama toko, kue yang dijual, harga, jadwal, dan cara bayar.
 2. Penjual menjawab dengan bahasa sehari-hari. "Brownies 50rb" sudah cukup.
 3. Penjual mencoba tokonya sebagai pembeli, memeriksa isinya, lalu menekan **Buka toko**.
 
@@ -20,9 +20,12 @@ Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap 
 
 1. Pelanggan mengirim chat, misalnya "mau kue ulang tahun cokelat buat Sabtu".
 2. Agen toko mencari produk, memeriksa stok atau tanggal, menanyakan detail yang kurang, lalu menyusun draf.
-3. Setelah pelanggan setuju, pesanan masuk ke dashboard penjual.
-4. Penjual menekan **Terima** atau **Tolak**.
-5. Kalau diterima, nota terkirim ke pelanggan.
+3. Setelah pelanggan setuju, agen mengirim QRIS atau rekening toko beserta totalnya.
+4. Pelanggan mengirim foto bukti bayar. Agen menolak bukti yang nominal, penerima, atau tanggalnya tidak sesuai, juga bukti yang sudah pernah dipakai.
+5. Penjual mendapat notifikasi di HP atau laptop, memeriksa uangnya di rekening sendiri, lalu menekan **Uang masuk, terima** atau **Tolak**.
+6. Kalau diterima, nota terkirim ke pelanggan.
+
+Toko yang dibayar saat kue diambil melewati langkah 3 dan 4.
 
 ## Fitur
 
@@ -30,6 +33,8 @@ Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap 
 | --- | --- | --- |
 | Agen pendamping | Penjual | Menuntun penjual menyiapkan toko langkah demi langkah, bisa berhenti dan dilanjutkan kapan saja |
 | Agen toko | Pelanggan | Menjawab dari data toko, lalu menyusun pesanan sampai siap diputuskan penjual |
+| Pembayaran | Keduanya | QRIS atau rekening dikirim otomatis, foto bukti dicocokkan dengan pesanannya |
+| Notifikasi | Penjual | Kabar pesanan dan bukti bayar di HP atau laptop, aplikasinya bisa dipasang dari browser |
 | Persetujuan pesanan | Penjual | Detail pesanan, isi percakapan, dan langkah yang sudah dijalankan agen |
 | Pre-order | Keduanya | Tanggal ambil mengikuti jadwal, hari tutup, dan kapasitas harian penjual |
 | Katalog | Keduanya | Setiap toko punya halaman sendiri dengan foto dan harganya |
@@ -42,10 +47,12 @@ Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap 
 | Mengisi data toko selama persiapan | Ya | Ya |
 | Membuka toko | Tidak | Ya |
 | Menyusun dan mengajukan pesanan | Ya | Tidak |
+| Mencocokkan bukti bayar dengan pesanan | Ya | Ya |
+| Menyatakan uang sudah masuk | Tidak | Ya |
 | Menerima atau menolak pesanan | Tidak | Ya |
 | Mengubah stok dan harga setelah toko buka | Tidak | Ya |
 
-Agen tidak punya alat untuk membuka toko atau menerima pesanan. Jadi, chat yang mencoba membujuk agen tetap tidak bisa melewati keputusan penjual.
+Agen tidak punya alat untuk membuka toko atau menerima pesanan. Jadi, chat yang mencoba membujuk agen tetap tidak bisa melewati keputusan penjual. Foto bukti bisa dipalsukan, karena itu kecocokan bukti hanya menjadi bahan periksa untuk penjual.
 
 ## Arsitektur
 
@@ -64,9 +71,10 @@ flowchart LR
 | Bagian | Teknologi |
 | --- | --- |
 | Web dan API | Next.js, TypeScript, Tailwind CSS |
-| Database, login, foto, notifikasi | Supabase |
-| Agen | Gemini API dengan function calling, Groq sebagai cadangan |
+| Database, login, foto, pembaruan langsung | Supabase |
+| Agen | Gemini API dengan function calling dan pembacaan gambar, Groq sebagai cadangan |
 | Pesan | Instagram API, WhatsApp Cloud API, dan chat web |
+| Notifikasi perangkat | Web Push dan PWA |
 | Hosting | Vercel |
 
 Struktur data, daftar alat agen, dan endpoint ada di [docs/kontrak.md](docs/kontrak.md).
@@ -104,7 +112,8 @@ Kebutuhan: Node.js 24, proyek [Supabase](https://supabase.com), dan API key [Gem
    | `GROQ_API_KEY`, `GROQ_MODEL` | Model cadangan |
    | `WA_ACCESS_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | WhatsApp Cloud API, boleh kosong |
    | `IG_ACCESS_TOKEN` | DM Instagram, boleh kosong |
-   | `APP_URL` | Alamat aplikasi, dipakai di tautan nota |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Notifikasi perangkat, buat dengan `npx web-push generate-vapid-keys` |
+   | `APP_URL` | Alamat aplikasi, dipakai di tautan nota. Notifikasi baru terkirim kalau alamatnya HTTPS |
 
 3. Terapkan migrasi database dengan mengikuti [supabase/README.md](supabase/README.md).
 4. Isi dua toko contoh. `SANDI_CONTOH` menjadi kata sandi akun Kue Bunda.

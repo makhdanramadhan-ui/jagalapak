@@ -5,8 +5,9 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [POLA_JADWAL, PILIHAN_JADWAL],
   [/sudah jadi.*(dibuat|dipesan)|(dibuat|dipesan).*sudah jadi/, ["Sudah jadi", "Dibuat setelah dipesan"]],
   [/kue (lain|lagi)/, ["Tambah kue lain", "Sudah semua"]],
+  [/qris.*transfer|transfer.*qris/, ["QRIS", "Transfer bank atau e-wallet"]],
+  [/bayar/, ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"]],
   [/diantar|dikirim|diambil sendiri/, ["Diambil sendiri", "Bisa diantar", "Lewati dulu"]],
-  [/\b(dp|uang muka)\b/, ["Bayar DP dulu", "Bayar lunas dulu", "Bayar saat diambil", "Lewati dulu"]],
 ];
 
 export function pilihanBawaan(balasan: string): string[] {

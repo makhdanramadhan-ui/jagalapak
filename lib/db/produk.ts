@@ -2,10 +2,10 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Produk } from "@/lib/tipe";
-import { GalatApi, hasilWajib } from "./galat";
+import { hasilWajib } from "./galat";
+import { bacaGambarMasuk } from "./gambar";
 import { dbServer } from "./klien";
 
-const BATAS_FOTO = 4 * 1024 * 1024;
 const BUCKET = "foto";
 
 const kolom = {
@@ -60,29 +60,16 @@ export async function ubahProduk(
   );
 }
 
-export function jenisGambar(isi: Uint8Array): { ekstensi: string; mime: string } | null {
-  const teks = (dari: number, sampai: number) => String.fromCharCode(...isi.subarray(dari, sampai));
-  if (isi[0] === 0xff && isi[1] === 0xd8 && isi[2] === 0xff) return { ekstensi: "jpg", mime: "image/jpeg" };
-  if (isi[0] === 0x89 && teks(1, 4) === "PNG") return { ekstensi: "png", mime: "image/png" };
-  if (teks(0, 4) === "RIFF" && teks(8, 12) === "WEBP") return { ekstensi: "webp", mime: "image/webp" };
-  return null;
-}
-
 export async function simpanFoto(tokoId: string, produkId: string, foto: unknown): Promise<Produk> {
-  if (!(foto instanceof File)) throw new GalatApi("masukan_tidak_valid", "Pilih fotonya dulu.");
-  if (foto.size > BATAS_FOTO) throw new GalatApi("masukan_tidak_valid", "Fotonya terlalu besar. Pilih foto lain.");
-  const isi = new Uint8Array(await foto.arrayBuffer());
-  const jenis = jenisGambar(isi);
-  if (!jenis) throw new GalatApi("masukan_tidak_valid", "File itu bukan foto. Pilih foto dari galeri.");
-
+  const { isi, ekstensi, mime } = await bacaGambarMasuk(foto);
   const db = dbServer();
   hasilWajib(
     await db.from("produk").select("id").eq("toko_id", tokoId).eq("id", produkId).maybeSingle<{ id: string }>(),
     "Membaca kue",
   );
-  const jalur = `${tokoId}/${produkId}/${randomUUID()}.${jenis.ekstensi}`;
+  const jalur = `${tokoId}/${produkId}/${randomUUID()}.${ekstensi}`;
   const penyimpanan = db.storage.from(BUCKET);
-  const { error } = await penyimpanan.upload(jalur, isi, { contentType: jenis.mime, cacheControl: "31536000" });
+  const { error } = await penyimpanan.upload(jalur, isi, { contentType: mime, cacheControl: "31536000" });
   if (error) throw new Error(`Mengunggah foto: ${error.message}`);
   return ubahProduk(tokoId, produkId, { foto_url: penyimpanan.getPublicUrl(jalur).data.publicUrl });
 }
