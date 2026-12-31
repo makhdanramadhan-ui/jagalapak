@@ -3,7 +3,7 @@ import { bacaPendampingan, BATAS_PANJANG_PESAN, kirimKePendamping, TerlaluSering
 
 const skemaPesan = z.object({ pesan: z.string().trim().min(1).max(BATAS_PANJANG_PESAN) });
 
-function gagal(status: number, code: string, message: string): Response {
+export function gagal(status: number, code: string, message: string): Response {
   return Response.json({ error: { code, message } }, { status });
 }
 
