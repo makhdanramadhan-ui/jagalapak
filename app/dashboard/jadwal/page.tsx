@@ -81,7 +81,7 @@ function KartuPesanan({ pesanan }: { pesanan: PesananTerjadwal }) {
         className="block space-y-2 rounded-3xl bg-putih p-5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]"
       >
         <p className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-serif text-2xl text-beri tabular-nums">
+          <span className="font-serif text-2xl text-beri lining-nums tabular-nums">
             {pesanan.jam_ambil ? tulisJam(pesanan.jam_ambil) : "Tanpa jam"}
           </span>
           <span className="inline-flex items-center gap-2 font-semibold">
