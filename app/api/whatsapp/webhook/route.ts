@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { jalankanBalasan } from "@/lib/pesan-masuk";
 import { catatPesanWhatsApp } from "@/lib/whatsapp/terima";
 import { pesanDariPayload, tandaTanganSah } from "@/lib/whatsapp/webhook";
 
@@ -18,9 +19,6 @@ export async function POST(request: Request) {
     return new Response(null, { status: 401 });
   }
   const balas = (await Promise.all(pesanDariPayload(JSON.parse(isi)).map(catatPesanWhatsApp))).filter((b) => b !== null);
-  after(async () => {
-    const hasil = await Promise.allSettled(balas.map((jalankan) => jalankan()));
-    for (const h of hasil) if (h.status === "rejected") console.error("Balasan WhatsApp gagal", h.reason);
-  });
+  after(() => jalankanBalasan(balas));
   return new Response(null, { status: 200 });
 }

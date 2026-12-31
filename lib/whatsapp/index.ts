@@ -1,13 +1,14 @@
 import "server-only";
 import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
-import type { Pelanggan } from "@/lib/tipe";
+import { kirimInstagram } from "@/lib/instagram";
+import type { Pelanggan, Toko } from "@/lib/tipe";
 import { tulisNota, tulisPenolakan, type PesananUntukPesan } from "./pesan";
 
 const ALAMAT_API = "https://graph.facebook.com/v27.0";
 const BATAS_WAKTU_MS = 10_000;
 
-type PelangganBertoko = Pelanggan & { toko: { wa_phone_number_id: string | null } };
+type PelangganBertoko = Pelanggan & { toko: Toko };
 
 async function kirimWhatsApp({ id_kanal, toko }: PelangganBertoko, isi: string): Promise<string> {
   const token = process.env.WA_ACCESS_TOKEN;
@@ -29,10 +30,17 @@ async function kirimWhatsApp({ id_kanal, toko }: PelangganBertoko, isi: string):
   return hasil.messages[0].id;
 }
 
+function kirimKeKanal(pelanggan: PelangganBertoko, isi: string): Promise<string | null> {
+  if (pelanggan.kanal === "whatsapp") return kirimWhatsApp(pelanggan, isi);
+  if (pelanggan.kanal !== "instagram") return Promise.resolve(null);
+  if (!pelanggan.toko.ig_account_id) throw new Error("Instagram toko ini belum disambungkan");
+  return kirimInstagram(pelanggan.toko.ig_account_id, pelanggan.id_kanal, isi);
+}
+
 export async function kirimPesan({ pelangganId, isi }: { pelangganId: string; isi: string }): Promise<void> {
   const db = dbServer();
   const pelanggan = hasilWajib(
-    await db.from("pelanggan").select("*, toko!inner(wa_phone_number_id)").eq("id", pelangganId).maybeSingle<PelangganBertoko>(),
+    await db.from("pelanggan").select("*, toko!inner(*)").eq("id", pelangganId).maybeSingle<PelangganBertoko>(),
     "Membaca pelanggan",
   );
   const catat = async (status_kirim: "terkirim" | "gagal", wa_message_id: string | null) => {
@@ -41,16 +49,14 @@ export async function kirimPesan({ pelangganId, isi }: { pelangganId: string; is
       .insert({ pelanggan_id: pelangganId, arah: "keluar", isi, status_kirim, wa_message_id });
     if (error) throw new Error(`Menyimpan pesan keluar: ${error.message}`);
   };
-  if (pelanggan.kanal !== "whatsapp") return catat("terkirim", null);
-
-  let waMessageId: string;
+  let idPesanKanal: string | null;
   try {
-    waMessageId = await kirimWhatsApp(pelanggan, isi);
+    idPesanKanal = await kirimKeKanal(pelanggan, isi);
   } catch (galat) {
     await catat("gagal", null);
     throw galat;
   }
-  await catat("terkirim", waMessageId);
+  await catat("terkirim", idPesanKanal);
 }
 
 async function bacaPesanan(pesananId: string): Promise<PesananUntukPesan> {
