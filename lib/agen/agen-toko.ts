@@ -9,7 +9,7 @@ import type { Penyedia, PesanModel } from "./model";
 import type { Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
 import { jalankanPutaran } from "./putaran";
 import { metodeBayar } from "./rekening";
-import { perluDibayar, sudahDibayar, tanpaTagihan } from "./tagihan";
+import { perluDibayar, buktiDiperiksa, tanpaTagihan } from "./tagihan";
 import { hariIniWib, namaTanggal, tambahHari } from "./tanggal";
 
 const BATAS_RIWAYAT = 20;
@@ -70,7 +70,7 @@ function tulisKue(produk: Produk[]): string {
 }
 
 function tulisPembayaran(toko: Toko, pesanan: PesananBerisi): string {
-  if (sudahDibayar(pesanan)) return ", bukti pembayaran cocok dan owner sedang memeriksa uang masuk";
+  if (buktiDiperiksa(pesanan)) return ", bukti pembayaran sudah diterima dan owner sedang memeriksa uang masuk, jangan menagih lagi";
   return perluDibayar(toko, pesanan) ? ", BELUM DIBAYAR" : "";
 }
 

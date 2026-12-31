@@ -9,12 +9,12 @@ export function tanpaTagihan(teks: string): string {
   return teks.replace(BLOK_TAGIHAN, "").trim();
 }
 
-export function sudahDibayar({ bukti }: Pick<PesananBerisi, "bukti">): boolean {
-  return bukti.some((b) => b.status === "cocok");
+export function buktiDiperiksa({ bukti }: Pick<PesananBerisi, "bukti">): boolean {
+  return bukti.some((b) => b.status !== "tidak_cocok");
 }
 
 export function perluDibayar(toko: Toko, pesanan: Pick<PesananBerisi, "status" | "bukti">): boolean {
-  return toko.cara_bayar === "di_muka" && pesanan.status === "menunggu" && !sudahDibayar(pesanan);
+  return toko.cara_bayar === "di_muka" && pesanan.status === "menunggu" && !buktiDiperiksa(pesanan);
 }
 
 export function tujuanBayar(toko: Pick<Toko, "qris_url" | "rekening" | "nama_penerima">): string[] {

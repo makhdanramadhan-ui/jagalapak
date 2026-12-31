@@ -7,7 +7,7 @@ import { NAMA_HARI, wajibHariCocok } from "./hari-buka";
 import { jamSah, rentangJam } from "./jam";
 import type { ItemBaru, Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
-import { perluDibayar, sudahDibayar, tulisTagihan } from "./tagihan";
+import { perluDibayar, buktiDiperiksa, tulisTagihan } from "./tagihan";
 import {
   alasanTanggalDitolak,
   batasCari,
@@ -313,8 +313,8 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
       skema: z.object({ pesanan_id: z.string() }),
       jalankan: async ({ pesanan_id }) => {
         const pesanan = await ambilPesanan(pesanan_id);
-        if (sudahDibayar(pesanan)) {
-          throw new GalatAlat("status_tidak_sesuai", "Pesanan ini sudah dibayar. Teruskan ke penjual.");
+        if (buktiDiperiksa(pesanan)) {
+          throw new GalatAlat("status_tidak_sesuai", "Bukti bayar pesanan ini sedang diperiksa. Teruskan ke penjual.");
         }
         if (!(await penyimpanan.ubahStatusPesanan(pesanan.id, ["draf", "menunggu"], "dibatalkan"))) {
           throw new GalatAlat("status_tidak_sesuai", "Pesanan sudah diputuskan penjual. Teruskan ke penjual.");

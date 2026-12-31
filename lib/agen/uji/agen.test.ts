@@ -219,11 +219,17 @@ describe("pembayaran di muka", () => {
     expect(hasil).toMatchObject({ balasan: "Pesanan menunggu owner.", kejadian: "pesanan_baru", fotoUrl: undefined });
   });
 
-  it("tidak membatalkan pesanan yang buktinya sudah cocok", async () => {
-    naskah = berurutan({ alat: ["batalkan_pesanan", { pesanan_id: "p1" }] }, { teks: "Saya tanyakan owner?" });
-    const pesanan = { ...draf(), status: "menunggu" as const, bukti: [{ status: "cocok" as const }] };
-    await jalankan({ toko, pesanan: [pesanan] });
+  it.each(["cocok", "belum_dicek"] as const)("tidak menagih atau membatalkan pesanan yang buktinya %s", async (status) => {
+    naskah = berurutan(
+      { alat: ["kirim_tagihan", { pesanan_id: "p1" }] },
+      { alat: ["batalkan_pesanan", { pesanan_id: "p1" }] },
+      { teks: "Owner sedang mengecek, Kak." },
+    );
+    const pesanan = { ...draf(), status: "menunggu" as const, bukti: [{ status }] };
+    const { balasan } = await jalankan({ toko, pesanan: [pesanan] });
     expect(pesanan.status).toBe("menunggu");
+    expect(balasan).not.toContain("BCA 123");
+    expect(permintaan[0].body.messages[0].content).not.toContain("BELUM DIBAYAR,");
   });
 });
 
