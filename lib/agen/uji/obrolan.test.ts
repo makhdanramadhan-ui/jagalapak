@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import type { Kantor } from "../kantor";
 import type { Penyedia } from "../model";
 import { bacaObrolan, kirimObrolan, TerlaluSering } from "../obrolan";
 import { isiMemori, penyimpananMemori, tokoContoh } from "./penyimpanan-memori";
@@ -9,6 +10,8 @@ function siapkan() {
   const isi = isiMemori({ toko: tokoContoh({ nama: null, slug: null, status: "persiapan" }), pelanggan: [] });
   return { isi, penyimpanan: penyimpananMemori(isi) };
 }
+
+const kantor = {} as Kantor;
 
 function balasanModel(content: string) {
   return vi.fn(async () => Response.json({ choices: [{ message: { content } }] }));
@@ -27,7 +30,7 @@ it("menyapa penjual baru tanpa menyimpan sapaannya", async () => {
 it("menyimpan pesan penjual dan balasan sesuai urutan", async () => {
   const { isi, penyimpanan } = siapkan();
   vi.stubGlobal("fetch", balasanModel("Boleh, Kak. Nama usahanya apa?"));
-  const { pesan } = await kirimObrolan({ penyimpanan, penyedia }, { tokoId: isi.toko.id, pesan: "halo" });
+  const { pesan } = await kirimObrolan({ penyimpanan, penyedia, kantor }, { tokoId: isi.toko.id, pesan: "halo" });
   expect(pesan.map((p) => [p.dari, p.isi]).slice(1)).toEqual([
     ["penjual", "halo"],
     ["agen", "Boleh, Kak. Nama usahanya apa?"],
@@ -38,7 +41,7 @@ it("menolak pesan kesebelas dalam semenit tanpa memanggil model", async () => {
   const { isi, penyimpanan } = siapkan();
   const model = balasanModel("Baik, Kak.");
   vi.stubGlobal("fetch", model);
-  const kirim = () => kirimObrolan({ penyimpanan, penyedia }, { tokoId: isi.toko.id, pesan: "halo" });
+  const kirim = () => kirimObrolan({ penyimpanan, penyedia, kantor }, { tokoId: isi.toko.id, pesan: "halo" });
   for (let i = 0; i < 10; i += 1) await kirim();
   await expect(kirim()).rejects.toBeInstanceOf(TerlaluSering);
   expect(model).toHaveBeenCalledTimes(10);

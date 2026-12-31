@@ -6,7 +6,7 @@ import { tutupMingguan } from "./hari-buka";
 import { jamWib } from "./jam";
 import type { AturanKlaim } from "./klaim";
 import type { Penyedia, PesanModel } from "./model";
-import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
+import type { Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
 import { jalankanPutaran } from "./putaran";
 import { perluDibayar, sudahDibayar, tanpaTagihan } from "./tagihan";
 import { hariIniWib, namaTanggal, tambahHari } from "./tanggal";
@@ -89,7 +89,7 @@ function tulisPengantaran({ ongkir, wilayah_antar }: Toko): string {
 - Jangkauan: ${wilayah_antar || "tidak dibatasi"}. Kalau alamatnya jelas di luar jangkauan, tawarkan ambil sendiri. Kalau ragu, bilang owner yang memastikan. Jangan mengarang jarak.`;
 }
 
-function tulisTerima({ tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir }: PesananBerisi): string {
+export function tulisTerima({ tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir }: WaktuDanCaraTerima): string {
   const waktu = `${tanggal_ambil}${jam_ambil ? ` ${tulisJam(jam_ambil)}` : " (jam belum ada)"}`;
   return cara_terima === "antar" ? `diantar ${waktu} ke ${alamat_antar}, ongkir ${rupiah(ongkir)}` : `diambil ${waktu}`;
 }
@@ -104,7 +104,7 @@ function tulisPesanan(toko: Toko, pesanan: PesananBerisi): string {
   return `- ${pesanan.kode}, id ${pesanan.id}, status ${pesanan.status}${tulisPembayaran(toko, pesanan)}, ${tulisTerima(pesanan)}, ${item}, total ${rupiah(pesanan.total)}`;
 }
 
-function tulisKalender(hariIni: string, jamBuka: string): string {
+export function tulisKalender(hariIni: string, jamBuka: string): string {
   return Array.from({ length: HARI_KALENDER }, (_, i) => {
     const tanggal = tambahHari(hariIni, i);
     return `${tanggal} = ${namaTanggal(tanggal)}${SEBUTAN_HARI[i] ?? ""}${tutupMingguan(tanggal, jamBuka) ? " TUTUP" : ""}`;

@@ -1,21 +1,17 @@
 "use client";
 
-import { Check } from "lucide-react";
-import { useState } from "react";
 import useSWR from "swr";
 import { Gelembung, SedangMengetik } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
+import { GelembungPendamping } from "@/components/chat/pesan-pendamping";
 import { useGulirBawah } from "@/components/chat/use-gulir-bawah";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
-import { jam } from "@/lib/format";
-import { api, kirim } from "@/lib/klien/api";
-import { useAksi } from "@/lib/klien/use-aksi";
-import type { Kemajuan, Pendampingan, PesanPendamping, Toko } from "@/lib/tipe";
+import { api } from "@/lib/klien/api";
+import { useObrolan } from "@/lib/klien/use-obrolan";
+import type { Kemajuan, Toko } from "@/lib/tipe";
 import { PanelLangkah } from "./panel-langkah";
-
-const ALAMAT = "/api/pendamping";
 
 function Langkah({ kemajuan }: { kemajuan: Kemajuan }) {
   const jumlah = kemajuan.langkah.length;
@@ -38,44 +34,11 @@ function Langkah({ kemajuan }: { kemajuan: Kemajuan }) {
   );
 }
 
-function Pesan({ pesan }: { pesan: PesanPendamping }) {
-  return (
-    <div className="space-y-2">
-      {pesan.tersimpan.length > 0 && (
-        <ul className="muncul space-y-1 rounded-2xl bg-pandan-muda px-4 py-3 text-pandan">
-          {pesan.tersimpan.map((isi) => (
-            <li key={isi} className="flex gap-2 font-medium">
-              <Check aria-hidden className="mt-0.5 size-5 shrink-0" />
-              Tersimpan: {isi}
-            </li>
-          ))}
-        </ul>
-      )}
-      <Gelembung milikSaya={pesan.dari === "penjual"} waktu={jam(pesan.dibuat_pada)}>
-        {pesan.isi}
-      </Gelembung>
-    </div>
-  );
-}
-
 export function Wawancara() {
-  const { data, error, mutate } = useSWR(ALAMAT, api<Pendampingan>);
+  const { data, error, mutate, terkirim, sibuk, galat, kirimPesan } = useObrolan();
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const sudahBuka = toko.data?.status === "aktif";
-  const [terkirim, setTerkirim] = useState<string | null>(null);
-  const { sibuk, galat, jalankan } = useAksi();
   const daftar = useGulirBawah<HTMLDivElement>(`${data?.pesan.length}-${sibuk}-${data?.kemajuan.berikutnya}`);
-
-  function kirimPesan(pesan: string) {
-    setTerkirim(pesan);
-    void jalankan(async () => {
-      try {
-        await mutate(await kirim<Pendampingan>("POST", ALAMAT, { pesan }), { revalidate: false });
-      } finally {
-        setTerkirim(null);
-      }
-    });
-  }
 
   const terakhir = data?.pesan.at(-1);
   const langkah = data?.kemajuan.berikutnya;
@@ -107,7 +70,7 @@ export function Wawancara() {
           {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
           {!error && !data && <Memuat />}
           {data?.pesan.map((p) => (
-            <Pesan key={p.id} pesan={p} />
+            <GelembungPendamping key={p.id} pesan={p} />
           ))}
           {terkirim && <Gelembung milikSaya>{terkirim}</Gelembung>}
           {sibuk && <SedangMengetik />}

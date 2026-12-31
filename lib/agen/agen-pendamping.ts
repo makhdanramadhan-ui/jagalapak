@@ -42,11 +42,11 @@ function tanpaDaftarTombol(balasan: string): string {
   return balasan.replace(/(^|[.?!]\s*)tombol\s*:.*$/gim, "$1").trim() || balasan;
 }
 
-function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string): PesanModel[] {
+export function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string, sapaan = SAPAAN): PesanModel[] {
   const terakhir = riwayat.at(-1);
   const sebelumnya = terakhir?.dari === "penjual" && terakhir.isi === pesanBaru ? riwayat.slice(0, -1) : riwayat;
   return [
-    ...(sebelumnya.length < BATAS_RIWAYAT ? [{ role: "assistant" as const, content: SAPAAN }] : []),
+    ...(sebelumnya.length < BATAS_RIWAYAT ? [{ role: "assistant" as const, content: sapaan }] : []),
     ...sebelumnya.map((p) => ({ role: p.dari === "penjual" ? ("user" as const) : ("assistant" as const), content: p.isi })),
   ];
 }
@@ -76,11 +76,6 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kem
   const berikutnya = kemajuan.berikutnya
     ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
-  const keadaan =
-    toko.status === "aktif"
-      ? "Toko SUDAH BUKA. Kamu hanya menjelaskan cara pakai. Perubahan kue, harga, stok, jadwal, pembayaran, dan aturan dilakukan penjual di dashboard, menu Kue atau Toko. Kalau penjual mau mengubah sesuatu, langsung sebutkan menunya, jangan menanyakan isinya."
-      : berikutnya;
-
   return `Kamu asisten AI Kuelola yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
@@ -103,7 +98,7 @@ MENYIMPAN JAWABAN
 - Kamu tidak bisa membuka toko. Hanya penjual yang bisa, lewat tombol Buka toko setelah memeriksa isinya. Kalau penjual minta tokonya dibuka, jelaskan soal tombol Buka toko itu dan sebutkan langkah wajib yang masih kurang, kalau ada.
 
 KEADAAN SEKARANG
-${keadaan}
+${berikutnya}
 Kemajuan: ${status}
 Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan sekarang, walaupun foto, aturan, atau percobaan belum ada" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
 Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}. Warna toko: ${toko.warna}.
@@ -154,7 +149,7 @@ export async function dampingiPenjual(
 
   if (hasil.status === "selesai") {
     const pilihan =
-      samping.pilihan.length > 0 || toko.status === "aktif" ? samping.pilihan : pilihanBawaan(hasil.balasan);
+      samping.pilihan.length > 0 ? samping.pilihan : pilihanBawaan(hasil.balasan);
     return { balasan: tanpaDaftarTombol(hasil.balasan), pilihan, tersimpan: samping.tersimpan };
   }
   return {

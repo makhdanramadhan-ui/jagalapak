@@ -1,3 +1,5 @@
+import { GalatAlat } from "./galat";
+
 export const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
 
 export type NamaHari = (typeof NAMA_HARI)[number];
@@ -48,4 +50,12 @@ export function tulisHariBuka(hari: readonly NamaHari[]): string {
   const jarak = (NAMA_HARI.indexOf(dariSenin[dariSenin.length - 1]) - NAMA_HARI.indexOf(dariSenin[0]) + 7) % 7;
   const berurutan = dariSenin.length > 2 && jarak === dariSenin.length - 1;
   return berurutan ? `${dariSenin[0]}-${dariSenin[dariSenin.length - 1]}` : dariSenin.join(", ");
+}
+
+export function wajibHariCocok(diminta: string, namaHari: string) {
+  if (hariDari(diminta) === namaHari) return;
+  throw new GalatAlat(
+    "masukan_tidak_valid",
+    `${diminta} adalah hari ${hariDari(diminta)}, bukan ${namaHari}. Cocokkan lagi dengan KALENDER sesuai permintaannya.`,
+  );
 }
