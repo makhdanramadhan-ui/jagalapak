@@ -17,7 +17,7 @@ const BATAS_JUMLAH = 1000;
 
 type Pilihan = Record<string, { jumlah: number; detail: Record<string, string> }>;
 
-type Props = { slug: string; kue: Produk[]; awal: string | undefined; hariIni: string; jarakPreorder: number };
+type Props = { slug: string; kue: Produk[]; awal: string | undefined; hariIni: string; jarakPreorder: number; jamBuka: string };
 
 function hurufAwalBesar(teks: string): string {
   return teks.charAt(0).toUpperCase() + teks.slice(1);
@@ -57,7 +57,7 @@ function PengaturJumlah({ kue, jumlah, onUbah }: { kue: Produk; jumlah: number; 
   );
 }
 
-export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder }: Props) {
+export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBuka }: Props) {
   const router = useRouter();
   const { sibuk, galat, jalankan } = useAksi();
   const [pilihan, setPilihan] = useState<Pilihan>(awal ? { [awal]: { jumlah: 1, detail: {} } } : {});
@@ -126,14 +126,17 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder }: Pro
       </ul>
 
       <div className="space-y-5 rounded-3xl bg-putih p-5">
-        <Isian
-          label="Tanggal ambil"
-          type="date"
-          required
-          min={adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni}
-          value={tanggal}
-          onChange={(e) => setTanggal(e.target.value)}
-        />
+        <div>
+          <Isian
+            label="Tanggal ambil"
+            type="date"
+            required
+            min={adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni}
+            value={tanggal}
+            onChange={(e) => setTanggal(e.target.value)}
+          />
+          {jamBuka && <p className="mt-2 text-redup">Buka {jamBuka}</p>}
+        </div>
         <IsianPanjang
           label="Catatan (boleh kosong)"
           maxLength={500}

@@ -29,7 +29,7 @@ export function Navigasi() {
     >
       <ul className="flex md:flex-col md:gap-1">
         {MENU.map(({ alamat, teks, Ikon }) => {
-          const aktif = alamat === "/dashboard" ? jalur === alamat || jalur.startsWith("/dashboard/pesanan") : jalur.startsWith(alamat);
+          const aktif = alamat === "/dashboard" ? jalur === alamat || /^\/dashboard\/(pesanan|jadwal)/.test(jalur) : jalur.startsWith(alamat);
           return (
             <li key={alamat} className="flex-1">
               <Link
