@@ -125,7 +125,7 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
           className="min-h-14 w-full shadow-[0_10px_24px_-8px_rgb(59_23_32/0.5)] sm:w-auto sm:px-8"
         >
           <MessageCircle aria-hidden className="size-5" />
-          Tanya atau pesan lewat chat
+          Tanya AI / pesan lewat chat
         </TautanTombol>
       </div>
     </div>

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { TautanTombol } from "@/components/ui/tombol";
+import { LabelStatus } from "@/components/label-status";
 import { bacaNota } from "@/lib/db/publik";
 import { rupiah, tanggalPanjang } from "@/lib/format";
+import { AksiNota } from "./aksi-nota";
 
 export const metadata: Metadata = { title: "Nota", robots: { index: false } };
 
@@ -11,17 +12,26 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
   if (!nota) notFound();
   const { toko } = nota;
 
+  const namaToko = toko.nama ?? "Toko kue";
+  const ringkasan = [
+    `Nota ${nota.kode} — ${namaToko}`,
+    ...nota.item.map((i) => `• ${i.jumlah}× ${i.nama_produk}: ${rupiah(i.harga_satuan * i.jumlah)}`),
+    `Total: ${rupiah(nota.total)}`,
+    `Diambil: ${tanggalPanjang(nota.tanggal_ambil)}`,
+    ...(nota.catatan ? [`Catatan: ${nota.catatan}`] : []),
+  ].join("\n");
+
   return (
-    <main
-      data-warna={toko.warna}
-      className="min-h-dvh bg-toko-muda px-4 py-10 sm:py-16"
-    >
+    <main data-warna={toko.warna} className="min-h-dvh bg-toko-muda px-4 py-10 sm:py-16">
       <article className="mx-auto max-w-md drop-shadow-[0_14px_22px_rgb(59_23_32/0.18)]">
         <div className="tepi-struk bg-putih px-6 py-10 sm:px-9">
           <header className="text-center">
-            <h1 className="font-serif text-4xl leading-tight text-toko">{toko.nama}</h1>
+            <h1 className="font-serif text-4xl leading-tight text-toko">{namaToko}</h1>
             {toko.alamat && <p className="mt-2 text-redup">{toko.alamat}</p>}
-            <p className="mt-4 font-semibold">Nota {nota.kode}</p>
+            <div className="mt-4 flex items-center justify-center gap-2">
+              <p className="font-semibold">Nota {nota.kode}</p>
+              <LabelStatus status={nota.status} />
+            </div>
           </header>
           <ul className="mt-6 space-y-4 border-y border-dashed border-garis-tegas py-5">
             {nota.item.map((item) => (
@@ -51,11 +61,7 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
           {nota.catatan && <p className="mt-5">Catatan: {nota.catatan}</p>}
         </div>
       </article>
-      <div className="tanpa-cetak mt-8 text-center">
-        <TautanTombol ragam="toko" href={`/toko/${toko.slug}/chat`}>
-          Chat {toko.nama}
-        </TautanTombol>
-      </div>
+      <AksiNota slug={toko.slug} namaToko={namaToko} ringkasan={ringkasan} />
     </main>
   );
 }

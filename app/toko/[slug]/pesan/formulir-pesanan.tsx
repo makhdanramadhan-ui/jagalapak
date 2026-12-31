@@ -7,8 +7,9 @@ import { FotoKue } from "@/components/ui/foto-kue";
 import { Isian, IsianPanjang } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
+import { tutupMingguan } from "@/lib/agen/hari-buka";
 import { tambahHari } from "@/lib/agen/tanggal";
-import { rupiah } from "@/lib/format";
+import { rupiah, tanggalPanjang } from "@/lib/format";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { Produk } from "@/lib/tipe";
@@ -21,6 +22,24 @@ type Props = { slug: string; kue: Produk[]; awal: string | undefined; hariIni: s
 
 function hurufAwalBesar(teks: string): string {
   return teks.charAt(0).toUpperCase() + teks.slice(1);
+}
+
+function tanggalSingkatChip(tanggal: string): string {
+  return new Date(tanggal).toLocaleDateString("id-ID", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
+function daftarTanggalCepat(mulai: string, jamBuka: string, jumlah = 3): string[] {
+  const hasil: string[] = [];
+  for (let i = 0; i < 21 && hasil.length < jumlah; i += 1) {
+    const t = tambahHari(mulai, i);
+    if (!tutupMingguan(t, jamBuka)) hasil.push(t);
+  }
+  return hasil;
 }
 
 function PengaturJumlah({ kue, jumlah, onUbah }: { kue: Produk; jumlah: number; onUbah: (jumlah: number) => void }) {
@@ -62,11 +81,17 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
   const { sibuk, galat, jalankan } = useAksi();
   const [pilihan, setPilihan] = useState<Pilihan>(awal ? { [awal]: { jumlah: 1, detail: {} } } : {});
   const [tanggal, setTanggal] = useState("");
+  const [pilihLain, setPilihLain] = useState(false);
   const [catatan, setCatatan] = useState("");
 
   const dipesan = kue.flatMap((k) => (pilihan[k.id]?.jumlah ? [{ kue: k, ...pilihan[k.id] }] : []));
   const total = dipesan.reduce((jumlah, d) => jumlah + d.kue.harga * d.jumlah, 0);
+  const jumlahKue = dipesan.reduce((jumlah, d) => jumlah + d.jumlah, 0);
   const adaPreorder = dipesan.some((d) => d.kue.cara_jual === "preorder");
+  const minimalTanggal = adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni;
+  const saranTanggal = daftarTanggalCepat(minimalTanggal, jamBuka, 3);
+  const tanggalTercepat = saranTanggal[0] ?? minimalTanggal;
+  const tanggalAktif = tanggal && tanggal >= minimalTanggal ? tanggal : "";
 
   function ubah(id: string, perubahan: Partial<Pilihan[string]>) {
     setPilihan((lama) => ({ ...lama, [id]: { ...(lama[id] ?? { jumlah: 0, detail: {} }), ...perubahan } }));
@@ -81,7 +106,7 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
           jumlah: d.jumlah,
           detail: d.kue.detail_wajib.map((nama) => ({ nama, isi: d.detail[nama] ?? "" })),
         })),
-        tanggal_ambil: tanggal,
+        tanggal_ambil: tanggalAktif,
         catatan: catatan || undefined,
       });
       router.push(`/toko/${slug}/chat`);
@@ -101,8 +126,15 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
                 <FotoKue url={k.foto_url} nama={k.nama} sizes="72px" className="size-18 shrink-0 rounded-2xl" />
                 <div className="min-w-0 flex-1">
                   <h2 className="font-serif text-xl leading-tight">{k.nama}</h2>
+                  {k.deskripsi && <p className="mt-0.5 line-clamp-1 text-sm text-redup">{k.deskripsi}</p>}
                   <p className="mt-1 font-semibold text-toko tabular-nums">{rupiah(k.harga)}</p>
-                  {k.cara_jual === "siap" && <p className="text-sm text-redup">Sisa {k.stok}</p>}
+                  <p className="text-sm text-redup">
+                    {k.cara_jual === "siap"
+                      ? `Sisa ${k.stok}`
+                      : jarakPreorder > 0
+                        ? `Pre-order minimal ${jarakPreorder} hari`
+                        : "Dibuat setelah dipesan"}
+                  </p>
                 </div>
                 <PengaturJumlah kue={k} jumlah={jumlah} onUbah={(j) => ubah(k.id, { jumlah: j })} />
               </div>
@@ -126,17 +158,68 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
       </ul>
 
       <div className="space-y-5 rounded-3xl bg-putih p-5">
-        <div>
-          <Isian
-            label="Tanggal ambil"
-            type="date"
-            required
-            min={adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni}
-            value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
-          />
-          {jamBuka && <p className="mt-2 text-redup">Buka {jamBuka}</p>}
+        <div className="space-y-3">
+          <p className="font-serif text-2xl">Kapan mau diambil?</p>
+          {adaPreorder && jarakPreorder > 0 && (
+            <p className="rounded-xl bg-kunyit-muda px-4 py-2.5 text-sm font-medium text-kunyit">
+              Karena ada kue pre-order, paling cepat diambil {tanggalPanjang(tanggalTercepat)}.
+            </p>
+          )}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {saranTanggal.map((t, idx) => {
+              const aktif = tanggalAktif === t && !pilihLain;
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={aktif}
+                  onClick={() => {
+                    setTanggal(t);
+                    setPilihLain(false);
+                  }}
+                  className={`flex min-h-14 flex-col items-center justify-center rounded-2xl border px-3 py-2 text-center transition-colors ${
+                    aktif
+                      ? "border-toko bg-toko font-semibold text-white"
+                      : "border-garis-tegas bg-putih text-tinta hover:border-toko"
+                  }`}
+                >
+                  <span className="text-sm font-semibold">{tanggalSingkatChip(t)}</span>
+                  <span className={`text-xs ${aktif ? "text-white/85" : "text-redup"}`}>
+                    {idx === 0 ? "Tercepat" : "Tersedia"}
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-pressed={pilihLain}
+              onClick={() => setPilihLain(true)}
+              className={`flex min-h-14 flex-col items-center justify-center rounded-2xl border px-3 py-2 text-center transition-colors ${
+                pilihLain
+                  ? "border-toko bg-toko font-semibold text-white"
+                  : "border-garis-tegas bg-putih text-tinta hover:border-toko"
+              }`}
+            >
+              <span className="text-sm font-semibold">Tanggal lain</span>
+              <span className={`text-xs ${pilihLain ? "text-white/85" : "text-redup"}`}>Kalender</span>
+            </button>
+          </div>
+          {(pilihLain || !saranTanggal.includes(tanggalAktif)) && (
+            <Isian
+              label="Tanggal ambil"
+              type="date"
+              required
+              min={minimalTanggal}
+              value={tanggalAktif}
+              onChange={(e) => {
+                setTanggal(e.target.value);
+                setPilihLain(true);
+              }}
+            />
+          )}
+          {jamBuka && <p className="text-sm text-redup">Jam buka: {jamBuka}</p>}
         </div>
+
         <IsianPanjang
           label="Catatan (boleh kosong)"
           maxLength={500}
@@ -151,11 +234,15 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
           <PesanGalat>{galat}</PesanGalat>
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-sm text-redup">Total</p>
+              <p className="text-sm text-redup">
+                Total{jumlahKue > 0 ? ` (${jumlahKue} kue` : ""}
+                {jumlahKue > 0 && tanggalAktif ? ` · ${tanggalSingkatChip(tanggalAktif)}` : ""}
+                {jumlahKue > 0 ? ")" : ""}
+              </p>
               <p className="text-2xl font-bold tabular-nums">{rupiah(total)}</p>
             </div>
-            <Tombol ragam="toko" type="submit" disabled={sibuk || dipesan.length === 0} className="min-w-40">
-              {sibuk ? "Mengirim" : "Pesan"}
+            <Tombol ragam="toko" type="submit" disabled={sibuk || dipesan.length === 0 || !tanggalAktif} className="min-w-40">
+              {sibuk ? "Mengirim" : "Kirim pesanan"}
             </Tombol>
           </div>
         </div>

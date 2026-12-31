@@ -14,7 +14,7 @@ export const viewport: Viewport = { themeColor: "#fffaf4" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="id" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="id" data-scroll-behavior="smooth" className={`${sans.variable} ${serif.variable}`}>
       <body className="min-h-dvh font-sans text-base">{children}</body>
     </html>
   );

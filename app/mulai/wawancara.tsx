@@ -10,26 +10,51 @@ import { Merek } from "@/components/ui/merek";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { api } from "@/lib/klien/api";
 import { useObrolan } from "@/lib/klien/use-obrolan";
-import type { Kemajuan, Toko } from "@/lib/tipe";
+import type { Kemajuan, KunciLangkah, Toko } from "@/lib/tipe";
 import { PanelLangkah } from "./panel-langkah";
+
+const LABEL_LANGKAH: Record<KunciLangkah, { pendek: string; judul: string; opsional?: boolean }> = {
+  nama: { pendek: "Nama", judul: "Nama toko" },
+  produk: { pendek: "Kue", judul: "Daftar kue" },
+  foto: { pendek: "Foto", judul: "Foto kue", opsional: true },
+  jadwal: { pendek: "Jadwal", judul: "Jadwal & kapasitas" },
+  aturan: { pendek: "Aturan", judul: "Aturan toko", opsional: true },
+  coba: { pendek: "Coba", judul: "Coba jadi pembeli", opsional: true },
+};
 
 function Langkah({ kemajuan }: { kemajuan: Kemajuan }) {
   const jumlah = kemajuan.langkah.length;
   const sekarang = kemajuan.langkah.findIndex((l) => l.kunci === kemajuan.berikutnya);
-  const teks = sekarang < 0 ? "Semua langkah selesai" : `Langkah ${sekarang + 1} dari ${jumlah}`;
+  const infoAktif = kemajuan.berikutnya ? LABEL_LANGKAH[kemajuan.berikutnya] : null;
+  const teks =
+    sekarang < 0 || !infoAktif
+      ? "Semua langkah selesai"
+      : `Langkah ${sekarang + 1} dari ${jumlah} · ${infoAktif.judul}${infoAktif.opsional ? " (opsional)" : ""}`;
+
   return (
     <div className="px-4 pb-3">
-      <p className="mb-2 font-medium">{teks}</p>
-      <div aria-hidden className="flex gap-1.5">
-        {kemajuan.langkah.map((l) => (
-          <span
-            key={l.kunci}
-            className={`h-2.5 flex-1 rounded-full transition-colors duration-300 ${
-              l.selesai || l.dilewati ? "bg-beri" : l.kunci === kemajuan.berikutnya ? "bg-mentega" : "bg-garis"
-            }`}
-          />
-        ))}
-      </div>
+      <p className="mb-2 text-sm font-semibold text-beri">{teks}</p>
+      <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+        {kemajuan.langkah.map((l, i) => {
+          const selesai = l.selesai || l.dilewati;
+          const aktif = l.kunci === kemajuan.berikutnya;
+          const gaya = selesai
+            ? "bg-pandan-muda text-pandan"
+            : aktif
+              ? "bg-beri text-white"
+              : "border border-garis bg-kertas text-redup";
+          return (
+            <li
+              key={l.kunci}
+              aria-current={aktif ? "step" : undefined}
+              className={`flex min-h-8 items-center justify-center rounded-full px-2 text-xs font-semibold transition-colors duration-300 ${gaya}`}
+            >
+              {i + 1}. {LABEL_LANGKAH[l.kunci].pendek}
+              {selesai && " ✓"}
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }

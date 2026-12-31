@@ -42,6 +42,7 @@
 
 @layer base {
   html {
+    scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     scrollbar-color: var(--color-garis-tegas) transparent;
@@ -116,8 +117,18 @@
   opacity: 0.4;
   animation: ketik 1s ease-in-out infinite;
 }
+@utility latar-footer {
+  background:
+    radial-gradient(circle 420px at 22% 28%, rgb(255 231 173 / 0.11), transparent 70%),
+    radial-gradient(circle 460px at 82% 86%, rgb(59 23 32 / 0.24), transparent 70%),
+    repeating-linear-gradient(90deg, rgb(255 250 244 / 0.04) 0 36px, transparent 36px 72px),
+    linear-gradient(180deg, #b52d56 0%, #a1264b 48%, #761734 100%);
+}
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   ::before,
   ::after {

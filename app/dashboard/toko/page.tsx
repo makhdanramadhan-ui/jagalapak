@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { BagikanToko } from "@/components/bagikan-toko";
 import { Gagal, Memuat } from "@/components/ui/keadaan";
@@ -11,9 +11,23 @@ import type { Toko } from "@/lib/tipe";
 import { DaftarAturan, DaftarLibur } from "./daftar-isian";
 import { FormulirJadwal, FormulirProfil } from "./formulir-toko";
 
-function Bagian({ id, judul, children }: { id?: string; judul: string; children: ReactNode }) {
+type TabToko = "profil" | "jadwal" | "libur" | "aturan";
+
+const TAB: { kunci: TabToko; teks: string }[] = [
+  { kunci: "profil", teks: "Profil" },
+  { kunci: "jadwal", teks: "Jadwal" },
+  { kunci: "libur", teks: "Libur" },
+  { kunci: "aturan", teks: "Aturan" },
+];
+
+function tabDariHash(hash: string): TabToko | null {
+  const bersih = hash.replace(/^#/, "");
+  return TAB.some((t) => t.kunci === bersih) ? (bersih as TabToko) : null;
+}
+
+function Bagian({ judul, children }: { judul: string; children: ReactNode }) {
   return (
-    <section id={id} className="mb-5 scroll-mt-6 rounded-3xl bg-putih p-6">
+    <section className="mb-5 rounded-3xl bg-putih p-6">
       <h2 className="mb-6 font-serif text-2xl text-beri">{judul}</h2>
       {children}
     </section>
@@ -28,30 +42,87 @@ async function keluar() {
 
 export default function HalamanToko() {
   const { data, error, mutate } = useSWR("/api/toko-saya", api<Toko>);
+  const [tab, setTab] = useState<TabToko>("profil");
+
+  useEffect(() => {
+    const sinkron = () => {
+      const dariHash = tabDariHash(location.hash);
+      if (dariHash) setTab(dariHash);
+    };
+    sinkron();
+    window.addEventListener("hashchange", sinkron);
+    return () => window.removeEventListener("hashchange", sinkron);
+  }, []);
+
   if (error && !data) return <Gagal galat={error} onUlang={() => void mutate()} />;
   if (!data) return <Memuat baris={5} />;
   const berubah = (toko: Toko) => mutate(toko, { revalidate: false });
 
+  function pilihTab(kunci: TabToko) {
+    setTab(kunci);
+    history.replaceState(null, "", `#${kunci}`);
+  }
+
   return (
-    <div className="max-w-2xl">
-      <h1 className="mb-8 font-serif text-4xl tracking-[-0.015em]">{data.nama ?? "Toko saya"}</h1>
+    <div className="max-w-4xl">
+      <h1 className="mb-6 font-serif text-4xl tracking-[-0.015em]">{data.nama ?? "Toko saya"}</h1>
       {data.status === "aktif" && data.slug && (
-        <div className="mb-8">
+        <div className="mb-6">
           <BagikanToko slug={data.slug} nama={data.nama ?? "Toko kue"} />
         </div>
       )}
-      <Bagian judul="Profil">
-        <FormulirProfil toko={data} onBerubah={berubah} />
-      </Bagian>
-      <Bagian id="jadwal" judul="Jadwal">
-        <FormulirJadwal toko={data} onBerubah={berubah} />
-      </Bagian>
-      <Bagian judul="Hari libur">
-        <DaftarLibur />
-      </Bagian>
-      <Bagian id="aturan" judul="Aturan">
-        <DaftarAturan />
-      </Bagian>
+
+      <div
+        role="tablist"
+        aria-label="Bagian pengaturan toko"
+        className="mb-6 grid max-w-2xl grid-cols-4 gap-1 rounded-full bg-putih p-1"
+      >
+        {TAB.map(({ kunci, teks }) => {
+          const aktif = tab === kunci;
+          return (
+            <button
+              key={kunci}
+              type="button"
+              role="tab"
+              aria-selected={aktif}
+              onClick={() => pilihTab(kunci)}
+              className={`min-h-11 rounded-full px-2 text-sm transition-colors sm:text-base ${
+                aktif ? "bg-beri font-semibold text-white" : "text-tinta hover:text-beri"
+              }`}
+            >
+              {teks}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === "profil" && (
+        <Bagian judul="Profil & Tampilan">
+          <FormulirProfil toko={data} onBerubah={berubah} />
+        </Bagian>
+      )}
+      {tab === "jadwal" && (
+        <div className="max-w-2xl">
+          <Bagian judul="Jadwal">
+            <FormulirJadwal toko={data} onBerubah={berubah} />
+          </Bagian>
+        </div>
+      )}
+      {tab === "libur" && (
+        <div className="max-w-2xl">
+          <Bagian judul="Hari libur">
+            <DaftarLibur />
+          </Bagian>
+        </div>
+      )}
+      {tab === "aturan" && (
+        <div className="max-w-2xl">
+          <Bagian judul="Aturan">
+            <DaftarAturan />
+          </Bagian>
+        </div>
+      )}
+
       <div className="pt-2">
         <Tombol ragam="garis" onClick={() => void keluar()}>
           Keluar

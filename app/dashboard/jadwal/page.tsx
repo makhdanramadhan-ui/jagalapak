@@ -1,15 +1,17 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { LabelStatus } from "@/components/label-status";
-import { Gagal, Kosong } from "@/components/ui/keadaan";
+import { Gagal, Kosong, PesanGalat } from "@/components/ui/keadaan";
+import { Tombol } from "@/components/ui/tombol";
 import { tutupMingguan } from "@/lib/agen/hari-buka";
 import { hariIniWib, tambahHari } from "@/lib/agen/tanggal";
 import { tanggalPanjang } from "@/lib/format";
-import { api } from "@/lib/klien/api";
+import { api, kirim } from "@/lib/klien/api";
+import { useAksi } from "@/lib/klien/use-aksi";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
 import type { PesananTerjadwal, TanggalTutup, Toko } from "@/lib/tipe";
 
@@ -79,13 +81,15 @@ function KartuPesanan({ pesanan }: { pesanan: PesananTerjadwal }) {
         className="block space-y-2 rounded-3xl bg-putih p-5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]"
       >
         <p className="flex flex-wrap items-center gap-2">
-          <span className="text-lg font-semibold">{pesanan.pelanggan.nama ?? pesanan.kode}</span>
+          <span className="text-lg font-semibold">
+            {pesanan.pelanggan.nama ? `${pesanan.pelanggan.nama} · ${pesanan.kode}` : pesanan.kode}
+          </span>
           <LabelStatus status={pesanan.status} />
         </p>
         <ul className="space-y-1">
           {pesanan.item.map(({ nama_produk, jumlah, detail }, i) => (
             <li key={i}>
-              {jumlah} x {nama_produk}
+              {jumlah} × {nama_produk}
               {Object.entries(detail).map(([nama, isi]) => (
                 <span key={nama} className="block text-redup">
                   {nama}: {isi}
@@ -104,6 +108,7 @@ export default function HalamanJadwal() {
   const [hariIni] = useState(hariIniWib);
   const [dipilih, setDipilih] = useState(hariIni);
   const [bulan, setBulan] = useState(hariIni.slice(0, 7));
+  const { sibuk, galat, jalankan } = useAksi();
   const hari = hariDalamBulan(bulan);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const tutup = useSWR("/api/tanggal-tutup", api<TanggalTutup[]>);
@@ -120,15 +125,50 @@ export default function HalamanJadwal() {
     setDipilih(hariIni.startsWith(tujuan) ? hariIni : `${tujuan}-01`);
   }
 
+  function keHariIni() {
+    setBulan(hariIni.slice(0, 7));
+    setDipilih(hariIni);
+  }
+
   const kolomAwal = (new Date(hari[0]).getUTCDay() + 6) % 7;
   const pesananHariItu = data?.filter((p) => p.tanggal_ambil === dipilih) ?? [];
-  const tutupPada = (tanggal: string) =>
-    (tutup.data?.some((t) => t.tanggal === tanggal) ?? false) || tutupMingguan(tanggal, toko.data?.jam_buka ?? "");
+  const liburKhusus = (tanggal: string) => tutup.data?.some((t) => t.tanggal === tanggal) ?? false;
+  const liburRutin = (tanggal: string) => tutupMingguan(tanggal, toko.data?.jam_buka ?? "");
+  const tutupPada = (tanggal: string) => liburKhusus(tanggal) || liburRutin(tanggal);
   const tombolBulan = "grid size-12 place-items-center rounded-full hover:bg-lembut";
+  const dipilihLiburKhusus = liburKhusus(dipilih);
+  const dipilihLiburRutin = liburRutin(dipilih);
+  const kapasitas = toko.data?.kapasitas_harian;
 
   return (
     <>
-      <h1 className="font-serif text-4xl tracking-[-0.015em]">Jadwal</h1>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="font-serif text-4xl tracking-[-0.015em]">Pesanan</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          {dipilih !== hariIni && (
+            <Tombol ragam="garis" onClick={keHariIni} className="min-h-10 px-4 text-sm">
+              Hari ini
+            </Tombol>
+          )}
+          <div role="group" aria-label="Tampilan pesanan" className="inline-flex rounded-full bg-putih p-1">
+            <Link
+              href="/dashboard"
+              className="inline-flex min-h-10 items-center rounded-full px-5 text-sm font-medium text-redup hover:text-beri"
+            >
+              Daftar
+            </Link>
+            <Link
+              href="/dashboard/jadwal"
+              aria-current="page"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-beri px-5 text-sm font-semibold text-white"
+            >
+              <CalendarDays aria-hidden className="size-4" />
+              Kalender
+            </Link>
+          </div>
+        </div>
+      </div>
+
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <section aria-label="Kalender" className="rounded-3xl bg-putih p-3 sm:p-5">
           <div className="flex items-center justify-between">
@@ -161,9 +201,78 @@ export default function HalamanJadwal() {
               </li>
             ))}
           </ul>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-garis pt-4 text-sm text-redup">
+            <span className="inline-flex items-center gap-2">
+              <span aria-hidden className="size-3 rounded-full bg-beri" />
+              Ada pesanan
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span aria-hidden className="size-3.5 rounded bg-lembut" />
+              Hari ini
+            </span>
+            <span className="inline-flex items-center gap-2">
+              <span aria-hidden className="line-through">12</span>
+              Toko tutup / libur
+            </span>
+          </div>
         </section>
+
         <section aria-label="Pesanan di tanggal ini" className="space-y-3">
-          <h2 className="font-serif text-2xl">{tanggalPanjang(dipilih)}</h2>
+          <div>
+            <h2 className="font-serif text-2xl">{tanggalPanjang(dipilih)}</h2>
+            {kapasitas && !tutupPada(dipilih) && (
+              <p className="mt-1 text-sm font-medium text-pandan">
+                Terisi {pesananHariItu.length} dari batas {kapasitas} pesanan harian
+              </p>
+            )}
+          </div>
+
+          {dipilih >= hariIni && (
+            <div className="rounded-3xl bg-putih p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="font-semibold">
+                    {dipilihLiburRutin
+                      ? "Libur rutin mingguan"
+                      : dipilihLiburKhusus
+                        ? "Ditandai libur"
+                        : "Status tanggal ini: Buka"}
+                  </p>
+                  <p className="text-sm text-redup">
+                    {dipilihLiburRutin
+                      ? "Diatur dari jam buka di menu Toko"
+                      : dipilihLiburKhusus
+                        ? "Pembeli tidak bisa memilih tanggal ini"
+                        : "Tutup sementara jika oven sudah penuh"}
+                  </p>
+                </div>
+                {!dipilihLiburRutin && (
+                  <Tombol
+                    ragam={dipilihLiburKhusus ? "garis" : "bahaya"}
+                    disabled={sibuk}
+                    onClick={() =>
+                      void jalankan(async () => {
+                        if (dipilihLiburKhusus) {
+                          await kirim("DELETE", `/api/tanggal-tutup?tanggal=${dipilih}`);
+                        } else {
+                          await kirim("POST", "/api/tanggal-tutup", { tanggal: dipilih });
+                        }
+                        await tutup.mutate();
+                      })
+                    }
+                  >
+                    {dipilihLiburKhusus ? "Buka lagi" : "Tandai libur"}
+                  </Tombol>
+                )}
+              </div>
+              {galat && (
+                <div className="mt-3">
+                  <PesanGalat>{galat}</PesanGalat>
+                </div>
+              )}
+            </div>
+          )}
+
           {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
           {data && pesananHariItu.length === 0 && <Kosong>{tutupPada(dipilih) ? "Toko tutup" : "Tidak ada pesanan"}</Kosong>}
           <ul className="space-y-3">
