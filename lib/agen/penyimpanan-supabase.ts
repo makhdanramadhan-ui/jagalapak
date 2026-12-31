@@ -1,14 +1,30 @@
 import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import type { Pelanggan, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
+import { GalatAlat, type KodeGalat } from "./galat";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
 
 const PESANAN_BERISI = "*, item:pesanan_item(*)";
 
 type Jawaban<T> = { data: T | null; error: { message: string } | null };
 
+const PENOLAKAN_DATABASE: Partial<Record<string, { code: KodeGalat; pesan: string }>> = {
+  masukan_tidak_valid: { code: "masukan_tidak_valid", pesan: "Isi pesanan tidak lengkap atau tidak sah." },
+  tidak_ditemukan: { code: "tidak_ditemukan", pesan: "Kue atau pesanan itu sudah tidak tersedia." },
+  stok_kurang: { code: "stok_kurang", pesan: "Stok kue tidak cukup." },
+  tanggal_terlalu_dekat: { code: "tanggal_terlalu_dekat", pesan: "Tanggal ambil terlalu dekat atau sudah lewat." },
+  tanggal_tutup: { code: "tanggal_tutup", pesan: "Toko tutup di tanggal itu." },
+  tanggal_penuh: { code: "tanggal_penuh", pesan: "Pesanan di tanggal itu sudah penuh." },
+  status_tidak_sesuai: { code: "status_tidak_sesuai", pesan: "Status pesanan sudah berubah." },
+};
+
+function galatDatabase(pesan: string, apa: string): Error {
+  const penolakan = PENOLAKAN_DATABASE[pesan];
+  return penolakan ? new GalatAlat(penolakan.code, penolakan.pesan) : new Error(`${apa}: ${pesan}`);
+}
+
 function wajib<T>({ data, error }: Jawaban<T>, apa: string): T {
-  if (error) throw new Error(`${apa}: ${error.message}`);
+  if (error) throw galatDatabase(error.message, apa);
   if (data === null) throw new Error(`${apa}: tidak ditemukan`);
   return data;
 }
@@ -132,9 +148,9 @@ export function penyimpananSupabase(): Penyimpanan {
       const { id } = wajib(await tulis.select("id").single<{ id: string }>(), "Menyimpan draf");
 
       const hapus = await db.from("pesanan_item").delete().eq("pesanan_id", id);
-      if (hapus.error) throw new Error(`Mengganti isi draf: ${hapus.error.message}`);
+      if (hapus.error) throw galatDatabase(hapus.error.message, "Mengganti isi draf");
       const isi = await db.from("pesanan_item").insert(item.map((i) => ({ ...i, pesanan_id: id })));
-      if (isi.error) throw new Error(`Menyimpan isi draf: ${isi.error.message}`);
+      if (isi.error) throw galatDatabase(isi.error.message, "Menyimpan isi draf");
       return bacaPesanan(id);
     },
 
@@ -169,6 +185,18 @@ export function penyimpananSupabase(): Penyimpanan {
         "Membaca percakapan pendamping",
       );
       return pesan.reverse();
+    },
+
+    async simpanPesanPendamping(pesan) {
+      const { error } = await db.from("pesan_pendamping").insert(pesan);
+      if (error) throw new Error(`Menyimpan percakapan pendamping: ${error.message}`);
+    },
+
+    async pakaiKuota(kunci, batas, jendelaDetik) {
+      return wajib<boolean>(
+        await db.rpc("pakai_kuota", { p_kunci: kunci, p_batas: batas, p_jendela_detik: jendelaDetik }),
+        "Memeriksa batas pesan",
+      );
     },
 
     async adaPesananUji(tokoId) {

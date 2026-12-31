@@ -12,6 +12,7 @@ export type IsiMemori = {
   tanggalTutup: string[];
   slugLain: string[];
   jejak: JejakBaru[];
+  kuota: Record<string, number>;
 };
 
 let nomor = 0;
@@ -112,6 +113,7 @@ export function isiMemori(ubah: Partial<IsiMemori> = {}): IsiMemori {
     tanggalTutup: [],
     slugLain: [],
     jejak: [],
+    kuota: {},
     ...ubah,
   };
 }
@@ -164,6 +166,15 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
       wajib(isi.pelanggan.find((p) => p.id === id), "Pelanggan").perlu_dibalas = true;
     },
     riwayatPendamping: async (_, batas) => isi.pesanPendamping.slice(-batas),
+    simpanPesanPendamping: async (pesan) => {
+      isi.pesanPendamping.push({ ...pesan, id: idBaru("pesan"), dibuat_pada: new Date().toISOString() });
+    },
+    pakaiKuota: async (kunci, batas) => {
+      const terpakai = (isi.kuota[kunci] ?? 0) + 1;
+      if (terpakai > batas) return false;
+      isi.kuota[kunci] = terpakai;
+      return true;
+    },
     adaPesananUji: async () => isi.pesanan.some((p) => kanal(p.pelanggan_id) === "uji" && p.status === "menunggu"),
     slugTerpakai: async (slug) => isi.slugLain.includes(slug),
     ubahToko: async (_, perubahan) => Object.assign(isi.toko, perubahan),

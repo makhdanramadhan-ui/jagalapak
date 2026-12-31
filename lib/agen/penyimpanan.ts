@@ -20,6 +20,7 @@ export type DrafBaru = Pick<Pesanan, "toko_id" | "pelanggan_id" | "tanggal_ambil
 export type IsiProduk = Pick<Produk, "nama" | "deskripsi" | "harga" | "cara_jual" | "stok" | "detail_wajib">;
 export type PerubahanToko = Partial<Omit<Toko, "id" | "pemilik_id" | "status">>;
 export type JejakBaru = Omit<JejakAgen, "id" | "dibuat_pada">;
+export type PesanPendampingBaru = Omit<PesanPendamping, "id" | "dibuat_pada">;
 
 export interface Penyimpanan {
   ambilToko(tokoId: string): Promise<Toko>;
@@ -36,6 +37,8 @@ export interface Penyimpanan {
   tandaiPerluDibalas(pelangganId: string): Promise<void>;
 
   riwayatPendamping(tokoId: string, batas: number): Promise<PesanPendamping[]>;
+  simpanPesanPendamping(pesan: PesanPendampingBaru): Promise<void>;
+  pakaiKuota(kunci: string, batas: number, jendelaDetik: number): Promise<boolean>;
   adaPesananUji(tokoId: string): Promise<boolean>;
   slugTerpakai(slug: string, tokoId: string): Promise<boolean>;
   ubahToko(tokoId: string, perubahan: PerubahanToko): Promise<Toko>;

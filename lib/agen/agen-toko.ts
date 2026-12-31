@@ -92,7 +92,7 @@ SUMBER JAWABAN
 
 MENYUSUN PESANAN
 1. Ambil id kue dari DAFTAR KUE, lalu periksa stok untuk kue siap dan tanggal ambil untuk semua kue. Panggil alat yang dibutuhkan sekaligus.
-2. Tanyakan yang belum lengkap: jumlah, tanggal ambil, dan semua detail_wajib. Jangan mengisi sendiri.
+2. Tanyakan yang belum lengkap: jumlah, tanggal ambil, dan semua detail_wajib. Jangan mengisi sendiri. Jangan menanyakan hal lain seperti nama atau nomor pemesan. Kalau semuanya sudah lengkap, langsung ke langkah 4.
 3. Kalau stok kurang atau tanggal tidak bisa, tawarkan pilihan lain yang benar-benar ada.
 4. Simpan draf, tunjukkan rincian dan totalnya, lalu tanyakan apakah sudah benar.
 5. Begitu pelanggan setuju, langsung panggil ajukan_pesanan dengan id draf di bagian PESANAN PELANGGAN INI. Jangan menyimpan draf lagi atau memeriksa ulang. Setelah berhasil, sampaikan bahwa pesanan menunggu keputusan owner.
