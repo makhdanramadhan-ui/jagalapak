@@ -11,6 +11,7 @@ import { hariIniWib, namaTanggal, tambahHari } from "./tanggal";
 const BATAS_RIWAYAT = 20;
 const JUMLAH_PESANAN = 3;
 const HARI_KALENDER = 21;
+const SEBUTAN_HARI = [" (hari ini)", " (besok)", " (lusa)"];
 const BATAS_DAFTAR_KUE = 30;
 const JEDA_CHAT_BERUNTUN_MS = 10_000;
 const BATAS_CHAT_PER_JAM = 30;
@@ -71,7 +72,7 @@ function tulisPesanan(pesanan: PesananBerisi): string {
 function tulisKalender(hariIni: string): string {
   return Array.from({ length: HARI_KALENDER }, (_, i) => {
     const tanggal = tambahHari(hariIni, i);
-    return `${tanggal} = ${namaTanggal(tanggal)}`;
+    return `${tanggal} = ${namaTanggal(tanggal)}${SEBUTAN_HARI[i] ?? ""}`;
   }).join("\n");
 }
 
@@ -121,7 +122,7 @@ ${aturan}
 PESANAN PELANGGAN INI
 ${daftarPesanan}
 
-KALENDER, hari ini baris pertama
+KALENDER
 ${tulisKalender(hariIni)}`;
 }
 
