@@ -119,7 +119,7 @@ Tombol Google muncul sendiri di halaman masuk dan daftar paling lama satu menit 
 
 ### DM Instagram (opsional)
 
-Isi `IG_ACCESS_TOKEN` dengan token yang punya izin `instagram_basic` dan `instagram_manage_messages`, lalu isi `ig_account_id` di baris toko dengan ID akun profesionalnya. DM diperiksa setiap 6 detik selama dashboard penjual terbuka.
+Isi `IG_ACCESS_TOKEN` dengan token yang punya izin `instagram_basic` dan `instagram_manage_messages`, lalu isi `ig_account_id` di baris toko dengan ID akun profesionalnya. DM diperiksa setiap 10 detik oleh pemicu di `supabase/pemicu.sql`, tanpa perlu membuka dashboard.
 
 ### Testing
 
