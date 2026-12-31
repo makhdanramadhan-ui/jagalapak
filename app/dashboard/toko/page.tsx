@@ -13,8 +13,8 @@ import { FormulirJadwal, FormulirProfil } from "./formulir-toko";
 
 function Bagian({ id, judul, children }: { id?: string; judul: string; children: ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-6 border-t border-garis py-10">
-      <h2 className="mb-6 font-serif text-2xl font-medium">{judul}</h2>
+    <section id={id} className="mb-5 scroll-mt-6 rounded-3xl bg-putih p-6">
+      <h2 className="mb-6 font-serif text-2xl text-beri">{judul}</h2>
       {children}
     </section>
   );
@@ -33,10 +33,10 @@ export default function HalamanToko() {
   const berubah = (toko: Toko) => mutate(toko, { revalidate: false });
 
   return (
-    <div className="max-w-xl">
-      <h1 className="mb-8 font-serif text-4xl font-medium tracking-[-0.02em]">{data.nama ?? "Toko saya"}</h1>
+    <div className="max-w-2xl">
+      <h1 className="mb-8 font-serif text-4xl tracking-[-0.015em]">{data.nama ?? "Toko saya"}</h1>
       {data.status === "aktif" && data.slug && (
-        <div className="mb-10">
+        <div className="mb-8">
           <BagikanToko slug={data.slug} nama={data.nama ?? "Toko kue"} />
         </div>
       )}
@@ -52,7 +52,7 @@ export default function HalamanToko() {
       <Bagian id="aturan" judul="Aturan">
         <DaftarAturan />
       </Bagian>
-      <div className="border-t border-garis pt-8">
+      <div className="pt-2">
         <Tombol ragam="garis" onClick={() => void keluar()}>
           Keluar
         </Tombol>

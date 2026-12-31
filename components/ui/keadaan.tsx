@@ -6,20 +6,20 @@ export function Memuat({ baris = 3 }: { baris?: number }) {
   return (
     <div role="status" aria-label="Memuat" className="space-y-3">
       {Array.from({ length: baris }, (_, i) => (
-        <div key={i} className="h-20 animate-pulse rounded-xl bg-lembut" />
+        <div key={i} className="h-20 animate-pulse rounded-3xl bg-putih" />
       ))}
     </div>
   );
 }
 
 export function Kosong({ children }: { children: ReactNode }) {
-  return <p className="border-y border-garis py-12 text-center text-lg text-redup">{children}</p>;
+  return <p className="rounded-3xl bg-putih px-6 py-14 text-center text-lg text-redup">{children}</p>;
 }
 
 export function PesanGalat({ children }: { children: ReactNode }) {
   if (!children) return null;
   return (
-    <p role="alert" className="rounded-lg bg-[#f8e4e2] px-4 py-3 font-medium text-bahaya">
+    <p role="alert" className="rounded-xl bg-bahaya-muda px-4 py-3 font-medium text-bahaya">
       {children}
     </p>
   );
@@ -27,7 +27,7 @@ export function PesanGalat({ children }: { children: ReactNode }) {
 
 export function Gagal({ galat, onUlang }: { galat: unknown; onUlang: () => void }) {
   return (
-    <div className="space-y-4 border-y border-garis py-12 text-center">
+    <div className="space-y-4 rounded-3xl bg-putih px-6 py-14 text-center">
       <p role="alert" className="text-lg">
         {pesanGalat(galat)}
       </p>

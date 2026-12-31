@@ -18,7 +18,7 @@ const ALAMAT = "/api/percakapan";
 const JEDA_PERIKSA_MS = 8000;
 
 function namaPelanggan({ pelanggan }: Percakapan): string {
-  return pelanggan.nama ?? (pelanggan.kanal === "uji" ? "Kakak sendiri" : `Pembeli ${pelanggan.id.slice(0, 4)}`);
+  return pelanggan.nama ?? (pelanggan.kanal === "uji" ? "Percobaan Anda" : `Pembeli ${pelanggan.id.slice(0, 4)}`);
 }
 
 function IsiPercakapan({ percakapan, onTutup, onDibalas }: {
@@ -30,8 +30,8 @@ function IsiPercakapan({ percakapan, onTutup, onDibalas }: {
   const { sibuk, galat, jalankan } = useAksi();
   const daftar = useGulirBawah<HTMLDivElement>(pesan.length);
   return (
-    <section aria-label={`Chat ${namaPelanggan(percakapan)}`} className="flex h-[calc(100dvh-11rem)] flex-col md:h-[calc(100dvh-10rem)]">
-      <div className="flex items-center gap-1 border-b border-garis pb-2">
+    <section aria-label={`Chat ${namaPelanggan(percakapan)}`} className="flex h-[calc(100dvh-11rem)] flex-col rounded-3xl bg-lembut md:h-[calc(100dvh-10rem)]">
+      <div className="flex items-center gap-1 pb-2">
         <button type="button" aria-label="Semua chat" onClick={onTutup} className="-ml-3 grid size-12 place-items-center lg:hidden">
           <ArrowLeft aria-hidden />
         </button>
@@ -45,7 +45,7 @@ function IsiPercakapan({ percakapan, onTutup, onDibalas }: {
           </Gelembung>
         ))}
       </div>
-      <div className="space-y-3 border-t border-garis pt-3">
+      <div className="space-y-3 pt-3">
         <PesanGalat>{galat}</PesanGalat>
         <KolomTulis
           label="Tulis balasan"
@@ -70,20 +70,20 @@ export default function HalamanChatPenjual() {
 
   return (
     <>
-      <h1 className={`mb-6 font-serif text-4xl font-medium tracking-[-0.02em] ${terbuka ? "max-lg:hidden" : ""}`}>Chat</h1>
+      <h1 className={`mb-6 font-serif text-4xl tracking-[-0.015em] ${terbuka ? "max-lg:hidden" : ""}`}>Chat</h1>
       {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
       {!error && !data && <Memuat />}
       {data?.length === 0 && <Kosong>Belum ada chat</Kosong>}
       {data && data.length > 0 && (
-        <div className="gap-10 lg:grid lg:grid-cols-[18rem_1fr]">
-          <ul className={`divide-y divide-garis self-start border-y border-garis ${terbuka ? "max-lg:hidden" : ""}`}>
+        <div className="gap-6 lg:grid lg:grid-cols-[19rem_1fr]">
+          <ul className={`divide-y divide-garis self-start overflow-hidden rounded-3xl bg-putih ${terbuka ? "max-lg:hidden" : ""}`}>
             {data.map((p) => (
               <li key={p.pelanggan.id}>
                 <button
                   type="button"
                   aria-pressed={p.pelanggan.id === dipilih}
                   onClick={() => setDipilih(p.pelanggan.id)}
-                  className="w-full space-y-1 px-2 py-4 text-left hover:bg-lembut aria-pressed:bg-lembut"
+                  className="w-full space-y-1 px-5 py-4 text-left hover:bg-lembut aria-pressed:bg-lembut"
                 >
                   <span className="flex items-center justify-between gap-2">
                     <span className="font-semibold">{namaPelanggan(p)}</span>
@@ -92,7 +92,7 @@ export default function HalamanChatPenjual() {
                   <span className="block truncate text-redup">{p.pesan.at(-1)!.isi}</span>
                   <span className="flex flex-wrap gap-2">
                     {p.pelanggan.perlu_dibalas && (
-                      <span className="rounded-md bg-beri px-2.5 py-1 text-sm font-semibold text-white">Perlu dibalas</span>
+                      <span className="rounded-full bg-beri px-2.5 py-1 text-sm font-semibold text-white">Perlu dibalas</span>
                     )}
                     {p.pelanggan.kanal === "uji" && <LabelPercobaan />}
                   </span>

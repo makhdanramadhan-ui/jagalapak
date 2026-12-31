@@ -1,16 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Hanken_Grotesk, Newsreader } from "next/font/google";
+import { Figtree, Young_Serif } from "next/font/google";
 import "./globals.css";
 
-const sans = Hanken_Grotesk({ subsets: ["latin"], variable: "--huruf-sans" });
-const serif = Newsreader({ subsets: ["latin"], variable: "--huruf-serif", style: ["normal", "italic"] });
+const sans = Figtree({ subsets: ["latin"], variable: "--huruf-sans" });
+const serif = Young_Serif({ subsets: ["latin"], weight: "400", variable: "--huruf-serif" });
 
 export const metadata: Metadata = {
   title: { default: "JagaLapak", template: "%s | JagaLapak" },
   description: "Penjual kue cukup mengobrol, lalu tokonya punya katalog dan asisten yang melayani pesanan.",
 };
 
-export const viewport: Viewport = { themeColor: "#f6f3ed" };
+export const viewport: Viewport = { themeColor: "#fffaf4" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

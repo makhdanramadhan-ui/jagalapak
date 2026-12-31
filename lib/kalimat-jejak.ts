@@ -35,11 +35,11 @@ export function kalimatJejak(jejak: Pick<JejakAgen, "alat" | "masukan" | "hasil"
     case "simpan_draf":
       return `Menyusun pesanan${typeof hasil.total === "number" ? `, total ${rupiah(hasil.total)}` : ""}`;
     case "ajukan_pesanan":
-      return "Pembeli setuju, pesanan dikirim ke Kakak";
+      return "Pembeli setuju, pesanan dikirim ke Anda";
     case "batalkan_pesanan":
       return "Membatalkan pesanan atas permintaan pembeli";
     case "teruskan_ke_pemilik":
-      return "Meneruskan chat ke Kakak";
+      return "Meneruskan chat ke Anda";
     default:
       return null;
   }

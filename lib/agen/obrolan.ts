@@ -11,7 +11,7 @@ const SATU_MENIT_DETIK = 60;
 
 export class TerlaluSering extends Error {
   constructor() {
-    super("Pelan-pelan saja, Kak. Tunggu sebentar, lalu kirim lagi.");
+    super("Pelan-pelan saja. Tunggu sebentar, lalu kirim lagi.");
     this.name = "TerlaluSering";
   }
 }

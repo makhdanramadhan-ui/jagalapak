@@ -40,7 +40,7 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
             Tolak
           </Tombol>
           <Tombol ragam="terima" disabled={sibuk} onClick={() => lakukan("setujui")}>
-            {sibuk ? "Sebentar ya" : "Terima pesanan"}
+            {sibuk ? "Mohon tunggu" : "Terima pesanan"}
           </Tombol>
         </div>
       )}
@@ -109,18 +109,18 @@ export function DetailPesanan({ id }: { id: string }) {
 
   return (
     <>
-      <Link href="/dashboard" className="-ml-1 inline-flex min-h-12 items-center gap-2 text-redup hover:text-tinta">
+      <Link href="/dashboard" className="-ml-1 inline-flex min-h-12 items-center gap-2 text-redup hover:text-beri">
         <ArrowLeft aria-hidden className="size-5" />
         Semua pesanan
       </Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="font-serif text-4xl font-medium tracking-[-0.02em]">{data.kode}</h1>
+        <h1 className="text-4xl font-bold tracking-[-0.02em]">{data.kode}</h1>
         <LabelStatus status={data.status} />
         {data.pelanggan.kanal === "uji" && <LabelPercobaan />}
       </div>
 
-      <div className="mt-8 grid gap-12 lg:grid-cols-2">
-        <section aria-label="Isi pesanan">
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <section aria-label="Isi pesanan" className="self-start rounded-3xl bg-putih p-6">
           <p className="text-redup">Diambil</p>
           <p className="mt-1 font-serif text-2xl">{tanggalPanjang(data.tanggal_ambil)}</p>
           <ul className="mt-6 divide-y divide-garis border-y border-garis">
@@ -148,9 +148,9 @@ export function DetailPesanan({ id }: { id: string }) {
           <Keputusan pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
         </section>
 
-        <section>
-          <h2 className="font-serif text-2xl font-medium">Chat pembeli</h2>
-          <div className="mt-4 max-h-[28rem] space-y-3 overflow-y-auto rounded-xl border border-garis p-4">
+        <section className="rounded-3xl bg-putih p-6">
+          <h2 className="font-serif text-2xl">Chat pembeli</h2>
+          <div className="mt-4 max-h-[28rem] space-y-3 overflow-y-auto rounded-2xl bg-lembut p-4">
             {data.pesan.map((p) => (
               <Gelembung key={p.id} milikSaya={p.arah === "keluar"} waktu={waktuRingkas(p.dibuat_pada)}>
                 <TeksBertautan>{p.isi}</TeksBertautan>
@@ -159,7 +159,7 @@ export function DetailPesanan({ id }: { id: string }) {
           </div>
           {langkah.length > 0 && (
             <>
-              <h2 className="mt-10 font-serif text-2xl font-medium">Yang dikerjakan asisten</h2>
+              <h2 className="mt-10 font-serif text-2xl">Yang dikerjakan asisten</h2>
               <ol className="mt-4 divide-y divide-garis border-y border-garis">
                 {langkah.map((l) => (
                   <li key={l.id} className="py-3">

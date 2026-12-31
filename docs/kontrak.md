@@ -365,6 +365,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
 | `POST /api/daftar` | `{ email, sandi }` | `{ email }`, akunnya langsung bisa dipakai masuk |
+| `GET /api/masuk/google?code=&lanjut=` | | Menyelesaikan login Google, lalu mengalihkan ke `/mulai` atau `/dashboard` |
 | `GET /api/toko/[slug]` | | `Katalog` |
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |

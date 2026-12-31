@@ -18,17 +18,17 @@ const BARU = "baru";
 function BarisKue({ kue, onUbah, onBerubah }: { kue: Produk; onUbah: () => void; onBerubah: () => Promise<unknown> }) {
   const { sibuk, galat, jalankan } = useAksi();
   return (
-    <div className="flex flex-col gap-4 py-6 sm:flex-row">
+    <div className="flex flex-col gap-5 sm:flex-row">
       <FotoKue
         url={kue.foto_url}
         nama={kue.nama}
         sizes="(min-width: 640px) 128px, 100vw"
-        className={`aspect-[4/3] w-full shrink-0 rounded-xl sm:size-32 ${kue.aktif ? "" : "opacity-50"}`}
+        className={`aspect-[4/3] w-full shrink-0 rounded-2xl sm:size-36 ${kue.aktif ? "" : "opacity-50"}`}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-lg font-semibold">{kue.nama}</h2>
-          <p className="shrink-0 tabular-nums">{rupiah(kue.harga)}</p>
+          <h2 className="font-serif text-2xl">{kue.nama}</h2>
+          <p className="shrink-0 text-lg font-bold text-beri tabular-nums">{rupiah(kue.harga)}</p>
         </div>
         <p className="text-redup">
           {kue.aktif ? (kue.cara_jual === "siap" ? `Sudah jadi, ada ${kue.stok}` : "Dibuat setelah dipesan") : "Tidak dijual"}
@@ -69,7 +69,7 @@ export default function HalamanKue() {
   return (
     <>
       <div className="flex items-center justify-between gap-4">
-        <h1 className="font-serif text-4xl font-medium tracking-[-0.02em]">Kue</h1>
+        <h1 className="font-serif text-4xl tracking-[-0.015em]">Kue</h1>
         <Tombol onClick={() => setDiubah(BARU)}>
           <Plus aria-hidden className="size-5" />
           Tambah kue
@@ -78,12 +78,16 @@ export default function HalamanKue() {
       <div className="mt-6">
         {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
         {!error && !data && <Memuat />}
-        {diubah === BARU && <FormulirKue onSelesai={selesai} onBatal={() => setDiubah(null)} />}
+        {diubah === BARU && (
+          <div className="mb-4 rounded-3xl bg-putih p-5">
+            <FormulirKue onSelesai={selesai} onBatal={() => setDiubah(null)} />
+          </div>
+        )}
         {data?.length === 0 && diubah !== BARU && <Kosong>Belum ada kue</Kosong>}
         {data && data.length > 0 && (
-          <ul className="divide-y divide-garis border-y border-garis">
+          <ul className="space-y-4">
             {data.map((kue) => (
-              <li key={kue.id}>
+              <li key={kue.id} className="rounded-3xl bg-putih p-5">
                 {diubah === kue.id ? (
                   <FormulirKue kue={kue} onSelesai={selesai} onBatal={() => setDiubah(null)} />
                 ) : (

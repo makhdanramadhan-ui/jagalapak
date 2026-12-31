@@ -116,6 +116,14 @@ Kebutuhan: Node.js 24, proyek [Supabase](https://supabase.com), dan API key [Gem
 
 5. Jalankan `npm run dev`, lalu buka http://localhost:3000.
 
+### Menyalakan login Google
+
+1. Di [Google Cloud Console](https://console.cloud.google.com/auth/clients), buat OAuth client jenis **Web application** dengan redirect URI `https://REF_PROYEK.supabase.co/auth/v1/callback`.
+2. Di Supabase, buka **Authentication > Sign In / Providers > Google**, nyalakan, lalu tempel client ID dan client secret.
+3. Di **Authentication > URL Configuration**, isi Site URL dengan alamat aplikasi dan tambahkan `ALAMAT_APLIKASI/api/masuk/google**` ke Redirect URLs.
+
+Tombol Google muncul sendiri di halaman masuk dan daftar paling lama satu menit setelah dinyalakan.
+
 ### Menyambungkan WhatsApp
 
 Arahkan webhook aplikasi Meta ke `/api/whatsapp/webhook`, langganan field `messages`, lalu isi `wa_phone_number_id` di baris toko yang dipakai. Toko lain tetap menerima pesanan lewat chat web.
@@ -130,4 +138,4 @@ Arahkan webhook aplikasi Meta ke `/api/whatsapp/webhook`, langganan field `messa
 
 ## Lisensi dan atribusi
 
-Hak cipta 2026 tim JagaLapak. Sumber dan lisensi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Huruf Newsreader dan Hanken Grotesk memakai SIL Open Font License 1.1, ikon dari Lucide memakai ISC License.
+Hak cipta 2026 tim JagaLapak. Sumber dan lisensi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Huruf Young Serif dan Figtree memakai SIL Open Font License 1.1, ikon dari Lucide memakai ISC License.

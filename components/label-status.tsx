@@ -5,11 +5,11 @@ const LABEL: Record<StatusPesanan, { teks: string; gaya: string }> = {
   menunggu: { teks: "Menunggu", gaya: "bg-kunyit-muda text-kunyit" },
   disetujui: { teks: "Diterima", gaya: "bg-pandan-muda text-pandan" },
   selesai: { teks: "Selesai", gaya: "bg-lembut text-tinta" },
-  ditolak: { teks: "Ditolak", gaya: "bg-[#f8e4e2] text-bahaya" },
+  ditolak: { teks: "Ditolak", gaya: "bg-bahaya-muda text-bahaya" },
   dibatalkan: { teks: "Dibatalkan", gaya: "bg-lembut text-redup" },
 };
 
-const DASAR = "inline-flex rounded-md px-2.5 py-1 text-sm font-semibold";
+const DASAR = "inline-flex rounded-full px-2.5 py-1 text-sm font-semibold";
 
 export function LabelStatus({ status }: { status: StatusPesanan }) {
   const { teks, gaya } = LABEL[status];

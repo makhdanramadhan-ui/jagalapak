@@ -12,21 +12,20 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
   const { toko } = nota;
 
   return (
-    <main data-warna={toko.warna} className="mx-auto max-w-lg px-4 py-8 sm:py-14">
-      <article className="border border-garis bg-putih">
-        <header className="bg-toko px-6 py-8 text-white">
-          <h1 className="font-serif text-4xl font-medium tracking-[-0.02em]">{toko.nama}</h1>
-          <p className="mt-2 text-white/90">Nota {nota.kode}</p>
-        </header>
-        <div className="px-6 py-6">
-          <p className="text-redup">Diambil</p>
-          <p className="mt-1 font-serif text-2xl">{tanggalPanjang(nota.tanggal_ambil)}</p>
-          {(toko.alamat || toko.jam_buka) && (
-            <p className="mt-2 text-redup">{[toko.alamat, toko.jam_buka].filter(Boolean).join(" · ")}</p>
-          )}
-          <ul className="mt-6 divide-y divide-garis border-y border-garis">
+    <main
+      data-warna={toko.warna}
+      className="min-h-dvh bg-toko-muda px-4 py-10 sm:py-16"
+    >
+      <article className="mx-auto max-w-md drop-shadow-[0_14px_22px_rgb(59_23_32/0.18)]">
+        <div className="tepi-struk bg-putih px-6 py-10 sm:px-9">
+          <header className="text-center">
+            <h1 className="font-serif text-4xl leading-tight text-toko">{toko.nama}</h1>
+            {toko.alamat && <p className="mt-2 text-redup">{toko.alamat}</p>}
+            <p className="mt-4 font-semibold">Nota {nota.kode}</p>
+          </header>
+          <ul className="mt-6 space-y-4 border-y border-dashed border-garis-tegas py-5">
             {nota.item.map((item) => (
-              <li key={item.id} className="flex justify-between gap-4 py-4">
+              <li key={item.id} className="flex justify-between gap-4">
                 <div>
                   <p className="font-semibold">
                     {item.jumlah} × {item.nama_produk}
@@ -41,14 +40,19 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
               </li>
             ))}
           </ul>
-          <p className="flex items-baseline justify-between py-5 text-xl font-semibold">
-            Total <span className="tabular-nums">{rupiah(nota.total)}</span>
+          <p className="flex items-baseline justify-between py-5 text-lg font-semibold">
+            Total <span className="text-3xl font-bold text-toko tabular-nums">{rupiah(nota.total)}</span>
           </p>
-          {nota.catatan && <p className="border-t border-garis pt-4">Catatan: {nota.catatan}</p>}
+          <div className="rounded-2xl bg-toko-muda px-5 py-4 text-center">
+            <p className="text-redup">Diambil</p>
+            <p className="font-serif text-xl">{tanggalPanjang(nota.tanggal_ambil)}</p>
+            {toko.jam_buka && <p className="mt-1 text-redup">Buka {toko.jam_buka}</p>}
+          </div>
+          {nota.catatan && <p className="mt-5">Catatan: {nota.catatan}</p>}
         </div>
       </article>
-      <div className="tanpa-cetak mt-6 text-center">
-        <TautanTombol ragam="garis" href={`/toko/${toko.slug}/chat`}>
+      <div className="tanpa-cetak mt-8 text-center">
+        <TautanTombol ragam="toko" href={`/toko/${toko.slug}/chat`}>
           Chat {toko.nama}
         </TautanTombol>
       </div>

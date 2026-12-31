@@ -25,7 +25,7 @@ export function Navigasi() {
   return (
     <nav
       aria-label="Menu toko"
-      className="fixed inset-x-0 bottom-0 z-10 border-t border-garis bg-putih md:static md:mt-8 md:border-0 md:bg-transparent"
+      className="fixed inset-x-0 bottom-0 z-10 bg-putih shadow-[0_-8px_24px_-18px_rgb(59_23_32/0.5)] md:static md:mt-6 md:px-3 md:shadow-none"
     >
       <ul className="flex md:flex-col md:gap-1">
         {MENU.map(({ alamat, teks, Ikon }) => {
@@ -35,14 +35,14 @@ export function Navigasi() {
               <Link
                 href={alamat}
                 aria-current={aktif ? "page" : undefined}
-                className={`relative flex min-h-16 flex-col items-center justify-center gap-1 md:min-h-12 md:flex-row md:justify-start md:gap-3 md:rounded-lg md:px-3 ${
-                  aktif ? "font-semibold text-tinta md:bg-lembut" : "text-redup hover:text-tinta"
+                className={`relative flex min-h-16 flex-col items-center justify-center gap-1 md:min-h-12 md:flex-row md:justify-start md:gap-3 md:rounded-full md:px-4 ${
+                  aktif ? "font-semibold text-beri md:bg-beri md:text-white" : "text-redup hover:text-beri"
                 }`}
               >
                 <Ikon aria-hidden strokeWidth={aktif ? 2.25 : 1.75} />
                 {teks}
                 {alamat === "/dashboard/chat" && belumDibalas > 0 && (
-                  <span className="absolute top-1.5 right-1/2 grid h-5 min-w-5 translate-x-6 place-items-center rounded-full bg-beri px-1 text-xs font-bold text-white md:static md:ml-auto md:translate-x-0">
+                  <span className="absolute top-1.5 right-1/2 grid h-5 min-w-5 translate-x-6 place-items-center rounded-full bg-mentega px-1 text-xs font-bold text-tinta md:static md:ml-auto md:translate-x-0">
                     {belumDibalas}
                     <span className="sr-only"> chat belum dibalas</span>
                   </span>

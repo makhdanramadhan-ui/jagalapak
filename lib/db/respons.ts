@@ -14,7 +14,7 @@ export async function jawab(jalankan: () => Promise<unknown>): Promise<Response>
     }
     console.error(galat);
     return Response.json(
-      { error: { code: "gangguan", message: "Sedang ada gangguan. Coba lagi sebentar lagi ya, Kak." } },
+      { error: { code: "gangguan", message: "Sedang ada gangguan. Coba lagi sebentar lagi." } },
       { status: 500 },
     );
   }
