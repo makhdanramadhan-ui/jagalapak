@@ -229,7 +229,7 @@ describe("pembayaran di muka", () => {
     const { balasan } = await jalankan({ toko, pesanan: [pesanan] });
     expect(pesanan.status).toBe("menunggu");
     expect(balasan).not.toContain("BCA 123");
-    expect(permintaan[0].body.messages[0].content).not.toContain("BELUM DIBAYAR,");
+    expect(permintaan[0].body.messages[0].content).toMatch(/JL-0001.*jangan menagih lagi/);
   });
 });
 
