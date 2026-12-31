@@ -7,5 +7,5 @@ export default defineConfig(({ mode }) => ({
   test:
     mode === "model"
       ? { include: ["lib/**/*.model.ts"], env: loadEnv("", process.cwd(), ""), testTimeout: 120_000, fileParallelism: false }
-      : { include: ["lib/**/*.test.ts"] },
+      : { include: ["lib/**/*.test.ts", "app/**/*.test.ts"] },
 }));
