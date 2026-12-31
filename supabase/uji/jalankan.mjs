@@ -34,9 +34,9 @@ function cekKontrak() {
   }
   const aktual = sql(`select table_name,column_name,udt_name,is_nullable from information_schema.columns
     where table_schema='public' order by table_name,ordinal_position`).split(/\r?\n/);
-  assert.equal(kolom.length, 84);
+  assert.equal(kolom.length, 121);
   assert.deepEqual(aktual, kolom.sort((a, b) => a.split("|")[0].localeCompare(b.split("|")[0], "en")));
-  console.log("Kontrak: 10 tabel, urutan, tipe dan NULL untuk 84 kolom cocok.");
+  console.log("Kontrak: 12 tabel, urutan, tipe dan NULL untuk 121 kolom cocok.");
 }
 
 // Tahan COMMIT pertama sampai PostgreSQL sendiri melaporkan sesi kedua menunggu kunci.
@@ -135,6 +135,7 @@ try {
   cekKontrak();
   assert.equal(muat(resolve(folder, "../verifikasi.sql")), "t|t|t|t|t|t|t");
   muat(join(folder, "aturan.sql"));
+  muat(join(folder, "pembayaran.sql"));
   console.log("Lulus: izin, isolasi dua toko, status, draf, stok, jadwal, kuota, Storage dan Realtime.");
   await cekBersamaan();
   if (process.env.POSTGREST_BIN) {

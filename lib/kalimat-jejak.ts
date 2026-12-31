@@ -36,6 +36,8 @@ export function kalimatJejak(jejak: Pick<JejakAgen, "alat" | "masukan" | "hasil"
       return `Menyusun pesanan${typeof hasil.total === "number" ? `, total ${rupiah(hasil.total)}` : ""}`;
     case "ajukan_pesanan":
       return "Pembeli setuju, pesanan dikirim ke Anda";
+    case "kirim_tagihan":
+      return "Mengirim ulang cara bayar ke pembeli";
     case "batalkan_pesanan":
       return "Membatalkan pesanan atas permintaan pembeli";
     case "teruskan_ke_pemilik":

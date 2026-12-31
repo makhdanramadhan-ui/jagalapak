@@ -21,9 +21,12 @@ it("mengurutkan pesan pembeli dari yang paling lama dan melewati balasan toko", 
   expect(pesanMasuk(isi, "toko", sejak).map((p) => p.id)).toEqual(["a", "c"]);
 });
 
-it("menandai kiriman tanpa tulisan", () => {
-  expect(pesanMasuk(percakapan(pesan("a", "11:00", { message: "" })), "toko", sejak)).toEqual([
-    { id: "a", dari: "pembeli", nama: "rani", teks: null },
+it("membedakan foto dari kiriman lain tanpa tulisan", () => {
+  const attachments = { data: [{ id: "x", image_data: { url: "https://cdn.uji/bukti.jpg" } }] };
+  const isi = percakapan(pesan("b", "12:00", { message: "", attachments }), pesan("a", "11:00", { message: "" }));
+  expect(pesanMasuk(isi, "toko", sejak)).toMatchObject([
+    { id: "a", teks: null, foto: undefined },
+    { id: "b", teks: null, foto: "https://cdn.uji/bukti.jpg" },
   ]);
 });
 

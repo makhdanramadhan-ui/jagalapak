@@ -15,6 +15,11 @@ export const skemaToko = z
     warna: z.enum(["cokelat", "merah", "hijau", "biru"]),
     minimal_hari_pesan: z.number().int().min(0).max(60),
     kapasitas_harian: z.number().int().min(1).max(1000).nullable(),
+    cara_bayar: z.enum(["di_muka", "saat_ambil"]),
+    rekening: z.string().trim().max(1500),
+    nama_penerima: z.string().trim().max(80),
+    ongkir: z.number().int().min(0).max(1_000_000).nullable(),
+    wilayah_antar: z.string().trim().max(120),
   })
   .partial()
   .refine((isi) => Object.keys(isi).length > 0);
@@ -31,6 +36,10 @@ export const skemaTanggalTutup = z.object({
 });
 
 export async function ubahToko(toko: Toko, isi: z.output<typeof skemaToko>): Promise<Toko> {
+  const berikutnya = { ...toko, ...isi };
+  if (berikutnya.cara_bayar === "di_muka" && !berikutnya.qris_url && !berikutnya.rekening) {
+    throw new GalatApi("masukan_tidak_valid", "Pasang foto QRIS atau isi nomor rekening dulu.");
+  }
   const gantiAlamat = isi.nama !== undefined && isi.nama !== toko.nama && toko.status === "persiapan";
   const perubahan = gantiAlamat ? { ...isi, slug: await alamatToko(toko.id, isi.nama!) } : isi;
   return hasilWajib(

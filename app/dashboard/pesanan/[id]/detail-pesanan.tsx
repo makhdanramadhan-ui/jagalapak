@@ -5,21 +5,24 @@ import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { Gelembung } from "@/components/chat/gelembung";
+import { FotoPesan } from "@/components/chat/foto-pesan";
 import { TeksBertautan } from "@/components/chat/teks-bertautan";
 import { LabelPercobaan, LabelStatus } from "@/components/label-status";
 import { IsianPanjang } from "@/components/ui/isian";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
-import { rupiah, tanggalPanjang, waktuRingkas } from "@/lib/format";
+import { rupiah, waktuRingkas, waktuTerima } from "@/lib/format";
 import { kalimatJejak } from "@/lib/kalimat-jejak";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
-import type { PesananDetail } from "@/lib/tipe";
+import type { PesananDetail, Toko } from "@/lib/tipe";
+import { BuktiPembayaran } from "./bukti-pembayaran";
 
+const JEDA_PERIKSA_MS = 10_000;
 const ALASAN_CEPAT = ["Tanggalnya sudah penuh", "Bahannya sedang habis", "Toko sedang libur"];
 
-type Aksi = "setujui" | "tolak" | "selesai" | "kirim-nota";
+type Aksi = "setujui" | "uang-belum-masuk" | "tolak" | "selesai" | "kirim-nota";
 
 function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: (isi: PesananDetail) => Promise<unknown> }) {
   const [menolak, setMenolak] = useState(false);
@@ -29,12 +32,26 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
     void jalankan(async () => {
       await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/${aksi}`, isi));
     });
+  const adaBukti = pesanan.bukti.some((b) => b.status !== "tidak_cocok");
   const diterima = pesanan.status === "disetujui" || pesanan.status === "selesai";
 
   return (
     <div className="space-y-4">
       <PesanGalat>{galat}</PesanGalat>
-      {pesanan.status === "menunggu" && !menolak && (
+      {pesanan.status === "menunggu" && !menolak && adaBukti && (
+        <div className="grid gap-3">
+          <Tombol ragam="terima" disabled={sibuk} onClick={() => lakukan("setujui")}>
+            {sibuk ? "Mohon tunggu" : "Uang sudah masuk, terima"}
+          </Tombol>
+          <Tombol ragam="bahaya" disabled={sibuk} onClick={() => lakukan("uang-belum-masuk")}>
+            Uang belum masuk
+          </Tombol>
+          <Tombol ragam="polos" disabled={sibuk} onClick={() => setMenolak(true)}>
+            Batalkan pesanan ini
+          </Tombol>
+        </div>
+      )}
+      {pesanan.status === "menunggu" && !menolak && !adaBukti && (
         <div className="grid grid-cols-[1fr_2fr] gap-3">
           <Tombol ragam="bahaya" disabled={sibuk} onClick={() => setMenolak(true)}>
             Tolak
@@ -78,7 +95,7 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
       )}
       {pesanan.status === "disetujui" && (
         <Tombol disabled={sibuk} onClick={() => lakukan("selesai")} className="w-full">
-          Sudah diambil
+          {pesanan.cara_terima === "antar" ? "Sudah diantar" : "Sudah diambil"}
         </Tombol>
       )}
       {diterima && !pesanan.nota_terkirim && (
@@ -96,7 +113,8 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
 }
 
 export function DetailPesanan({ id }: { id: string }) {
-  const { data, error, mutate } = useSWR(`/api/pesanan/${id}`, api<PesananDetail>);
+  const { data, error, mutate } = useSWR(`/api/pesanan/${id}`, api<PesananDetail>, { refreshInterval: JEDA_PERIKSA_MS });
+  const toko = useSWR("/api/toko-saya", api<Toko>);
   usePesananLangsung(data?.toko_id);
 
   if (error && !data) return <Gagal galat={error} onUlang={() => void mutate()} />;
@@ -121,8 +139,9 @@ export function DetailPesanan({ id }: { id: string }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section aria-label="Isi pesanan" className="self-start rounded-3xl bg-putih p-6">
-          <p className="text-redup">Diambil</p>
-          <p className="mt-1 font-serif text-2xl">{tanggalPanjang(data.tanggal_ambil)}</p>
+          <p className="text-redup">{data.cara_terima === "antar" ? "Diantar" : "Diambil di toko"}</p>
+          <p className="mt-1 font-serif text-2xl">{waktuTerima(data)}</p>
+          {data.alamat_antar && <p className="mt-2">{data.alamat_antar}</p>}
           <ul className="mt-6 divide-y divide-garis border-y border-garis">
             {data.item.map((item) => (
               <li key={item.id} className="flex justify-between gap-4 py-4">
@@ -139,12 +158,20 @@ export function DetailPesanan({ id }: { id: string }) {
                 <p className="shrink-0 tabular-nums">{rupiah(item.harga_satuan * item.jumlah)}</p>
               </li>
             ))}
+            {data.ongkir > 0 && (
+              <li className="flex justify-between gap-4 py-4">
+                Ongkir <span className="tabular-nums">{rupiah(data.ongkir)}</span>
+              </li>
+            )}
           </ul>
           <p className="flex items-baseline justify-between py-5 text-xl font-semibold">
             Total <span className="tabular-nums">{rupiah(data.total)}</span>
           </p>
           {data.catatan && <p className="pb-5">Catatan: {data.catatan}</p>}
           {data.alasan_tolak && <p className="pb-5">Alasan ditolak: {data.alasan_tolak}</p>}
+          {(data.bukti.length > 0 || (toko.data?.cara_bayar === "di_muka" && data.status === "menunggu")) && (
+            <BuktiPembayaran bukti={data.bukti} />
+          )}
           <Keputusan pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
         </section>
 
@@ -153,6 +180,7 @@ export function DetailPesanan({ id }: { id: string }) {
           <div className="mt-4 max-h-[28rem] space-y-3 overflow-y-auto rounded-2xl bg-lembut p-4">
             {data.pesan.map((p) => (
               <Gelembung key={p.id} milikSaya={p.arah === "keluar"} waktu={waktuRingkas(p.dibuat_pada)}>
+                <FotoPesan url={p.foto_url} />
                 <TeksBertautan>{p.isi}</TeksBertautan>
               </Gelembung>
             ))}

@@ -23,8 +23,9 @@ Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang So
 - Pesanan lewat DM Instagram atau chat web, dilayani agen yang sama.
 - Pesan langsung dari katalog untuk pembeli yang tidak mau mengobrol.
 - Kue siap ambil dan pre-order, lengkap dengan hari tutup dan batas pesanan per hari.
-- Kalender jadwal: siapa yang mengambil, kapan, dan pesan apa.
-- Pembayaran QRIS atau transfer. Agen mengecek nominal, penerima, dan tanggal di foto bukti.
+- Kalender jadwal: jam, diambil atau diantar, alamat, dan isi pesanannya.
+- Pengantaran gratis atau dengan ongkir. Ongkirnya langsung masuk ke total.
+- Pembayaran QRIS, transfer bank, dan e-wallet. Pembeli menerima semua pilihannya sekaligus. Agen mengecek nominal, penerima, dan tanggal di foto bukti.
 - Asisten AI di dashboard. Penjual menulis "naikin harga brownies 5rb" atau "Selasa libur", tokonya langsung berubah.
 - Notifikasi pesanan di HP dan laptop. Aplikasinya bisa dipasang dari browser.
 - Nota otomatis, grafik penjualan, dan daftar kue terlaris.

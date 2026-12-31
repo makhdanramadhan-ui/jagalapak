@@ -7,6 +7,7 @@ export type PesanInstagram = {
   dari: string;
   nama: string | undefined;
   teks: string | null;
+  foto: string | undefined;
 };
 
 const skemaPercakapan = z.object({
@@ -20,6 +21,9 @@ const skemaPercakapan = z.object({
               created_time: z.string(),
               from: z.object({ id: z.string(), username: z.string().optional() }).optional(),
               message: z.string().optional(),
+              attachments: z
+                .object({ data: z.array(z.object({ image_data: z.object({ url: z.string() }).optional() })) })
+                .optional(),
             }),
           ),
         })
@@ -39,6 +43,7 @@ export function pesanMasuk(isi: unknown, akunToko: string, sejak: Date): PesanIn
       dari: pesan.from!.id,
       nama: pesan.from!.username,
       teks: pesan.message || null,
+      foto: pesan.attachments?.data.find((l) => l.image_data)?.image_data?.url,
     }));
 }
 

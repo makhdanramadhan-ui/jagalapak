@@ -4,11 +4,12 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
-import { LabelStatus } from "@/components/label-status";
+import { LabelStatus, LabelTerima } from "@/components/label-status";
+import { SaringTerima, saringTerima, type SaringanTerima } from "@/components/saring-terima";
 import { Gagal, Kosong } from "@/components/ui/keadaan";
 import { tutupMingguan } from "@/lib/agen/hari-buka";
 import { hariIniWib, tambahHari } from "@/lib/agen/tanggal";
-import { tanggalPanjang } from "@/lib/format";
+import { tanggalPanjang, tulisJam } from "@/lib/format";
 import { api } from "@/lib/klien/api";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
 import type { PesananTerjadwal, TanggalTutup, Toko } from "@/lib/tipe";
@@ -78,6 +79,13 @@ function KartuPesanan({ pesanan }: { pesanan: PesananTerjadwal }) {
         href={`/dashboard/pesanan/${pesanan.id}`}
         className="block space-y-2 rounded-3xl bg-putih p-5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]"
       >
+        <p className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-serif text-2xl text-beri lining-nums tabular-nums">
+            {pesanan.jam_ambil ? tulisJam(pesanan.jam_ambil) : "Tanpa jam"}
+          </span>
+          <LabelTerima cara={pesanan.cara_terima} />
+        </p>
+        {pesanan.alamat_antar && <p>{pesanan.alamat_antar}</p>}
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-semibold">{pesanan.pelanggan.nama ?? pesanan.kode}</span>
           <LabelStatus status={pesanan.status} />
@@ -104,6 +112,7 @@ export default function HalamanJadwal() {
   const [hariIni] = useState(hariIniWib);
   const [dipilih, setDipilih] = useState(hariIni);
   const [bulan, setBulan] = useState(hariIni.slice(0, 7));
+  const [cara, setCara] = useState<SaringanTerima>("semua");
   const hari = hariDalamBulan(bulan);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const tutup = useSWR("/api/tanggal-tutup", api<TanggalTutup[]>);
@@ -121,7 +130,8 @@ export default function HalamanJadwal() {
   }
 
   const kolomAwal = (new Date(hari[0]).getUTCDay() + 6) % 7;
-  const pesananHariItu = data?.filter((p) => p.tanggal_ambil === dipilih) ?? [];
+  const pesanan = saringTerima(data ?? [], cara);
+  const pesananHariItu = pesanan.filter((p) => p.tanggal_ambil === dipilih);
   const tutupPada = (tanggal: string) =>
     (tutup.data?.some((t) => t.tanggal === tanggal) ?? false) || tutupMingguan(tanggal, toko.data?.jam_buka ?? "");
   const tombolBulan = "grid size-12 place-items-center rounded-full hover:bg-lembut";
@@ -129,6 +139,9 @@ export default function HalamanJadwal() {
   return (
     <>
       <h1 className="font-serif text-4xl tracking-[-0.015em]">Jadwal</h1>
+      <div className="mt-6">
+        <SaringTerima nilai={cara} onPilih={setCara} />
+      </div>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <section aria-label="Kalender" className="rounded-3xl bg-putih p-3 sm:p-5">
           <div className="flex items-center justify-between">
@@ -152,7 +165,7 @@ export default function HalamanJadwal() {
               <li key={tanggal} style={i === 0 ? { gridColumnStart: kolomAwal + 1 } : undefined}>
                 <Hari
                   tanggal={tanggal}
-                  jumlah={data?.filter((p) => p.tanggal_ambil === tanggal).length ?? 0}
+                  jumlah={pesanan.filter((p) => p.tanggal_ambil === tanggal).length}
                   tutup={tutupPada(tanggal)}
                   hariIni={tanggal === hariIni}
                   dipilih={tanggal === dipilih}

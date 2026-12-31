@@ -25,7 +25,7 @@ begin
     from pg_publication_tables where pubname='supabase_realtime');
   assert (select public and file_size_limit = 4194304 and
     allowed_mime_types = array['image/jpeg','image/png','image/webp'] from storage.buckets where id='foto');
-  assert (select count(*) = 10 from pg_tables where schemaname = 'public' and rowsecurity);
+  assert (select count(*) = 12 from pg_tables where schemaname = 'public' and rowsecurity);
   assert not has_schema_privilege('authenticated','private','usage');
   assert not has_schema_privilege('anon','private','usage');
   assert not exists (
@@ -71,7 +71,8 @@ declare
 begin
   for akun in select id from auth.users loop
     perform set_config('request.jwt.claim.sub', akun::text, true);
-    for tabel in select tablename from pg_tables where schemaname='public' loop
+    for tabel in select tablename from pg_tables where schemaname='public'
+      and tablename not in ('bukti_bayar', 'langganan_notifikasi') loop
       assert not has_table_privilege('anon', 'public.'||tabel, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE');
       assert not has_table_privilege('authenticated','public.'||tabel,'INSERT,UPDATE,DELETE,TRUNCATE');
       syarat := case tabel
