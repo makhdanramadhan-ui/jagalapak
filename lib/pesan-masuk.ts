@@ -17,7 +17,7 @@ type PesanKanal = { id: string; dari: string; nama: string | undefined; teks: st
 
 export type LanjutkanBalasan = () => Promise<void>;
 
-async function sampaikan(pelangganId: string, { balasan, fotoUrl, kejadian, pesananId }: HasilAgen): Promise<void> {
+export async function sampaikan(pelangganId: string, { balasan, fotoUrl, kejadian, pesananId }: HasilAgen): Promise<void> {
   if (kejadian) await kabariPenjual(pelangganId, kejadian, pesananId);
   if (balasan) await kirimPesan({ pelangganId, isi: balasan, fotoUrl });
 }

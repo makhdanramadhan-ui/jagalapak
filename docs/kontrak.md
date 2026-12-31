@@ -418,6 +418,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
 | `POST /api/toko/[slug]/chat/foto` | `multipart/form-data` dengan `foto` | `Pesan[]` sesi ini setelah bukti diperiksa |
+| `POST /api/toko/[slug]/pesan` | `{ item: [{ produk_id, jumlah, detail: [{ nama, isi }] }], tanggal_ambil, catatan? }` | `{ diajukan: true }`, pesanan langsung `menunggu` dan kabarnya muncul di chat sesi ini |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |
 
@@ -436,6 +437,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `/mulai/periksa` | Periksa isi toko, lalu buka toko |
 | `/dashboard` | Semua layar penjual setelah toko dibuka |
 | `/toko/[slug]` | Katalog toko |
+| `/toko/[slug]/pesan` | Pesan langsung tanpa chat |
 | `/toko/[slug]/chat` | Chat pelanggan dengan agen toko |
 | `/nota/[token]` | Nota pesanan |
 

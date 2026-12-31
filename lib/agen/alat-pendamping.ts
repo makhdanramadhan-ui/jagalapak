@@ -79,6 +79,7 @@ export function buatAlatPendamping(
         const toko = await penyimpanan.ubahToko(tokoId, perubahan);
         if (masukan.nama) samping.tersimpan.push(`Nama toko: ${toko.nama}`);
         if (masukan.alamat) samping.tersimpan.push(`Alamat: ${masukan.alamat}`);
+        if (masukan.warna) samping.tersimpan.push(`Warna toko: ${masukan.warna}`);
         if (masukan.jam_buka) samping.tersimpan.push(`Jam buka: ${masukan.jam_buka}`);
         const { nama, deskripsi, alamat, jam_buka, gaya_bahasa, warna } = toko;
         return {

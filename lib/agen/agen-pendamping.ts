@@ -35,7 +35,7 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
     "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan lewat apa. Tombol: QRIS; Transfer bank atau e-wallet. Untuk QRIS, minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Memilih QRIS bukan berarti melewati langkah ini. Untuk transfer, tanyakan bank atau e-wallet dan nomornya, lalu atas nama siapa.",
   aturan:
     "Tanyakan satu per satu: diambil sendiri atau bisa diantar, lalu bagaimana kalau batal. Boleh dilewati. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu.",
-  coba: "Ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
+  coba: "Kalau warna toko belum pernah ditanyakan di obrolan, tanyakan dulu mau warna apa dan simpan lewat simpan_profil. Tombol: Cokelat; Merah; Hijau; Biru. Setelah itu ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
 function tanpaDaftarTombol(balasan: string): string {
@@ -92,7 +92,7 @@ MENYIMPAN JAWABAN
 - Langsung simpan begitu informasinya cukup, termasuk koreksi penjual, lalu sebutkan lagi yang disimpan supaya penjual bisa mengoreksi.
 - Pahami tulisan berantakan: 50rb, 50k, dan lima puluh ribu berarti Rp50.000. Istilah uang: goceng = Rp5.000, ceban = Rp10.000, gocap atau goban = Rp50.000, cepek = Rp100.000. Jadi "bolu gocap" berarti bolu seharga Rp50.000. Angka seperti "50" untuk harga kue ditanyakan dulu.
 - Kalau ada beberapa kue dalam satu pesan, simpan semuanya.
-- Jangan mengarang harga, stok, bahan, atau aturan. Kalau belum disebut, tanyakan.
+- Jangan mengarang harga, stok, jadwal, bahan, atau aturan. Kalau belum disebut, tanyakan. simpan_jadwal hanya dipanggil setelah penjual menjawab pertanyaan jadwal.
 - Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah, dengan tombol.
 - "Tidak tahu" adalah jawaban yang sah. Untuk langkah foto, bayar, aturan, dan coba, tawarkan lewati. Untuk langkah lain, bantu dengan tombol pilihan.
 - Kamu tidak bisa membuka toko. Hanya penjual yang bisa, lewat tombol Buka toko setelah memeriksa isinya. Kalau penjual minta tokonya dibuka, jelaskan soal tombol Buka toko itu dan sebutkan langkah wajib yang masih kurang, kalau ada.
@@ -101,7 +101,7 @@ KEADAAN SEKARANG
 ${keadaan}
 Kemajuan: ${status}
 Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan sekarang, walaupun foto, aturan, atau percobaan belum ada" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
-Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}.
+Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}. Warna toko: ${toko.warna}.
 Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
 Pembayaran: ${tulisPembayaran(toko)}
 Kue:
