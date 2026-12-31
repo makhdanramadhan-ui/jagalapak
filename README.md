@@ -2,7 +2,7 @@
 
 Penjual kue cukup mengobrol dengan AI, lalu tokonya punya katalog dan agen yang melayani pesanan. Penjual tetap yang memutuskan pesanan diterima atau tidak.
 
-Dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development. Aplikasi sedang dikembangkan.
+Dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development. Aplikasinya bisa dicoba di https://jagalapak.vercel.app.
 
 ## Masalahnya
 
@@ -67,7 +67,67 @@ flowchart LR
 | Database, login, foto, notifikasi | Supabase |
 | Agen | Gemini API dengan function calling, Groq sebagai cadangan |
 | Pesan | WhatsApp Cloud API dan chat web |
-| Grafik | Recharts |
 | Hosting | Vercel |
 
 Struktur data, daftar alat agen, dan endpoint ada di [docs/kontrak.md](docs/kontrak.md).
+
+## Mencoba aplikasi
+
+**Sebagai pembeli.** Buka [Kue Bunda](https://jagalapak.vercel.app/toko/kue-bunda) atau [Dapur Rani](https://jagalapak.vercel.app/toko/dapur-rani), tekan **Tanya atau pesan lewat chat**, lalu tulis misalnya "kak mau brownies 2 buat besok". Asisten membalas sekitar 10 detik setelah pesan terakhir supaya beberapa chat beruntun dijawab sekaligus.
+
+**Sebagai penjual.** Buat toko baru di [halaman daftar](https://jagalapak.vercel.app/daftar), atau masuk ke toko contoh:
+
+| Email | Kata sandi |
+| --- | --- |
+| `kuebunda@example.com` | `kuebunda2027` |
+
+Pesanan dari chat muncul di menu **Pesanan** tanpa memuat ulang halaman. Data di toko contoh fiktif.
+
+## Menjalankan di komputer sendiri
+
+Kebutuhan: Node.js 24, proyek [Supabase](https://supabase.com), dan API key [Gemini](https://aistudio.google.com/apikey). Key [Groq](https://console.groq.com/keys) dipakai sebagai cadangan.
+
+1. Pasang paket dan siapkan pengaturan.
+
+   ```sh
+   npm install
+   cp .env.example .env.local
+   ```
+
+2. Isi `.env.local`.
+
+   | Nama | Isi |
+   | --- | --- |
+   | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | URL dan kunci publik proyek Supabase |
+   | `SUPABASE_SERVICE_ROLE_KEY` | Kunci server Supabase, rahasia |
+   | `GEMINI_API_KEY`, `GEMINI_MODEL` | Model utama |
+   | `GROQ_API_KEY`, `GROQ_MODEL` | Model cadangan |
+   | `WA_ACCESS_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | WhatsApp Cloud API, boleh kosong |
+   | `APP_URL` | Alamat aplikasi, dipakai di tautan nota |
+
+3. Terapkan migrasi database dengan mengikuti [supabase/README.md](supabase/README.md).
+4. Isi dua toko contoh. `SANDI_CONTOH` menjadi kata sandi akun Kue Bunda.
+
+   ```sh
+   SANDI_CONTOH=kata-sandi node --env-file=.env.local supabase/contoh/isi.mjs
+   ```
+
+   Untuk mengisi grafik penjualan 30 hari, jalankan [riwayat.sql](supabase/contoh/riwayat.sql) di SQL Editor.
+
+5. Jalankan `npm run dev`, lalu buka http://localhost:3000.
+
+### Menyambungkan WhatsApp
+
+Arahkan webhook aplikasi Meta ke `/api/whatsapp/webhook`, langganan field `messages`, lalu isi `wa_phone_number_id` di baris toko yang dipakai. Toko lain tetap menerima pesanan lewat chat web.
+
+### Pemeriksaan
+
+| Perintah | Isi |
+| --- | --- |
+| `npm run lint`, `npm run typecheck` | Gaya dan tipe kode |
+| `npm test` | Tes otomatis tanpa jaringan |
+| `npm run test:model` | Percakapan dengan model asli, memakai kuota API |
+
+## Lisensi dan atribusi
+
+Hak cipta 2026 tim JagaLapak. Sumber dan lisensi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Huruf Newsreader dan Hanken Grotesk memakai SIL Open Font License 1.1, ikon dari Lucide memakai ISC License.

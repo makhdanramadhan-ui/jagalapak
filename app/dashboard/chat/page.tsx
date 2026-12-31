@@ -2,7 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
 import { Gelembung } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
 import { TeksBertautan } from "@/components/chat/teks-bertautan";
@@ -64,6 +64,7 @@ function IsiPercakapan({ percakapan, onTutup, onDibalas }: {
 
 export default function HalamanChatPenjual() {
   const { data, error, mutate } = useSWR(ALAMAT, api<Percakapan[]>, { refreshInterval: JEDA_PERIKSA_MS });
+  const { mutate: segarkan } = useSWRConfig();
   const [dipilih, setDipilih] = useState<string | null>(null);
   const terbuka = data?.find((p) => p.pelanggan.id === dipilih);
 
@@ -104,7 +105,7 @@ export default function HalamanChatPenjual() {
               key={terbuka.pelanggan.id}
               percakapan={terbuka}
               onTutup={() => setDipilih(null)}
-              onDibalas={() => mutate()}
+              onDibalas={() => segarkan((kunci) => typeof kunci === "string" && kunci.startsWith(ALAMAT))}
             />
           )}
         </div>

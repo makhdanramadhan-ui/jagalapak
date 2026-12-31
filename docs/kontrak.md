@@ -322,8 +322,9 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | 400 | `masukan_tidak_valid` |
 | 401 | `belum_login` |
 | 404 | `tidak_ditemukan`, termasuk data milik toko lain dan toko yang belum dibuka |
-| 409 | `stok_kurang`, `tanggal_terlalu_dekat`, `tanggal_tutup`, `tanggal_penuh`, `status_tidak_sesuai`, `persiapan_belum_lengkap`, `toko_sudah_aktif` |
+| 409 | `email_terpakai`, `stok_kurang`, `tanggal_terlalu_dekat`, `tanggal_tutup`, `tanggal_penuh`, `status_tidak_sesuai`, `persiapan_belum_lengkap`, `toko_sudah_aktif` |
 | 429 | `terlalu_sering` |
+| 500 | `gangguan`, untuk kegagalan yang tidak terduga |
 
 ### Penjual
 
@@ -363,6 +364,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
+| `POST /api/daftar` | `{ email, sandi }` | `{ email }`, akunnya langsung bisa dipakai masuk |
 | `GET /api/toko/[slug]` | | `Katalog` |
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
@@ -380,7 +382,8 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | --- | --- |
 | `/` | Halaman depan untuk penjual |
 | `/daftar`, `/masuk` | Akun penjual |
-| `/mulai` | Chat dengan agen pendamping, periksa, dan buka toko |
+| `/mulai` | Chat dengan agen pendamping |
+| `/mulai/periksa` | Periksa isi toko, lalu buka toko |
 | `/dashboard` | Semua layar penjual setelah toko dibuka |
 | `/toko/[slug]` | Katalog toko |
 | `/toko/[slug]/chat` | Chat pelanggan dengan agen toko |
