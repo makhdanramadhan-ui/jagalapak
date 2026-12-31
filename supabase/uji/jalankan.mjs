@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as jeda } from "node:timers/promises";
 
 const folder = import.meta.dirname;
-const migrasi = resolve(folder, "../migrations/20261231060000_jagalapak.sql");
+const folderMigrasi = resolve(folder, "../migrations");
+const migrasi = readdirSync(folderMigrasi).sort().map((nama) => join(folderMigrasi, nama));
 const program = (nama) => join(process.env.PG_BIN ?? "", nama);
 const sementara = mkdtempSync(join(tmpdir(), "jagalapak-uji-"));
 const data = join(sementara, "pg");
@@ -33,9 +34,9 @@ function cekKontrak() {
   }
   const aktual = sql(`select table_name,column_name,udt_name,is_nullable from information_schema.columns
     where table_schema='public' order by table_name,ordinal_position`).split(/\r?\n/);
-  assert.equal(kolom.length, 83);
+  assert.equal(kolom.length, 84);
   assert.deepEqual(aktual, kolom.sort((a, b) => a.split("|")[0].localeCompare(b.split("|")[0], "en")));
-  console.log("Kontrak: 10 tabel, urutan, tipe dan NULL untuk 83 kolom cocok.");
+  console.log("Kontrak: 10 tabel, urutan, tipe dan NULL untuk 84 kolom cocok.");
 }
 
 // Tahan COMMIT pertama sampai PostgreSQL sendiri melaporkan sesi kedua menunggu kunci.
@@ -130,7 +131,7 @@ try {
   execFileSync(program("pg_ctl"), ["-D", data, "-l", join(sementara, "postgres.log"),
     "-o", `-p ${port} -h 127.0.0.1 -c wal_level=logical`, "-w", "start"], { ...opsi, stdio: "ignore" });
   muat(join(folder, "lingkungan.sql"));
-  muat(migrasi);
+  migrasi.forEach(muat);
   cekKontrak();
   assert.equal(muat(resolve(folder, "../verifikasi.sql")), "t|t|t|t|t|t|t");
   muat(join(folder, "aturan.sql"));

@@ -11,7 +11,7 @@ with tabel(nama) as (
 )
 select
   (select count(*) = 10 from objek where oid is not null) as tabel_lengkap,
-  (select count(*) = 83 from information_schema.columns
+  (select count(*) = 84 from information_schema.columns
     where table_schema='public' and table_name in (select nama from tabel)) as kolom_lengkap,
   (select count(*) = 10 from objek o join pg_class c on o.oid=c.oid where c.relrowsecurity
     and not has_table_privilege('anon',c.oid,'select,insert,update,delete,truncate')

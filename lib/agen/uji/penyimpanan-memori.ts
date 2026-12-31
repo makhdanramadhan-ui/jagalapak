@@ -34,6 +34,7 @@ export function tokoContoh(ubah: Partial<Toko> = {}): Toko {
     status: "aktif",
     langkah_dilewati: [],
     wa_phone_number_id: null,
+    ig_account_id: null,
     nomor_whatsapp: null,
     ...ubah,
   };

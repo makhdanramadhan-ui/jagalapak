@@ -1,6 +1,6 @@
 export type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "aturan" | "coba";
 export type CaraJual = "siap" | "preorder";
-export type Kanal = "whatsapp" | "web" | "uji";
+export type Kanal = "whatsapp" | "instagram" | "web" | "uji";
 export type StatusPesanan = "draf" | "menunggu" | "disetujui" | "ditolak" | "dibatalkan" | "selesai";
 
 export type Toko = {
@@ -18,6 +18,7 @@ export type Toko = {
   status: "persiapan" | "aktif";
   langkah_dilewati: KunciLangkah[];
   wa_phone_number_id: string | null;
+  ig_account_id: string | null;
   nomor_whatsapp: string | null;
 };
 

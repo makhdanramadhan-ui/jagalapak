@@ -104,6 +104,7 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `langkah_dilewati` | text[] | Kunci langkah yang dilewati penjual |
 | `wa_phone_number_id` | text, null | Unik, diisi tim untuk toko demo |
 | `nomor_whatsapp` | text, null | Untuk tombol pesan di katalog |
+| `ig_account_id` | text, null | Unik, ID akun Instagram profesional, diisi tim untuk toko demo |
 
 ### `pengetahuan`
 
@@ -137,8 +138,8 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | --- | --- | --- |
 | `id` | uuid | |
 | `toko_id` | uuid | |
-| `kanal` | text | `whatsapp`, `web`, atau `uji` |
-| `id_kanal` | text | Nomor WhatsApp atau ID sesi, unik bersama `toko_id` dan `kanal` |
+| `kanal` | text | `whatsapp`, `instagram`, `web`, atau `uji` |
+| `id_kanal` | text | Nomor WhatsApp, ID pengguna Instagram, atau ID sesi, unik bersama `toko_id` dan `kanal` |
 | `nama` | text, null | |
 | `perlu_dibalas` | boolean | `true` setelah agen meneruskan ke penjual |
 
@@ -152,7 +153,7 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `pelanggan_id` | uuid | |
 | `arah` | text | `masuk` atau `keluar` |
 | `isi` | text | |
-| `wa_message_id` | text, null | Unik |
+| `wa_message_id` | text, null | Unik, ID pesan dari WhatsApp atau Instagram |
 | `status_kirim` | text | `diterima`, `terkirim`, atau `gagal` |
 | `dibuat_pada` | timestamptz | |
 
@@ -303,13 +304,13 @@ kirimPenolakan(pesananId: string): Promise<void>;
 
 Urutan satu pesan pelanggan:
 
-1. Webhook atau chat web menyimpan pesan `masuk` ke tabel `pesan`.
+1. Webhook, `POST /api/instagram/periksa`, atau chat web menyimpan pesan `masuk` ke tabel `pesan`.
 2. Pemanggil menjalankan `jalankanAgen`. Fungsi ini tidak menyimpan pesan dan tidak mengirim apa pun.
 3. Kalau `balasan` berisi teks, pemanggil menjalankan `kirimPesan`, yang mengirim sekaligus menyimpan pesan `keluar`.
 
 Selama `perlu_dibalas` bernilai `true`, `jalankanAgen` mengembalikan `balasan: null` supaya agen tidak menyela penjual. Nilainya kembali `false` setelah penjual membalas.
 
-Pelanggan dengan kanal `web` dan `uji` memakai fungsi yang sama. Pesannya hanya disimpan ke tabel `pesan`, tidak dikirim ke WhatsApp.
+Pelanggan dengan kanal `web` dan `uji` memakai fungsi yang sama. Pesannya hanya disimpan ke tabel `pesan`, tidak dikirim ke WhatsApp atau Instagram.
 
 `jalankanPendamping` juga tidak menyimpan percakapan. `/api/pendamping` yang menyimpan pesan penjual dan balasannya.
 
@@ -351,6 +352,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `POST /api/pesanan/[id]/kirim-nota` | | `PesananDetail` |
 | `GET /api/percakapan?perlu_dibalas=true` | | `Percakapan[]` |
 | `POST /api/percakapan/[pelangganId]/balas` | `{ isi }` | `Percakapan` |
+| `POST /api/instagram/periksa` | | `{ aktif }`, mengambil DM baru lalu menjalankan agen |
 | `GET /api/tanggal-tutup` | | `TanggalTutup[]` |
 | `POST /api/tanggal-tutup` | `{ tanggal, alasan }` | `TanggalTutup` |
 | `DELETE /api/tanggal-tutup?tanggal=` | | `TanggalTutup` |
@@ -401,7 +403,7 @@ type Katalog = {
 };
 
 type PesananRingkas = Pesanan & {
-  pelanggan: { id: string; nama: string | null; kanal: "whatsapp" | "web" | "uji" };
+  pelanggan: { id: string; nama: string | null; kanal: "whatsapp" | "instagram" | "web" | "uji" };
   jumlah_item: number;
 };
 
@@ -434,6 +436,7 @@ type Ringkasan = {
 | `GROQ_API_KEY`, `GROQ_MODEL` | Model cadangan |
 | `WA_ACCESS_TOKEN` | Mengirim pesan dari nomor toko demo |
 | `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Memeriksa webhook |
+| `IG_ACCESS_TOKEN` | Membaca dan membalas DM akun Instagram toko demo |
 | `APP_URL` | Tautan nota dan katalog |
 
 Selain yang berawalan `NEXT_PUBLIC_`, semuanya hanya boleh dibaca di server.

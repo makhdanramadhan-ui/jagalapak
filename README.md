@@ -53,7 +53,7 @@ Agen tidak punya alat untuk membuka toko atau menerima pesanan. Jadi, chat yang 
 flowchart LR
     J[Penjual] --> M[Agen pendamping]
     M --> D[(PostgreSQL)]
-    P[Pelanggan] -->|WhatsApp atau chat web| A[Agen toko]
+    P[Pelanggan] -->|DM Instagram, WhatsApp, atau chat web| A[Agen toko]
     A <--> D
     D --> O[Dashboard penjual]
     J --> O
@@ -66,7 +66,7 @@ flowchart LR
 | Web dan API | Next.js, TypeScript, Tailwind CSS |
 | Database, login, foto, notifikasi | Supabase |
 | Agen | Gemini API dengan function calling, Groq sebagai cadangan |
-| Pesan | WhatsApp Cloud API dan chat web |
+| Pesan | Instagram API, WhatsApp Cloud API, dan chat web |
 | Hosting | Vercel |
 
 Struktur data, daftar alat agen, dan endpoint ada di [docs/kontrak.md](docs/kontrak.md).
@@ -103,6 +103,7 @@ Kebutuhan: Node.js 24, proyek [Supabase](https://supabase.com), dan API key [Gem
    | `GEMINI_API_KEY`, `GEMINI_MODEL` | Model utama |
    | `GROQ_API_KEY`, `GROQ_MODEL` | Model cadangan |
    | `WA_ACCESS_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | WhatsApp Cloud API, boleh kosong |
+   | `IG_ACCESS_TOKEN` | DM Instagram, boleh kosong |
    | `APP_URL` | Alamat aplikasi, dipakai di tautan nota |
 
 3. Terapkan migrasi database dengan mengikuti [supabase/README.md](supabase/README.md).
@@ -123,6 +124,10 @@ Kebutuhan: Node.js 24, proyek [Supabase](https://supabase.com), dan API key [Gem
 3. Di **Authentication > URL Configuration**, isi Site URL dengan alamat aplikasi dan tambahkan `ALAMAT_APLIKASI/api/masuk/google**` ke Redirect URLs.
 
 Tombol Google muncul sendiri di halaman masuk dan daftar paling lama satu menit setelah dinyalakan.
+
+### Menyambungkan Instagram
+
+Isi `IG_ACCESS_TOKEN` dengan token yang punya izin `instagram_basic` dan `instagram_manage_messages`, lalu isi `ig_account_id` di baris toko dengan ID akun profesionalnya. DM diperiksa setiap 6 detik selama dashboard penjual terbuka.
 
 ### Menyambungkan WhatsApp
 

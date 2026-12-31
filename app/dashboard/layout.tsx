@@ -3,6 +3,7 @@ import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
 import { KabarToko } from "./kabar-toko";
 import { Navigasi } from "./navigasi";
+import { PantauInstagram } from "./pantau-instagram";
 
 export const metadata: Metadata = { title: "Toko saya" };
 
@@ -17,6 +18,7 @@ export default function TataLetakDashboard({ children }: LayoutProps<"/dashboard
         <Navigasi />
       </div>
       <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-28 md:px-10 md:pt-10 md:pb-16">
+        <PantauInstagram />
         <KabarToko />
         {children}
       </main>
