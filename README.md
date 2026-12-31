@@ -1,127 +1,111 @@
 <p align="center">
-  <img src="app/icon.svg" width="96" alt="Logo Kuelola">
+  <img src="app/icon.svg" width="88" alt="Logo Kuelola">
 </p>
 
 <h1 align="center">Kuelola</h1>
 
 <p align="center">
-  Anda membuat kuenya, AI melayani pembelinya.<br>
-  <a href="https://kuelola.vercel.app"><b>Coba aplikasinya</b></a>
+  Asisten AI yang melayani pembeli toko kue rumahan.<br>
+  <a href="https://kuelola.vercel.app">kuelola.vercel.app</a>
 </p>
 
-Kuelola memberi setiap penjual kue rumahan asisten AI sendiri. Penjual cukup mengobrol untuk menyiapkan toko. Setelah itu asisten menjawab chat, memeriksa stok dan tanggal, menyusun pesanan, dan mencocokkan bukti bayar. Keputusan akhir tetap di tangan penjual.
+Penjual kue rumahan biasanya menerima pesanan lewat chat sambil memanggang. Kuelola mengambil alih bagian chat-nya: menjawab pertanyaan, mengecek stok dan tanggal, mencatat pesanan, lalu mencocokkan bukti bayar. Penjual tinggal menerima atau menolak.
 
-Dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development.
+Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development.
 
-| Toko jadi dari obrolan | AI menyusun pesanan | Penjual memutuskan |
+| Menyiapkan toko | Memesan kue | Memutuskan pesanan |
 | :---: | :---: | :---: |
-| <img src="docs/gambar/wawancara.png" width="240" alt="Agen pendamping mewawancarai penjual"> | <img src="docs/gambar/pesan.png" width="240" alt="Agen toko menyusun pesanan dari chat"> | <img src="docs/gambar/detail.png" width="240" alt="Penjual menerima atau menolak pesanan"> |
+| <img src="docs/gambar/wawancara.png" width="240" alt="Penjual menyiapkan toko lewat chat"> | <img src="docs/gambar/pesan.png" width="240" alt="Pembeli memesan kue lewat chat"> | <img src="docs/gambar/detail.png" width="240" alt="Penjual melihat detail pesanan"> |
 
-## Masalah yang diselesaikan
+## Fitur
 
-Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap pesanan punya tanggal ambil, rasa, dan tulisan yang berbeda. Pertanyaan yang sama harus dijawab berkali-kali, detail pesanan tercecer di chat, dan nota ditulis satu per satu.
-
-## Fitur utama
-
-- **Toko jadi dari obrolan.** Agen pendamping menanyakan nama toko, kue, harga, jadwal, dan cara bayar satu per satu. "Brownies 50rb" sudah cukup.
-- **Asisten yang bertindak.** Agen toko membaca chat bebas, memeriksa stok dan tanggal ambil, menanyakan detail yang kurang, lalu menyusun pesanan beserta totalnya.
-- **Pembayaran yang diperiksa dua kali.** Agen mengirim QRIS atau rekening dan mencocokkan foto buktinya. Penjual memastikan uangnya masuk.
-- **Persetujuan satu ketukan.** Penjual melihat pesanan, percakapan, dan langkah yang sudah dikerjakan AI. Setelah diterima, stok berkurang dan nota terkirim otomatis.
-- **Jadwal yang melindungi dapur.** Jarak waktu pesan, hari libur, dan batas pesanan per hari diperiksa sebelum pesanan diajukan.
-- **Notifikasi di HP dan laptop.** Pesanan dan bukti bayar langsung dikabarkan. Aplikasinya bisa dipasang dari browser.
-- **Katalog dan hasil jualan.** Setiap toko punya halaman sendiri, grafik penjualan, dan daftar kue terlaris.
+- Setup toko lewat chat. Penjual cukup menulis "brownies 50rb" dan kuenya masuk katalog.
+- Pesanan lewat DM Instagram atau chat web, dilayani agen yang sama.
+- Kue siap ambil dan pre-order, lengkap dengan hari libur dan batas pesanan per hari.
+- Pembayaran QRIS atau transfer. Agen mengecek nominal, penerima, dan tanggal di foto bukti.
+- Notifikasi pesanan di HP dan laptop. Aplikasinya bisa dipasang dari browser.
+- Nota otomatis, grafik penjualan, dan daftar kue terlaris.
 
 ## Cara kerja
 
 ![Alur pesanan: pembeli memesan lewat DM Instagram atau chat web, agen menyusun pesanan dan mencocokkan bukti bayar, penjual memutuskan, stok berkurang dan nota terkirim](docs/gambar/alur.png)
 
-Kalau pesanan ditolak, pembeli dikabari beserta alasannya. Toko yang dibayar saat kue diambil melewati langkah pembayaran.
+Kalau penjual menolak, pembeli dikabari beserta alasannya. Toko yang dibayar saat kue diambil tidak melewati langkah 5.
 
-### Pembagian peran AI dan penjual
+Ada dua agen. **Agen pendamping** mewawancarai penjual sampai tokonya siap. **Agen toko** melayani pembeli.
 
-| Tindakan | AI | Penjual |
+| | Agen | Penjual |
 | --- | --- | --- |
-| Menyiapkan toko | Bertanya dan mengisi data | Memeriksa, lalu membuka toko |
-| Melayani pembeli | Menjawab dan menyusun pesanan | Bisa mengambil alih kapan saja |
-| Pembayaran | Mengirim tagihan dan mencocokkan bukti | Memastikan uang sudah masuk |
-| Keputusan pesanan | Menyiapkan semua yang perlu diperiksa | Menerima atau menolak |
-| Stok | Diperiksa sebelum pesanan diajukan, berkurang otomatis setelah diterima | Mengisi stok awal dan menambahnya |
+| Data toko | Mengisi dari jawaban penjual | Memeriksa, lalu membuka toko |
+| Pesanan | Mencatat dan mengajukan | Menerima atau menolak |
+| Pembayaran | Mengirim tagihan, mengecek bukti | Memastikan uangnya masuk |
+| Stok | Mengecek sebelum pesanan diajukan | Mengisi stok awal |
 
-Alat untuk membuka toko dan menerima pesanan tidak diberikan kepada AI. Chat yang membujuk AI tetap tidak bisa melewati keputusan penjual.
+Stok berkurang otomatis begitu pesanan diterima. Agen tidak punya tool untuk membuka toko atau menerima pesanan, jadi prompt injection dari chat pembeli tidak bisa melewati penjual.
 
 ## Arsitektur
 
 ![Arsitektur Kuelola: antarmuka dan API, dua agen AI, pelaksana alat, model AI, dan Supabase](docs/gambar/arsitektur.png)
 
-Setiap alat memvalidasi masukannya, dan setiap pemanggilan disimpan sebagai jejak yang bisa dibaca penjual. Struktur data, daftar alat, dan endpoint ada di [docs/kontrak.md](docs/kontrak.md).
+Skema database, daftar tool, dan endpoint ada di [docs/kontrak.md](docs/kontrak.md).
 
-## Teknologi
+## Stack
 
-| Bagian | Teknologi |
+- **App:** Next.js 16, React 19, TypeScript, Tailwind CSS 4
+- **Backend:** Supabase (PostgreSQL, Auth, Storage, Realtime)
+- **AI:** Gemini API, fallback ke Groq
+- **Integrasi:** Instagram API, Web Push
+- **Testing:** Vitest
+- **Deploy:** Vercel
+
+## Demo
+
+Buka [Kue Bunda](https://kuelola.vercel.app/toko/kue-bunda) atau [Dapur Rani](https://kuelola.vercel.app/toko/dapur-rani), lalu chat "kak mau brownies 2 buat besok". Balasannya datang sekitar 10 detik kemudian, karena agen menunggu kalau-kalau pembeli masih mengetik.
+
+Untuk melihat sisi penjual, masuk dengan akun demo atau [buat toko baru](https://kuelola.vercel.app/daftar).
+
+```
+Email     kuebunda@example.com
+Password  kuebunda2027
+```
+
+Data di kedua toko itu fiktif.
+
+## Menjalankan secara lokal
+
+Yang dibutuhkan: Node.js 24, proyek [Supabase](https://supabase.com), dan API key [Gemini](https://aistudio.google.com/apikey). API key [Groq](https://console.groq.com/keys) dipakai untuk fallback.
+
+```sh
+git clone https://github.com/makhdanramadhan-ui/kuelola.git
+cd kuelola
+npm install
+cp .env.example .env.local
+```
+
+Isi `.env.local`, lalu jalankan migrasi sesuai [supabase/README.md](supabase/README.md). Setelah itu:
+
+```sh
+SANDI_CONTOH=password-akun-demo node --env-file=.env.local supabase/contoh/isi.mjs
+npm run dev
+```
+
+Perintah pertama mengisi dua toko contoh. Aplikasinya terbuka di http://localhost:3000.
+
+### Environment variables
+
+| Variabel | Keterangan |
 | --- | --- |
-| Web dan API | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| Database, login, foto, pembaruan langsung | Supabase |
-| Agen AI | Gemini API dengan function calling dan pembacaan gambar, Groq sebagai cadangan |
-| Pesan dan notifikasi | Chat web, Instagram API, Web Push |
-| Validasi dan pengujian | Zod, Vitest, ESLint |
-| Hosting | Vercel |
-
-## Contoh penggunaan
-
-**Sebagai pembeli.** Buka [Kue Bunda](https://kuelola.vercel.app/toko/kue-bunda) atau [Dapur Rani](https://kuelola.vercel.app/toko/dapur-rani), tekan **Tanya atau pesan lewat chat**, lalu tulis "kak mau brownies 2 buat besok". Asisten menunggu sekitar 10 detik supaya beberapa chat beruntun dijawab sekaligus.
-
-**Sebagai penjual.** Buat toko di [halaman daftar](https://kuelola.vercel.app/daftar) dan jawab pertanyaan asisten, atau masuk dengan akun demo. Pesanan dari chat muncul di menu **Pesanan** tanpa memuat ulang halaman.
-
-## Akun demo
-
-| Email | Kata sandi |
-| --- | --- |
-| `kuebunda@example.com` | `kuebunda2027` |
-
-Semua data di toko contoh fiktif.
-
-## Menjalankan di komputer sendiri
-
-### Kebutuhan sistem
-
-- Node.js 24
-- Proyek [Supabase](https://supabase.com)
-- API key [Gemini](https://aistudio.google.com/apikey), dan [Groq](https://console.groq.com/keys) sebagai cadangan
-
-### Variabel lingkungan
-
-| Nama | Isi |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | URL dan kunci publik proyek Supabase |
-| `SUPABASE_SERVICE_ROLE_KEY` | Kunci server Supabase, rahasia |
+| `NEXT_PUBLIC_SUPABASE_URL` | URL proyek Supabase |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Anon key Supabase |
+| `SUPABASE_SERVICE_ROLE_KEY` | Service role key, jangan sampai bocor ke client |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | Model utama |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Model cadangan |
-| `APP_URL` | Alamat aplikasi untuk tautan nota. Notifikasi membutuhkan alamat HTTPS |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Notifikasi perangkat, buat dengan `npx web-push generate-vapid-keys` |
-| `IG_ACCESS_TOKEN` | DM Instagram, boleh kosong |
-| `WA_ACCESS_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | Sambungan WhatsApp Cloud API, boleh kosong |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Model fallback |
+| `APP_URL` | URL aplikasi. Harus HTTPS supaya notifikasi terkirim |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push. Buat dengan `npx web-push generate-vapid-keys` |
+| `IG_ACCESS_TOKEN` | DM Instagram, opsional |
+| `WA_ACCESS_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | WhatsApp Cloud API, opsional |
 
-### Langkah memulai
-
-1. Pasang paket, lalu isi `.env.local`.
-
-   ```sh
-   git clone https://github.com/makhdanramadhan-ui/kuelola.git
-   cd kuelola
-   npm install
-   cp .env.example .env.local
-   ```
-
-2. Terapkan migrasi database dengan mengikuti [supabase/README.md](supabase/README.md).
-3. Isi dua toko contoh. `SANDI_CONTOH` menjadi kata sandi akun Kue Bunda.
-
-   ```sh
-   SANDI_CONTOH=kata-sandi node --env-file=.env.local supabase/contoh/isi.mjs
-   ```
-
-4. Jalankan `npm run dev`, lalu buka http://localhost:3000.
-
-### Menyalakan login Google
+### Login Google (opsional)
 
 1. Di [Google Cloud Console](https://console.cloud.google.com/auth/clients), buat OAuth client jenis **Web application** dengan redirect URI `https://REF_PROYEK.supabase.co/auth/v1/callback`.
 2. Di Supabase, buka **Authentication > Sign In / Providers > Google**, nyalakan, lalu tempel client ID dan client secret.
@@ -129,27 +113,26 @@ Semua data di toko contoh fiktif.
 
 Tombol Google muncul sendiri di halaman masuk dan daftar paling lama satu menit setelah dinyalakan.
 
-### Menyambungkan Instagram
+### DM Instagram (opsional)
 
 Isi `IG_ACCESS_TOKEN` dengan token yang punya izin `instagram_basic` dan `instagram_manage_messages`, lalu isi `ig_account_id` di baris toko dengan ID akun profesionalnya. DM diperiksa setiap 6 detik selama dashboard penjual terbuka.
 
-### Pemeriksaan
+### Testing
 
-| Perintah | Isi |
-| --- | --- |
-| `npm run lint`, `npm run typecheck` | Gaya dan tipe kode |
-| `npm test` | Tes otomatis tanpa jaringan |
-| `npm run test:model` | Percakapan dengan model asli, memakai kuota API |
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run test:model   # memakai kuota API
+```
 
 ## Tim
 
-| Nama | Tanggung jawab |
-| --- | --- |
-| Muhamad Akhdan Ramadhan | Ketua, agen AI, integrasi, dan rilis |
-| Bagas Aditya Putra Rinaldi | Basis data, migrasi, dan keamanan data |
-| Binggie Rashel Prasetyo | Peninjauan antarmuka penjual dan materi visual |
-| Fauzan Nafis Jiyad Akbar | Gagasan awal, alur pembeli, dan video demonstrasi |
+- Muhamad Akhdan Ramadhan: ketua, agen AI, integrasi
+- Bagas Aditya Putra Rinaldi: database
+- Binggie Rashel Prasetyo: review UI, materi visual
+- Fauzan Nafis Jiyad Akbar: ide awal, alur pembeli, video demo
 
-## Lisensi dan penghargaan
+## Lisensi
 
-Hak cipta 2026 tim Kuelola. Sumber dan lisensi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Huruf Young Serif dan Figtree memakai SIL Open Font License 1.1, ikon dari Lucide memakai ISC License.
+© 2026 tim Kuelola. Atribusi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Font Young Serif dan Figtree berlisensi SIL OFL 1.1, ikon Lucide berlisensi ISC.
