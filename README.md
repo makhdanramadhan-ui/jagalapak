@@ -33,7 +33,7 @@ Penjual kue rumahan menerima pesanan lewat chat sambil tetap memanggang. Setiap 
 
 ## Cara kerja
 
-![Alur pesanan: pembeli menulis pesan, agen menyusun pesanan dan mencocokkan bukti bayar, penjual memutuskan, stok berkurang dan nota terkirim](docs/gambar/alur.png)
+![Alur pesanan: pembeli memesan lewat DM Instagram atau chat web, agen menyusun pesanan dan mencocokkan bukti bayar, penjual memutuskan, stok berkurang dan nota terkirim](docs/gambar/alur.png)
 
 Kalau pesanan ditolak, pembeli dikabari beserta alasannya. Toko yang dibayar saat kue diambil melewati langkah pembayaran.
 
