@@ -26,16 +26,22 @@ node supabase/uji/jalankan.mjs
 ## Terapkan dahulu ke proyek Supabase uji kosong
 
 1. Pastikan target proyek uji benar, masih kosong, tidak ada akun penjual lama, dan belum ada bucket `foto`. Trigger pendaftaran hanya membuat toko untuk akun baru. Jangan membuka skema `private` melalui Data API.
-2. Gunakan [Supabase CLI](https://supabase.com/docs/reference/cli/supabase-db-push) dari akar repo dengan akun yang berhak melakukan migrasi. Kredensial CLI dan sandi database dimasukkan melalui prompt lokal. Jangan menaruhnya di Git.
-3. Jalankan perintah berikut untuk meninjau target serta daftar migrasi. Ganti `REF_PROYEK_UJI` dengan identitas proyek uji.
+2. Buka PowerShell di akar repo. Jika belum ada konfigurasi CLI di folder `supabase` (`config.jsonc`, `config.json` atau `config.toml`), jalankan `npx supabase@3.8.0 init` sekali. Login dengan akun yang berhak melakukan migrasi. Masukkan kode verifikasi dan sandi database hanya di prompt resmi.
+3. Ganti `REF_PROYEK_UJI` dengan bagian setelah `/project/` pada URL dashboard proyek uji. [Supabase CLI v3](https://supabase.com/docs/reference/cli/supabase-db-push) memakai database lokal secara bawaan. Target Cloud ditentukan secara eksplisit di setiap perintah.
 
-```sh
-supabase login
-supabase link --project-ref REF_PROYEK_UJI
-supabase db push --dry-run
+```powershell
+npx supabase@3.8.0 login
+$ref = "REF_PROYEK_UJI"
+npx supabase@3.8.0 db push --remote=$ref --skip-vault --dry-run
 ```
 
-4. Jika target dan daftar sudah cocok, jalankan `supabase db push` satu kali. Jika ada objek yang bertabrakan, periksa penyebabnya sebelum melanjutkan. Jangan menghapus data untuk mengatasi benturan.
+4. Pastikan baris `Target` menunjuk ke proyek uji dan hanya `20261231060000_jagalapak.sql` yang akan diterapkan. Jalankan dua perintah berikut satu per satu di terminal yang sama. Konfirmasi perintah pertama setelah memeriksa target. Perintah kedua harus menampilkan versi `20261231060000` di kolom lokal dan remote. Jika ada benturan, hentikan dan periksa penyebabnya tanpa menghapus data.
+
+```powershell
+npx supabase@3.8.0 db push --remote=$ref --skip-vault
+npx supabase@3.8.0 migration list --remote=$ref
+```
+
 5. Jalankan [verifikasi.sql](verifikasi.sql) melalui SQL Editor. Tujuh hasil harus bernilai `true`. Pemeriksaan ini hanya membaca konfigurasi.
 6. Daftarkan dua akun fiktif melalui Supabase Auth. Pastikan masing-masing mendapat satu toko. Uji akses dari dua sesi login, penolakan tulis langsung, Realtime untuk pesanan dan pelanggan, serta penolakan daftar dan unggah langsung ke bucket. Uji URL publik untuk satu foto fiktif yang diunggah melalui jalur tepercaya. Ulangi di proyek uji kosong sebelum menerapkan ke proyek yang melayani pengguna.
 
