@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { Pelanggan, Produk, Toko } from "@/lib/tipe";
 import { temukanProduk } from "./cari-produk";
 import { GalatAlat, type KodeGalat } from "./galat";
-import { hariDari, NAMA_HARI } from "./hari-buka";
+import { NAMA_HARI, wajibHariCocok } from "./hari-buka";
 import type { ItemBaru, Penyimpanan, PesananBerisi } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
 import {
@@ -91,14 +91,6 @@ function susunItem(
     jumlah: masukan.jumlah,
     detail,
   };
-}
-
-function wajibHariCocok(diminta: string, namaHari: string) {
-  if (hariDari(diminta) === namaHari) return;
-  throw new GalatAlat(
-    "masukan_tidak_valid",
-    `${diminta} adalah hari ${hariDari(diminta)}, bukan ${namaHari}. Cocokkan lagi dengan KALENDER sesuai permintaan pelanggan.`,
-  );
 }
 
 export function hitungTotal(item: Pick<ItemBaru, "harga_satuan" | "jumlah">[]): number {

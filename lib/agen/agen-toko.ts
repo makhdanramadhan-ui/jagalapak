@@ -70,7 +70,7 @@ function tulisPesanan(pesanan: PesananBerisi): string {
   return `- ${pesanan.kode}, id ${pesanan.id}, status ${pesanan.status}, ambil ${pesanan.tanggal_ambil}, ${item}, total ${rupiah(pesanan.total)}`;
 }
 
-function tulisKalender(hariIni: string, jamBuka: string): string {
+export function tulisKalender(hariIni: string, jamBuka: string): string {
   return Array.from({ length: HARI_KALENDER }, (_, i) => {
     const tanggal = tambahHari(hariIni, i);
     return `${tanggal} = ${namaTanggal(tanggal)}${SEBUTAN_HARI[i] ?? ""}${tutupMingguan(tanggal, jamBuka) ? " TUTUP" : ""}`;

@@ -2,6 +2,7 @@ import "server-only";
 import type { HasilAgen, HasilPendamping, Kemajuan, Pendampingan } from "@/lib/tipe";
 import { dampingiPenjual } from "./agen-pendamping";
 import { layaniPelanggan } from "./agen-toko";
+import type { Kantor } from "./kantor";
 import { ambilKemajuan, slugUnik } from "./alat-pendamping";
 import { penyediaDariEnv } from "./model";
 import { bacaObrolan, kirimObrolan } from "./obrolan";
@@ -27,8 +28,8 @@ export function bacaPendampingan(tokoId: string): Promise<Pendampingan> {
   return bacaObrolan(penyimpananSupabase(), tokoId);
 }
 
-export function kirimKePendamping(input: { tokoId: string; pesan: string }): Promise<Pendampingan> {
-  return kirimObrolan({ penyimpanan: penyimpananSupabase(), penyedia: penyediaDariEnv() }, input);
+export function kirimKePendamping({ kantor, ...input }: { tokoId: string; pesan: string; kantor: Kantor }): Promise<Pendampingan> {
+  return kirimObrolan({ penyimpanan: penyimpananSupabase(), penyedia: penyediaDariEnv(), kantor }, input);
 }
 
 export function hitungKemajuan(tokoId: string): Promise<Kemajuan> {

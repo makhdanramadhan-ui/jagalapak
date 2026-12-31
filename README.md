@@ -25,6 +25,7 @@ Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang So
 - Kue siap ambil dan pre-order, lengkap dengan hari tutup dan batas pesanan per hari.
 - Kalender jadwal: siapa yang mengambil, kapan, dan pesan apa.
 - Pembayaran QRIS atau transfer. Agen mengecek nominal, penerima, dan tanggal di foto bukti.
+- Asisten AI di dashboard. Penjual menulis "naikin harga brownies 5rb" atau "Selasa libur", tokonya langsung berubah.
 - Notifikasi pesanan di HP dan laptop. Aplikasinya bisa dipasang dari browser.
 - Nota otomatis, grafik penjualan, dan daftar kue terlaris.
 
@@ -34,7 +35,7 @@ Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang So
 
 Kalau penjual menolak, pembeli dikabari beserta alasannya. Toko yang dibayar saat kue diambil tidak melewati langkah 5.
 
-Ada dua agen. **Agen pendamping** mewawancarai penjual sampai tokonya siap. **Agen toko** melayani pembeli.
+Ada dua agen. **Agen pendamping** mewawancarai penjual sampai tokonya siap, lalu menjadi asisten di dashboard. **Agen toko** melayani pembeli.
 
 | | Agen | Penjual |
 | --- | --- | --- |
@@ -43,7 +44,7 @@ Ada dua agen. **Agen pendamping** mewawancarai penjual sampai tokonya siap. **Ag
 | Pembayaran | Mengirim tagihan, mengecek bukti | Memastikan uangnya masuk |
 | Stok | Mengecek sebelum pesanan diajukan | Mengisi stok awal |
 
-Stok berkurang otomatis begitu pesanan diterima. Agen tidak punya tool untuk membuka toko atau menerima pesanan, jadi prompt injection dari chat pembeli tidak bisa melewati penjual.
+Stok berkurang otomatis begitu pesanan diterima. Agen toko tidak punya tool untuk menerima pesanan. Asisten di dashboard hanya memproses pesanan kalau penjual sendiri menulis atau menekan "Terima JL-0042", dan syarat itu diperiksa kode. Prompt injection dari chat pembeli tidak bisa melewati penjual.
 
 ## Arsitektur
 
