@@ -1,1 +1,102 @@
 @import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--huruf-sans);
+  --font-serif: var(--huruf-serif);
+  --color-kertas: #f6f3ed;
+  --color-putih: #fffefb;
+  --color-tinta: #231c18;
+  --color-redup: #665c54;
+  --color-garis: #dcd5ca;
+  --color-garis-tegas: #9b9086;
+  --color-lembut: #ebe5db;
+  --color-beri: #86294a;
+  --color-pandan: #2b6243;
+  --color-pandan-muda: #e0ebdf;
+  --color-kunyit: #7a5200;
+  --color-kunyit-muda: #f5ebcf;
+  --color-bahaya: #a3242b;
+  --color-toko: var(--toko, var(--color-tinta));
+}
+
+[data-warna="cokelat"] {
+  --toko: #5b3a2a;
+}
+[data-warna="merah"] {
+  --toko: #8c2233;
+}
+[data-warna="hijau"] {
+  --toko: #2b6243;
+}
+[data-warna="biru"] {
+  --toko: #26507a;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scrollbar-color: var(--color-garis-tegas) transparent;
+  }
+  body {
+    background: var(--color-kertas);
+    color: var(--color-tinta);
+    caret-color: var(--color-beri);
+  }
+  ::selection {
+    background: var(--color-tinta);
+    color: var(--color-kertas);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-beri);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@keyframes masuk {
+  from {
+    transform: translateY(8px);
+    opacity: 0.4;
+  }
+}
+@keyframes ketik {
+  50% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@utility muncul {
+  animation: masuk 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@utility titik-ketik {
+  opacity: 0.4;
+  animation: ketik 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media print {
+  .tanpa-cetak {
+    display: none;
+  }
+}

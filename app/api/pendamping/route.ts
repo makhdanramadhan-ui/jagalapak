@@ -1,20 +1,19 @@
-import { ambilTokoSaya, BelumLogin } from "@/lib/db";
-import { gagal, tampilkanPendampingan, terimaPesanPenjual } from "./penanganan";
+import { z } from "zod";
+import { bacaPendampingan, BATAS_PANJANG_PESAN, kirimKePendamping, TerlaluSering } from "@/lib/agen";
+import { GalatApi } from "@/lib/db/galat";
+import { bacaBody, untukPenjual } from "@/lib/db/respons";
 
-async function untukPenjual(jalankan: (tokoId: string) => Promise<Response>): Promise<Response> {
+const skema = z.object({ pesan: z.string().trim().min(1).max(BATAS_PANJANG_PESAN) });
+
+export const maxDuration = 120;
+
+export const GET = untukPenjual((toko) => bacaPendampingan(toko.id));
+
+export const POST = untukPenjual(async (toko, request) => {
+  const { pesan } = await bacaBody(request, skema);
   try {
-    const toko = await ambilTokoSaya();
-    return await jalankan(toko.id);
+    return await kirimKePendamping({ tokoId: toko.id, pesan });
   } catch (galat) {
-    if (galat instanceof BelumLogin) return gagal(401, "belum_login", galat.message);
-    throw galat;
+    throw galat instanceof TerlaluSering ? new GalatApi("terlalu_sering") : galat;
   }
-}
-
-export function GET(): Promise<Response> {
-  return untukPenjual(tampilkanPendampingan);
-}
-
-export function POST(request: Request): Promise<Response> {
-  return untukPenjual((tokoId) => terimaPesanPenjual(tokoId, request));
-}
+});

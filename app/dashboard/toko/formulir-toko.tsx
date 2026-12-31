@@ -1,0 +1,112 @@
+"use client";
+
+import { useState, type ReactNode, type SubmitEvent } from "react";
+import { Isian, IsianPanjang, PilihSatu } from "@/components/ui/isian";
+import { PesanGalat } from "@/components/ui/keadaan";
+import { Tombol } from "@/components/ui/tombol";
+import { kirim } from "@/lib/klien/api";
+import { useAksi } from "@/lib/klien/use-aksi";
+import type { Toko } from "@/lib/tipe";
+
+type Props = { toko: Toko; onBerubah: (toko: Toko) => Promise<unknown> };
+
+const WARNA: { nilai: Toko["warna"]; teks: string }[] = [
+  { nilai: "cokelat", teks: "Cokelat" },
+  { nilai: "merah", teks: "Merah" },
+  { nilai: "hijau", teks: "Hijau" },
+  { nilai: "biru", teks: "Biru" },
+];
+const GAYA: { nilai: Toko["gaya_bahasa"]; teks: string }[] = [
+  { nilai: "santai", teks: "Santai" },
+  { nilai: "sopan", teks: "Sopan" },
+];
+
+function FormulirSimpan({ isi, onBerubah, children }: { isi: () => object; onBerubah: Props["onBerubah"]; children: ReactNode }) {
+  const { sibuk, galat, jalankan } = useAksi();
+  const [tersimpan, setTersimpan] = useState(false);
+
+  function simpan(e: SubmitEvent) {
+    e.preventDefault();
+    setTersimpan(false);
+    void jalankan(async () => {
+      await onBerubah(await kirim<Toko>("PATCH", "/api/toko-saya", isi()));
+      setTersimpan(true);
+    });
+  }
+
+  return (
+    <form onSubmit={simpan} onChange={() => setTersimpan(false)} className="space-y-5">
+      {children}
+      <PesanGalat>{galat}</PesanGalat>
+      <div className="flex items-center gap-4">
+        <Tombol type="submit" disabled={sibuk}>
+          {sibuk ? "Menyimpan" : "Simpan"}
+        </Tombol>
+        <p role="status" className="font-semibold text-pandan">
+          {tersimpan && "Tersimpan"}
+        </p>
+      </div>
+    </form>
+  );
+}
+
+export function FormulirProfil({ toko, onBerubah }: Props) {
+  const [nama, setNama] = useState(toko.nama ?? "");
+  const [deskripsi, setDeskripsi] = useState(toko.deskripsi);
+  const [alamat, setAlamat] = useState(toko.alamat);
+  const [jamBuka, setJamBuka] = useState(toko.jam_buka);
+  const [gaya, setGaya] = useState(toko.gaya_bahasa);
+  const [warna, setWarna] = useState(toko.warna);
+
+  return (
+    <FormulirSimpan
+      onBerubah={onBerubah}
+      isi={() => ({ nama, deskripsi, alamat, jam_buka: jamBuka, gaya_bahasa: gaya, warna })}
+    >
+      <Isian label="Nama toko" required maxLength={80} value={nama} onChange={(e) => setNama(e.target.value)} />
+      <IsianPanjang label="Cerita singkat toko" maxLength={500} value={deskripsi} onChange={(e) => setDeskripsi(e.target.value)} />
+      <Isian label="Alamat" maxLength={300} value={alamat} onChange={(e) => setAlamat(e.target.value)} />
+      <Isian
+        label="Jam buka"
+        maxLength={120}
+        placeholder="Senin-Sabtu, 08.00-17.00"
+        value={jamBuka}
+        onChange={(e) => setJamBuka(e.target.value)}
+      />
+      <PilihSatu label="Cara asisten bicara" nama="gaya_bahasa" opsi={GAYA} nilai={gaya} onPilih={setGaya} />
+      <PilihSatu label="Warna toko" nama="warna" opsi={WARNA} nilai={warna} onPilih={setWarna} />
+    </FormulirSimpan>
+  );
+}
+
+export function FormulirJadwal({ toko, onBerubah }: Props) {
+  const [minimal, setMinimal] = useState(String(toko.minimal_hari_pesan ?? ""));
+  const [kapasitas, setKapasitas] = useState(String(toko.kapasitas_harian ?? ""));
+
+  return (
+    <FormulirSimpan
+      onBerubah={onBerubah}
+      isi={() => ({ minimal_hari_pesan: Number(minimal), kapasitas_harian: kapasitas ? Number(kapasitas) : null })}
+    >
+      <Isian
+        label="Kue dipesan berapa hari sebelumnya?"
+        type="number"
+        min={0}
+        max={60}
+        required
+        placeholder="Contoh: 2"
+        value={minimal}
+        onChange={(e) => setMinimal(e.target.value)}
+      />
+      <Isian
+        label="Sehari sanggup berapa pesanan?"
+        type="number"
+        min={1}
+        max={1000}
+        placeholder="Kosongkan kalau tidak dibatasi"
+        value={kapasitas}
+        onChange={(e) => setKapasitas(e.target.value)}
+      />
+    </FormulirSimpan>
+  );
+}

@@ -1,7 +1,3 @@
-export function rupiah(nilai: number): string {
-  return `Rp${nilai.toLocaleString("id-ID")}`;
-}
-
 export function slugDariNama(nama: string): string {
   const slug = nama
     .normalize("NFKD")
@@ -11,4 +7,8 @@ export function slugDariNama(nama: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 48);
   return slug || "toko";
+}
+
+export function rapikanNama(nama: string): string {
+  return nama === nama.toLowerCase() ? nama.replace(/(^|\s)\p{L}/gu, (huruf) => huruf.toUpperCase()) : nama;
 }

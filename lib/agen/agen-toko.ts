@@ -1,7 +1,7 @@
 import { setTimeout as tunggu } from "node:timers/promises";
 import type { HasilAgen, Pengetahuan, Pesan, Produk, Toko } from "@/lib/tipe";
 import { buatAlatToko } from "./alat-toko";
-import { rupiah } from "./format";
+import { rupiah } from "@/lib/format";
 import type { AturanKlaim } from "./klaim";
 import type { Penyedia, PesanModel } from "./model";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";

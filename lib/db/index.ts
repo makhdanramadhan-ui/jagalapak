@@ -3,13 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import type { Toko } from "@/lib/tipe";
-
-export class BelumLogin extends Error {
-  constructor() {
-    super("Masuk dulu ya, Kak, supaya bisa melanjutkan.");
-    this.name = "BelumLogin";
-  }
-}
+import { GalatApi } from "./galat";
 
 async function klienPenjual() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -28,7 +22,7 @@ export async function ambilTokoSaya(): Promise<Toko> {
   const klien = await klienPenjual();
   const { data, error } = await klien.auth.getUser();
   if (error && isAuthRetryableFetchError(error)) throw new Error(`Memeriksa login: ${error.message}`);
-  if (error) throw new BelumLogin();
+  if (error) throw new GalatApi("belum_login");
 
   const toko = await klien.from("toko").select("*").eq("pemilik_id", data.user.id).single<Toko>();
   if (toko.error) throw new Error(`Membaca toko penjual: ${toko.error.message}`);

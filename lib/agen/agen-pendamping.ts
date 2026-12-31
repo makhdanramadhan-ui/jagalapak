@@ -1,7 +1,7 @@
 import type { HasilPendamping, Kemajuan, KunciLangkah, Pengetahuan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
 import type { KebutuhanAgen } from "./agen-toko";
 import { buatAlatPendamping } from "./alat-pendamping";
-import { rupiah } from "./format";
+import { rupiah } from "@/lib/format";
 import { susunKemajuan } from "./kemajuan";
 import type { AturanKlaim } from "./klaim";
 import type { PesanModel } from "./model";
