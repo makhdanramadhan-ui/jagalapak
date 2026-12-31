@@ -11,7 +11,7 @@ const folder = import.meta.dirname;
 const folderMigrasi = resolve(folder, "../migrations");
 const migrasi = readdirSync(folderMigrasi).sort().map((nama) => join(folderMigrasi, nama));
 const program = (nama) => join(process.env.PG_BIN ?? "", nama);
-const sementara = mkdtempSync(join(tmpdir(), "jagalapak-uji-"));
+const sementara = mkdtempSync(join(tmpdir(), "kuelola-uji-"));
 const data = join(sementara, "pg");
 const sandi = join(sementara, "pw");
 const env = { ...process.env };
