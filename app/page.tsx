@@ -131,8 +131,8 @@ export default function HalamanDepan() {
 
         <section id="toko-contoh" className="scroll-mt-6 bg-lembut">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-            <h2 className="font-serif text-4xl tracking-[-0.015em] text-beri sm:text-5xl">Mampir ke toko contoh</h2>
-            <p className="mt-4 max-w-[48ch] text-xl">Lihat katalognya, lalu coba pesan kue lewat chat.</p>
+            <h2 className="font-serif text-4xl tracking-[-0.015em] text-beri sm:text-5xl">Coba jadi pembelinya</h2>
+            <p className="mt-4 max-w-[48ch] text-xl">Pilih satu toko, lalu pesan kuenya lewat chat.</p>
             <ul className="mt-12 grid gap-8 md:grid-cols-2">
               {TOKO_CONTOH.map(({ slug, nama, isi, warna, foto }) => (
                 <li key={slug} data-warna={warna}>
