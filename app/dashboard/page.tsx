@@ -8,7 +8,7 @@ import { LabelBayar, LabelPercobaan, LabelStatus } from "@/components/label-stat
 import { Isian } from "@/components/ui/isian";
 import { Gagal, Kosong, Memuat } from "@/components/ui/keadaan";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
-import { rupiah, tanggalPanjang, waktuRingkas } from "@/lib/format";
+import { rupiah, tanggalPanjang, tulisJam, waktuRingkas } from "@/lib/format";
 import { api } from "@/lib/klien/api";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
 import type { PesananRingkas, StatusPesanan, Toko } from "@/lib/tipe";
@@ -26,7 +26,7 @@ function LembarTanggal({ tanggal }: { tanggal: string }) {
   const bagian = (opsi: Intl.DateTimeFormatOptions) =>
     new Date(tanggal).toLocaleDateString("id-ID", { ...opsi, timeZone: "UTC" });
   return (
-    <time dateTime={tanggal} aria-label={`Diambil ${tanggalPanjang(tanggal)}`} className="w-16 shrink-0 overflow-hidden rounded-2xl bg-lembut text-center">
+    <time dateTime={tanggal} aria-label={tanggalPanjang(tanggal)} className="w-16 shrink-0 overflow-hidden rounded-2xl bg-lembut text-center">
       <span className="block bg-beri py-0.5 text-sm font-semibold text-white">{bagian({ month: "short" })}</span>
       <span className="block pt-1 text-2xl leading-none font-bold">{bagian({ day: "numeric" })}</span>
       <span className="block pb-1.5 text-sm text-redup">{bagian({ weekday: "short" })}</span>
@@ -48,6 +48,10 @@ function BarisPesanan({ pesanan, bayarDiMuka }: { pesanan: PesananRingkas; bayar
             <LabelStatus status={pesanan.status} />
             {bayarDiMuka && pesanan.status === "menunggu" && <LabelBayar bukti={pesanan.bukti} />}
             {pesanan.pelanggan.kanal === "uji" && <LabelPercobaan />}
+          </p>
+          <p className="text-redup">
+            {pesanan.cara_terima === "antar" ? "Diantar" : "Diambil"}
+            {pesanan.jam_ambil && ` ${tulisJam(pesanan.jam_ambil)}`}
           </p>
           <p className="text-redup">
             {pesanan.jumlah_item} kue, masuk {waktuRingkas(pesanan.dibuat_pada)}

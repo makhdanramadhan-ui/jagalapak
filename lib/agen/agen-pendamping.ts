@@ -20,7 +20,7 @@ const PESAN_GANGGUAN =
 const ATURAN_KLAIM: AturanKlaim[] = [
   {
     kata: "simpan|catat|ubah|ganti|tambah|tambahkan|hapus|perbarui",
-    alat: ["simpan_profil", "simpan_produk", "hapus_produk", "simpan_jadwal", "simpan_pembayaran", "simpan_pengetahuan"],
+    alat: ["simpan_profil", "simpan_produk", "hapus_produk", "simpan_jadwal", "simpan_pembayaran", "simpan_pengantaran", "simpan_pengetahuan"],
   },
 ];
 
@@ -34,7 +34,7 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
   bayar:
     "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan lewat apa. Tombol: QRIS; Transfer bank atau e-wallet. Untuk QRIS, minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Memilih QRIS bukan berarti melewati langkah ini. Untuk transfer, tanyakan bank atau e-wallet dan nomornya, lalu atas nama siapa.",
   aturan:
-    "Tanyakan satu per satu: diambil sendiri atau bisa diantar, lalu bagaimana kalau batal. Boleh dilewati. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu.",
+    "Tanyakan satu per satu. Pertama, pesanan diambil sendiri atau bisa diantar. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu. Kalau bisa diantar, tanyakan ongkirnya gratis atau berapa, lalu paling jauh sampai mana. Ongkir per kilometer belum bisa, jadi tawarkan satu harga untuk semua alamat. Simpan lewat simpan_pengantaran. Setelah itu tanyakan bagaimana kalau pembeli batal dan simpan lewat simpan_pengetahuan. Boleh dilewati.",
   coba: "Kalau warna toko belum pernah ditanyakan di obrolan, tanyakan dulu mau warna apa dan simpan lewat simpan_profil. Tombol: Cokelat; Merah; Hijau; Biru. Setelah itu ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
@@ -62,6 +62,11 @@ function tulisPembayaran({ cara_bayar, qris_url, rekening, nama_penerima }: Toko
   if (cara_bayar === "saat_ambil") return "saat diambil";
   const tujuan = [qris_url && "QRIS terpasang", rekening].filter(Boolean).join(", ");
   return `di muka, ${tujuan}, atas nama ${nama_penerima || "belum ada"}`;
+}
+
+function tulisPengantaran({ ongkir, wilayah_antar }: Toko): string {
+  if (ongkir === null) return "belum diatur atau tidak mengantar";
+  return `bisa diantar, ongkir ${ongkir === 0 ? "gratis" : rupiah(ongkir)}, jangkauan ${wilayah_antar || "belum disebut"}`;
 }
 
 function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kemajuan: Kemajuan): string {
@@ -104,6 +109,7 @@ Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan sekarang, walaupu
 Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}. Warna toko: ${toko.warna}.
 Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
 Pembayaran: ${tulisPembayaran(toko)}
+Pengantaran: ${tulisPengantaran(toko)}
 Kue:
 ${produk.map(tulisProduk).join("\n") || "- Belum ada"}
 Aturan toko:

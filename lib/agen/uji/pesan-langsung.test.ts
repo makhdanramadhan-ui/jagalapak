@@ -19,6 +19,8 @@ function siapkan(toko = tokoContoh()) {
         pelangganId: isi.pelanggan[0].id,
         item: item.map((i) => ({ detail: [], ...i })),
         tanggal_ambil: "2027-01-12",
+        jam_ambil: "13:00",
+        cara_terima: "ambil",
       },
     );
   return { isi, pesan };
@@ -34,6 +36,7 @@ describe("pesanLangsung", () => {
     expect(isi.pesanan).toHaveLength(1);
     expect(isi.pesanan[0]).toMatchObject({ status: "menunggu", total: 260_000 });
     expect(hasil.balasan).toContain("Rp260.000");
+    expect(hasil.ringkasan).toContain("Diambil: Selasa, 12 Januari 2027, 13.00 WIB");
     expect(hasil.ringkasan).toContain("1x Kue Ulang Tahun (rasa: cokelat)");
   });
 

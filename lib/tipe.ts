@@ -2,6 +2,7 @@ export type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "bayar" | "at
 export type CaraJual = "siap" | "preorder";
 export type Kanal = "whatsapp" | "instagram" | "web" | "uji";
 export type CaraBayar = "di_muka" | "saat_ambil";
+export type CaraTerima = "ambil" | "antar";
 export type StatusBukti = "cocok" | "tidak_cocok" | "belum_dicek";
 export type StatusPesanan = "draf" | "menunggu" | "disetujui" | "ditolak" | "dibatalkan" | "selesai";
 
@@ -26,6 +27,8 @@ export type Toko = {
   qris_url: string | null;
   rekening: string;
   nama_penerima: string;
+  ongkir: number | null;
+  wilayah_antar: string;
 };
 
 export type Pengetahuan = {
@@ -75,6 +78,10 @@ export type Pesanan = {
   pelanggan_id: string;
   status: StatusPesanan;
   tanggal_ambil: string;
+  jam_ambil: string | null;
+  cara_terima: CaraTerima;
+  alamat_antar: string | null;
+  ongkir: number;
   total: number;
   catatan: string | null;
   alasan_tolak: string | null;
@@ -160,7 +167,10 @@ export type PesananRingkas = Pesanan & {
   bukti: Pick<BuktiBayar, "status">[];
 };
 
-export type PesananTerjadwal = Pick<Pesanan, "id" | "kode" | "status" | "tanggal_ambil" | "catatan"> & {
+export type PesananTerjadwal = Pick<
+  Pesanan,
+  "id" | "kode" | "status" | "tanggal_ambil" | "jam_ambil" | "cara_terima" | "alamat_antar" | "catatan"
+> & {
   pelanggan: Pick<Pelanggan, "nama">;
   item: Pick<PesananItem, "nama_produk" | "jumlah" | "detail">[];
 };

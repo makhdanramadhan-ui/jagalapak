@@ -9,7 +9,7 @@ const BAGIAN = [
     judul: "Data yang kami simpan",
     isi: [
       "Penjual: alamat email, data toko, kue, foto, jadwal, QRIS atau rekening, obrolan dengan asisten AI, dan alamat notifikasi perangkat kalau dinyalakan.",
-      "Pembeli: isi chat, pesanan, foto bukti pembayaran, dan penanda sesi di browser. Untuk chat dari WhatsApp atau Instagram, nomor atau ID akun dan nama profil ikut tersimpan.",
+      "Pembeli: isi chat, pesanan, alamat kalau minta diantar, foto bukti pembayaran, dan penanda sesi di browser. Untuk chat dari WhatsApp atau Instagram, nomor atau ID akun dan nama profil ikut tersimpan.",
       "Kalau Anda masuk dengan Google, kami menerima nama, alamat email, dan foto profil dari Google. Kami tidak meminta akses ke Gmail, Drive, atau layanan Google lainnya.",
     ],
   },

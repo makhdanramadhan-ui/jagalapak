@@ -40,6 +40,8 @@ export function tokoContoh(ubah: Partial<Toko> = {}): Toko {
     qris_url: null,
     rekening: "",
     nama_penerima: "",
+    ongkir: null,
+    wilayah_antar: "",
     ...ubah,
   };
 }
@@ -81,6 +83,10 @@ export function pesananContoh(ubah: Partial<PesananBerisi> = {}): PesananBerisi 
     pelanggan_id: "pelanggan-a",
     status: "draf",
     tanggal_ambil: "2027-01-09",
+    jam_ambil: "10:00",
+    cara_terima: "ambil",
+    alamat_antar: null,
+    ongkir: 0,
     total: 50_000,
     catatan: null,
     alasan_tolak: null,

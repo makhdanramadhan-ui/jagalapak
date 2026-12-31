@@ -32,6 +32,18 @@ export function IsianPanjang({ label, className = "", ...sisa }: ComponentProps<
   );
 }
 
+export function IsianPilih({ label, className = "", ...sisa }: ComponentProps<"select"> & Berlabel) {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-2 block font-medium">
+        {label}
+      </label>
+      <select id={id} className={`${KOTAK} min-h-12`} {...sisa} />
+    </div>
+  );
+}
+
 type Opsi<T extends string> = { nilai: T; teks: string };
 
 export function PilihSatu<T extends string>({

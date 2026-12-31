@@ -61,7 +61,7 @@ stateDiagram-v2
 
 - Perpindahan status di luar diagram ditolak dengan `409 status_tidak_sesuai`.
 - Satu pelanggan hanya punya satu `draf`. Menyimpan draf lagi berarti mengganti isi draf yang ada.
-- Setiap pesanan punya `tanggal_ambil`. Satu pesanan boleh berisi kue siap dan kue pre-order sekaligus.
+- Setiap pesanan punya `tanggal_ambil`, `jam_ambil`, dan `cara_terima`. Kolomnya dipakai juga untuk waktu antar. Satu pesanan boleh berisi kue siap dan kue pre-order sekaligus.
 - Pesanan dari kanal `uji` tidak memotong stok, tidak dihitung ke kapasitas, dan tidak masuk ringkasan.
 
 ### Kue siap dan pre-order
@@ -110,6 +110,8 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `qris_url` | text, null | Foto QRIS di bucket `foto` |
 | `rekening` | text | Bank atau e-wallet dan nomornya |
 | `nama_penerima` | text | Dicocokkan dengan bukti pembayaran |
+| `ongkir` | integer, null | `null` berarti tidak mengantar, `0` gratis, selain itu satu ongkir untuk semua alamat |
+| `wilayah_antar` | text | Batas antar dalam kalimat penjual, contoh "Paling jauh 5 km" |
 
 ### `pengetahuan`
 
@@ -180,6 +182,10 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `nota_terkirim` | boolean | |
 | `dibuat_pada` | timestamptz | |
 | `diputuskan_pada` | timestamptz, null | |
+| `jam_ambil` | time, null | WIB, di dalam `jam_buka`. `null` hanya untuk pesanan lama |
+| `cara_terima` | text | `ambil` atau `antar` |
+| `alamat_antar` | text, null | Wajib untuk `antar` |
+| `ongkir` | integer | Disalin dari `toko`, sudah termasuk di `total` |
 
 ### `pesanan_item`
 
@@ -284,7 +290,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 | `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, cara_jual, stok, detail_wajib }] }` |
 | `cek_stok` | `{ produk_id, jumlah }` | `{ cukup, stok }` |
 | `cek_tanggal` | `{ tanggal, produk_id: [] }` | `{ bisa, alasan, tanggal_terdekat }` |
-| `simpan_draf` | `{ item: [{ produk_id, jumlah, detail }], tanggal_ambil, catatan }` | `{ pesanan_id, kode, item, total }` |
+| `simpan_draf` | `{ item: [{ produk_id, jumlah, detail }], tanggal_ambil, hari_ambil, jam_ambil, cara_terima, alamat_antar?, catatan? }` | `{ pesanan_id, kode, item, total }` |
 | `ajukan_pesanan` | `{ pesanan_id }` | `{ status: "menunggu" }` |
 | `batalkan_pesanan` | `{ pesanan_id }` | `{ status: "dibatalkan" }` |
 | `teruskan_ke_pemilik` | `{ alasan }` | `{ diteruskan: true }` |
@@ -302,6 +308,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 | `simpan_produk` | `{ produk_id?, nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
 | `hapus_produk` | `{ produk_id }` | `{ dihapus: true }` |
 | `simpan_jadwal` | `{ hari_buka?, jam?, minimal_hari_pesan, kapasitas_harian }` | `{ toko }` |
+| `simpan_pengantaran` | `{ bisa_antar, ongkir?, wilayah? }` | `{ bisa_antar }` |
 | `simpan_pengetahuan` | `{ topik, isi }` | `{ pengetahuan }` |
 | `lewati_langkah` | `{ langkah }` | `{ kemajuan }` |
 | `beri_pilihan` | `{ pilihan: [] }` | `{ ditampilkan: true }` |
@@ -375,7 +382,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
 | `GET /api/toko-saya` | | `Toko` |
-| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian`, `cara_bayar`, `rekening`, `nama_penerima` | `Toko` |
+| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian`, `cara_bayar`, `rekening`, `nama_penerima`, `ongkir`, `wilayah_antar` | `Toko` |
 | `POST /api/toko-saya/buka` | | `Toko` |
 | `GET /api/pendamping` | | `Pendampingan` |
 | `POST /api/pendamping` | `{ pesan }` | `Pendampingan` |
@@ -419,7 +426,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
 | `POST /api/toko/[slug]/chat/foto` | `multipart/form-data` dengan `foto` | `Pesan[]` sesi ini setelah bukti diperiksa |
-| `POST /api/toko/[slug]/pesan` | `{ item: [{ produk_id, jumlah, detail: [{ nama, isi }] }], tanggal_ambil, catatan? }` | `{ diajukan: true }`, pesanan langsung `menunggu` dan kabarnya muncul di chat sesi ini |
+| `POST /api/toko/[slug]/pesan` | `{ item: [{ produk_id, jumlah, detail: [{ nama, isi }] }], tanggal_ambil, jam_ambil, cara_terima, alamat_antar?, catatan? }` | `{ diajukan: true }`, pesanan langsung `menunggu` dan kabarnya muncul di chat sesi ini |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |
 

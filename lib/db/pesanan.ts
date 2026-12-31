@@ -33,13 +33,14 @@ export async function jadwalPesanan(tokoId: string, dari: string, sampai: string
   return hasilWajib<PesananTerjadwal[]>(
     await dbServer()
       .from("pesanan")
-      .select("id, kode, status, tanggal_ambil, catatan, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail)")
+      .select("id, kode, status, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, catatan, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail)")
       .eq("toko_id", tokoId)
       .in("status", ["menunggu", "disetujui", "selesai"])
       .neq("pelanggan.kanal", "uji")
       .gte("tanggal_ambil", dari)
       .lte("tanggal_ambil", sampai)
       .order("tanggal_ambil")
+      .order("jam_ambil")
       .order("dibuat_pada")
       .overrideTypes<PesananTerjadwal[], { merge: false }>(),
     "Membaca jadwal pesanan",

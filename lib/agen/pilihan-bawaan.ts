@@ -8,6 +8,7 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [/warna/, ["Cokelat", "Merah", "Hijau", "Biru"]],
   [/kue (lain|lagi)/, ["Tambah kue lain", "Sudah semua"]],
   [/qris.*transfer|transfer.*qris/, ["QRIS", "Transfer bank atau e-wallet"]],
+  [/ongkir|ongkos/, ["Gratis", "Rp10.000", "Rp15.000"]],
   [/bayar/, ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"]],
   [/diantar|dikirim|diambil sendiri/, ["Diambil sendiri", "Bisa diantar", "Lewati dulu"]],
 ];

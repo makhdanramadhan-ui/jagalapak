@@ -215,9 +215,38 @@ export function buatAlatPendamping(
       },
     }),
     buatAlat({
+      nama: "simpan_pengantaran",
+      deskripsi:
+        "Simpan apakah pesanan bisa diantar, ongkirnya, dan sejauh mana. Hanya mendukung gratis atau satu ongkir untuk semua alamat.",
+      skema: z.object({
+        bisa_antar: z.boolean(),
+        ongkir: z.number().int().min(0).max(1_000_000).optional().describe("Rupiah penuh, 0 = gratis. Wajib kalau bisa antar"),
+        wilayah: z.string().trim().max(120).optional().describe('Batas antar sesuai jawaban penjual, contoh "Paling jauh 5 km"'),
+      }),
+      jalankan: async ({ bisa_antar, ongkir, wilayah = "" }) => {
+        await tokoPersiapan();
+        if (bisa_antar && ongkir === undefined) {
+          throw new GalatAlat("masukan_tidak_valid", "Tanyakan dulu ongkirnya gratis atau berapa.");
+        }
+        if (ongkir && ongkir < HARGA_JANGGAL) {
+          throw new GalatAlat("masukan_tidak_valid", `Tanyakan apakah maksudnya ${rupiah(ongkir * 1000)}.`);
+        }
+        await penyimpanan.ubahToko(tokoId, {
+          ongkir: bisa_antar ? (ongkir ?? null) : null,
+          wilayah_antar: bisa_antar ? wilayah : "",
+        });
+        samping.tersimpan.push(
+          bisa_antar
+            ? [ongkir ? `Bisa diantar, ongkir ${rupiah(ongkir)}` : "Bisa diantar, gratis", wilayah].filter(Boolean).join(", ")
+            : "Pesanan diambil sendiri",
+        );
+        return { bisa_antar, langkah_berikutnya: await langkahBerikutnya() };
+      },
+    }),
+    buatAlat({
       nama: "simpan_pengetahuan",
       deskripsi:
-        "Simpan satu aturan atau info toko, misalnya pengiriman, pembatalan, atau bahan. Topik yang sama akan diganti.",
+        "Simpan satu aturan atau info toko, misalnya pembatalan atau bahan. Topik yang sama akan diganti.",
       skema: z.object({
         topik: z.string().trim().min(1).max(60),
         isi: z.string().trim().min(1).max(500).describe("Kalimat lengkap sesuai jawaban penjual"),

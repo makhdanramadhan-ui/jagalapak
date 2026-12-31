@@ -11,7 +11,7 @@ import { LabelPercobaan, LabelStatus } from "@/components/label-status";
 import { IsianPanjang } from "@/components/ui/isian";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
-import { rupiah, tanggalPanjang, waktuRingkas } from "@/lib/format";
+import { rupiah, waktuRingkas, waktuTerima } from "@/lib/format";
 import { kalimatJejak } from "@/lib/kalimat-jejak";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
@@ -82,7 +82,7 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
       )}
       {pesanan.status === "disetujui" && (
         <Tombol disabled={sibuk} onClick={() => lakukan("selesai")} className="w-full">
-          Sudah diambil
+          {pesanan.cara_terima === "antar" ? "Sudah diantar" : "Sudah diambil"}
         </Tombol>
       )}
       {diterima && !pesanan.nota_terkirim && (
@@ -126,8 +126,9 @@ export function DetailPesanan({ id }: { id: string }) {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <section aria-label="Isi pesanan" className="self-start rounded-3xl bg-putih p-6">
-          <p className="text-redup">Diambil</p>
-          <p className="mt-1 font-serif text-2xl">{tanggalPanjang(data.tanggal_ambil)}</p>
+          <p className="text-redup">{data.cara_terima === "antar" ? "Diantar" : "Diambil di toko"}</p>
+          <p className="mt-1 font-serif text-2xl">{waktuTerima(data)}</p>
+          {data.alamat_antar && <p className="mt-2">{data.alamat_antar}</p>}
           <ul className="mt-6 divide-y divide-garis border-y border-garis">
             {data.item.map((item) => (
               <li key={item.id} className="flex justify-between gap-4 py-4">
@@ -144,6 +145,11 @@ export function DetailPesanan({ id }: { id: string }) {
                 <p className="shrink-0 tabular-nums">{rupiah(item.harga_satuan * item.jumlah)}</p>
               </li>
             ))}
+            {data.ongkir > 0 && (
+              <li className="flex justify-between gap-4 py-4">
+                Ongkir <span className="tabular-nums">{rupiah(data.ongkir)}</span>
+              </li>
+            )}
           </ul>
           <p className="flex items-baseline justify-between py-5 text-xl font-semibold">
             Total <span className="tabular-nums">{rupiah(data.total)}</span>

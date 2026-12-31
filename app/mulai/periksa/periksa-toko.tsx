@@ -43,6 +43,11 @@ function tulisBayar({ cara_bayar, qris_url, rekening, nama_penerima }: Toko): st
   return `Dibayar sebelum kue dibuat, lewat ${tujuan}${nama_penerima ? ` a.n. ${nama_penerima}` : ""}`;
 }
 
+function tulisAntar({ ongkir, wilayah_antar }: Toko): string {
+  if (ongkir === null) return "Pesanan diambil sendiri";
+  return [ongkir === 0 ? "Bisa diantar, gratis" : `Bisa diantar, ongkir ${rupiah(ongkir)}`, wilayah_antar].filter(Boolean).join(", ");
+}
+
 export function PeriksaToko() {
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const produk = useSWR("/api/produk", api<Produk[]>);
@@ -122,6 +127,9 @@ export function PeriksaToko() {
         </Bagian>
         <Bagian judul="Pembayaran" ubah="/dashboard/toko#bayar">
           <p>{tulisBayar(isi)}</p>
+        </Bagian>
+        <Bagian judul="Pengantaran" ubah="/dashboard/toko#antar">
+          <p>{tulisAntar(isi)}</p>
         </Bagian>
         <Bagian judul="Aturan" ubah="/dashboard/toko#aturan">
           {aturan.data.length === 0 && <p>Belum ada aturan</p>}

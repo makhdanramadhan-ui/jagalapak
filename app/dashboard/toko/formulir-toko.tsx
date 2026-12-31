@@ -122,6 +122,48 @@ export function FormulirBayar({ toko, onBerubah }: Props) {
   );
 }
 
+type PilihanAntar = "tidak" | "gratis" | "ongkir";
+
+const ANTAR: { nilai: PilihanAntar; teks: string }[] = [
+  { nilai: "tidak", teks: "Tidak" },
+  { nilai: "gratis", teks: "Ya, gratis" },
+  { nilai: "ongkir", teks: "Ya, pakai ongkir" },
+];
+
+export function FormulirAntar({ toko, onBerubah }: Props) {
+  const [antar, setAntar] = useState<PilihanAntar>(toko.ongkir === null ? "tidak" : toko.ongkir === 0 ? "gratis" : "ongkir");
+  const [ongkir, setOngkir] = useState(toko.ongkir ? String(toko.ongkir) : "");
+  const [wilayah, setWilayah] = useState(toko.wilayah_antar);
+  const isiOngkir = { tidak: null, gratis: 0, ongkir: Number(ongkir) }[antar];
+
+  return (
+    <FormulirSimpan onBerubah={onBerubah} isi={() => ({ ongkir: isiOngkir, wilayah_antar: antar === "tidak" ? "" : wilayah })}>
+      <PilihSatu label="Pesanan bisa diantar?" nama="antar" opsi={ANTAR} nilai={antar} onPilih={setAntar} />
+      {antar === "ongkir" && (
+        <Isian
+          label="Ongkir"
+          type="number"
+          min={500}
+          max={1000000}
+          required
+          placeholder="Contoh: 10000"
+          value={ongkir}
+          onChange={(e) => setOngkir(e.target.value)}
+        />
+      )}
+      {antar !== "tidak" && (
+        <Isian
+          label="Paling jauh sampai mana?"
+          maxLength={120}
+          placeholder="Contoh: 5 km dari toko"
+          value={wilayah}
+          onChange={(e) => setWilayah(e.target.value)}
+        />
+      )}
+    </FormulirSimpan>
+  );
+}
+
 export function FormulirJadwal({ toko, onBerubah }: Props) {
   const [minimal, setMinimal] = useState(String(toko.minimal_hari_pesan ?? ""));
   const [kapasitas, setKapasitas] = useState(String(toko.kapasitas_harian ?? ""));

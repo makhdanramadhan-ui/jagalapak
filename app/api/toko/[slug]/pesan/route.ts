@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ajukanLangsung, GalatAlat } from "@/lib/agen";
+import { jamSah } from "@/lib/agen/jam";
 import { GalatApi } from "@/lib/db/galat";
 import { simpanPesanMasuk } from "@/lib/db/publik";
 import { bacaBody, jawab } from "@/lib/db/respons";
@@ -19,10 +20,13 @@ const skema = z.object({
     .min(1)
     .max(30),
   tanggal_ambil: z.iso.date(),
+  jam_ambil: z.string().refine(jamSah),
+  cara_terima: z.enum(["ambil", "antar"]),
+  alamat_antar: z.string().trim().min(1).max(300).optional(),
   catatan: z.string().trim().max(500).optional(),
 });
 
-const JELAS_UNTUK_PEMBELI = ["stok_kurang", "tanggal_terlalu_dekat", "tanggal_tutup", "tanggal_penuh"];
+const JELAS_UNTUK_PEMBELI = ["stok_kurang", "tanggal_terlalu_dekat", "tanggal_tutup", "tanggal_penuh", "jam_tidak_bisa"];
 
 function galatUntukPembeli(galat: unknown): unknown {
   if (!(galat instanceof GalatAlat)) return galat;

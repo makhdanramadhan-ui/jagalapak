@@ -34,9 +34,9 @@ function cekKontrak() {
   }
   const aktual = sql(`select table_name,column_name,udt_name,is_nullable from information_schema.columns
     where table_schema='public' order by table_name,ordinal_position`).split(/\r?\n/);
-  assert.equal(kolom.length, 105);
+  assert.equal(kolom.length, 111);
   assert.deepEqual(aktual, kolom.sort((a, b) => a.split("|")[0].localeCompare(b.split("|")[0], "en")));
-  console.log("Kontrak: 12 tabel, urutan, tipe dan NULL untuk 105 kolom cocok.");
+  console.log("Kontrak: 12 tabel, urutan, tipe dan NULL untuk 111 kolom cocok.");
 }
 
 // Tahan COMMIT pertama sampai PostgreSQL sendiri melaporkan sesi kedua menunggu kunci.

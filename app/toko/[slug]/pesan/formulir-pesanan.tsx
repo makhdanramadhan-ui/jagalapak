@@ -4,20 +4,30 @@ import { Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
-import { Isian, IsianPanjang } from "@/components/ui/isian";
+import { Isian, IsianPanjang, IsianPilih, PilihSatu } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
+import { jamWib, pilihanJam } from "@/lib/agen/jam";
 import { tambahHari } from "@/lib/agen/tanggal";
-import { rupiah } from "@/lib/format";
+import { rupiah, tulisJam } from "@/lib/format";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
-import type { Produk } from "@/lib/tipe";
+import type { CaraTerima, Produk } from "@/lib/tipe";
 
 const BATAS_JUMLAH = 1000;
 
 type Pilihan = Record<string, { jumlah: number; detail: Record<string, string> }>;
 
-type Props = { slug: string; kue: Produk[]; awal: string | undefined; hariIni: string; jarakPreorder: number; jamBuka: string };
+type Props = {
+  slug: string;
+  kue: Produk[];
+  awal: string | undefined;
+  hariIni: string;
+  jarakPreorder: number;
+  jamBuka: string;
+  ongkir: number | null;
+  wilayahAntar: string;
+};
 
 function hurufAwalBesar(teks: string): string {
   return teks.charAt(0).toUpperCase() + teks.slice(1);
@@ -57,15 +67,21 @@ function PengaturJumlah({ kue, jumlah, onUbah }: { kue: Produk; jumlah: number; 
   );
 }
 
-export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBuka }: Props) {
+export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBuka, ongkir, wilayahAntar }: Props) {
   const router = useRouter();
   const { sibuk, galat, jalankan } = useAksi();
   const [pilihan, setPilihan] = useState<Pilihan>(awal ? { [awal]: { jumlah: 1, detail: {} } } : {});
   const [tanggal, setTanggal] = useState("");
+  const [jam, setJam] = useState("");
+  const [cara, setCara] = useState<CaraTerima>("ambil");
+  const [alamat, setAlamat] = useState("");
   const [catatan, setCatatan] = useState("");
 
   const dipesan = kue.flatMap((k) => (pilihan[k.id]?.jumlah ? [{ kue: k, ...pilihan[k.id] }] : []));
-  const total = dipesan.reduce((jumlah, d) => jumlah + d.kue.harga * d.jumlah, 0);
+  const diantar = cara === "antar";
+  const biayaAntar = diantar && dipesan.length > 0 ? (ongkir ?? 0) : 0;
+  const total = dipesan.reduce((jumlah, d) => jumlah + d.kue.harga * d.jumlah, biayaAntar);
+  const jamTersedia = pilihanJam(jamBuka).filter((j) => tanggal !== hariIni || j > jamWib());
   const adaPreorder = dipesan.some((d) => d.kue.cara_jual === "preorder");
 
   function ubah(id: string, perubahan: Partial<Pilihan[string]>) {
@@ -82,6 +98,9 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
           detail: d.kue.detail_wajib.map((nama) => ({ nama, isi: d.detail[nama] ?? "" })),
         })),
         tanggal_ambil: tanggal,
+        jam_ambil: jam,
+        cara_terima: cara,
+        alamat_antar: diantar ? alamat : undefined,
         catatan: catatan || undefined,
       });
       router.push(`/toko/${slug}/chat`);
@@ -126,15 +145,53 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
       </ul>
 
       <div className="space-y-5 rounded-3xl bg-putih p-5">
-        <div>
-          <Isian
-            label="Tanggal ambil"
-            type="date"
-            required
-            min={adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni}
-            value={tanggal}
-            onChange={(e) => setTanggal(e.target.value)}
+        {ongkir !== null && (
+          <PilihSatu
+            label="Mau diambil atau diantar?"
+            nama="cara_terima"
+            opsi={[
+              { nilai: "ambil", teks: "Ambil sendiri" },
+              { nilai: "antar", teks: `Diantar, ${ongkir === 0 ? "gratis" : rupiah(ongkir)}` },
+            ]}
+            nilai={cara}
+            onPilih={setCara}
           />
+        )}
+        {diantar && (
+          <div>
+            <IsianPanjang
+              label="Alamat lengkap"
+              required
+              maxLength={300}
+              rows={2}
+              value={alamat}
+              onChange={(e) => setAlamat(e.target.value)}
+            />
+            {wilayahAntar && <p className="mt-2 text-redup">Jangkauan: {wilayahAntar}</p>}
+          </div>
+        )}
+        <div>
+          <div className="grid grid-cols-2 gap-3">
+            <Isian
+              label="Tanggal"
+              type="date"
+              required
+              min={adaPreorder ? tambahHari(hariIni, jarakPreorder) : hariIni}
+              value={tanggal}
+              onChange={(e) => {
+                setTanggal(e.target.value);
+                setJam("");
+              }}
+            />
+            <IsianPilih label="Jam" required value={jam} onChange={(e) => setJam(e.target.value)}>
+              <option value="">Pilih jam</option>
+              {jamTersedia.map((j) => (
+                <option key={j} value={j}>
+                  {tulisJam(j)}
+                </option>
+              ))}
+            </IsianPilih>
+          </div>
           {jamBuka && <p className="mt-2 text-redup">Buka {jamBuka}</p>}
         </div>
         <IsianPanjang

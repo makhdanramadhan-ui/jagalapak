@@ -1,4 +1,4 @@
-import { rupiah, tanggalPanjang } from "@/lib/format";
+import { rupiah, waktuTerima } from "@/lib/format";
 import type { BuktiBayar, Pesanan, PesananItem } from "@/lib/tipe";
 
 export type PesananUntukPesan = Pesanan & {
@@ -18,8 +18,10 @@ export function tulisNota(pesanan: PesananUntukPesan, appUrl: string): string {
     `Pesanan ${pesanan.kode} sudah diterima ${pesanan.toko.nama}. Terima kasih, Kak!`,
     "",
     ...item,
+    ...(pesanan.ongkir > 0 ? [`Ongkir: ${rupiah(pesanan.ongkir)}`] : []),
     `Total: ${rupiah(pesanan.total)}${dibayar(pesanan) ? ", lunas" : ""}`,
-    `Diambil: ${tanggalPanjang(pesanan.tanggal_ambil)}`,
+    `${pesanan.alamat_antar ? "Diantar" : "Diambil"}: ${waktuTerima(pesanan)}`,
+    ...(pesanan.alamat_antar ? [`Alamat: ${pesanan.alamat_antar}`] : []),
     "",
     `Nota: ${appUrl}/nota/${pesanan.token_nota}`,
   ].join("\n");

@@ -5,7 +5,9 @@ alter table public.toko
   add column if not exists cara_bayar text,
   add column if not exists qris_url text,
   add column if not exists rekening text not null default '',
-  add column if not exists nama_penerima text not null default '';
+  add column if not exists nama_penerima text not null default '',
+  add column if not exists ongkir integer check (ongkir >= 0),
+  add column if not exists wilayah_antar text not null default '';
 
 alter table public.toko
   drop constraint if exists toko_langkah_dilewati_check,
@@ -23,6 +25,80 @@ alter table public.pelanggan add constraint pelanggan_kanal_check
   check (kanal in ('whatsapp', 'instagram', 'web', 'uji'));
 
 alter table public.pesan add column if not exists foto_url text;
+
+alter table public.pesanan
+  add column if not exists jam_ambil time,
+  add column if not exists cara_terima text not null default 'ambil',
+  add column if not exists alamat_antar text,
+  add column if not exists ongkir integer not null default 0;
+alter table public.pesanan drop constraint if exists pesanan_cara_terima_check;
+alter table public.pesanan add constraint pesanan_cara_terima_check check (
+  (cara_terima = 'ambil' and alamat_antar is null and ongkir = 0)
+  or (cara_terima = 'antar' and coalesce(alamat_antar, '') ~ '[^[:space:]]' and ongkir >= 0)
+);
+
+create or replace function private.cek_isi(p public.pesanan, p_pengajuan boolean) returns boolean
+language plpgsql set search_path = '' as $$
+declare
+  baris record;
+  total_item numeric := 0;
+  preorder boolean := false;
+begin
+  for baris in
+    select i.*, b.aktif, b.detail_wajib, b.toko_id
+    from public.pesanan_item i join public.produk b on b.id = i.produk_id
+    where i.pesanan_id = p.id order by b.id for update of b
+  loop
+    if baris.toko_id <> p.toko_id or (p_pengajuan and not baris.aktif) then
+      raise exception 'tidak_ditemukan';
+    end if;
+    if p_pengajuan then perform private.cek_detail(baris.detail, baris.detail_wajib); end if;
+    total_item := total_item + baris.harga_satuan::bigint * baris.jumlah;
+    preorder := preorder or baris.cara_jual = 'preorder';
+  end loop;
+  if total_item < 1 or total_item + p.ongkir <> p.total then raise exception 'masukan_tidak_valid'; end if;
+  return preorder;
+end;
+$$;
+
+create or replace function private.jaga_pesanan() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.status <> 'draf' then raise exception 'status_tidak_sesuai'; end if;
+    perform private.cek_tanggal(new.toko_id, new.tanggal_ambil, false);
+    return new;
+  end if;
+
+  if old.status <> 'draf' or new.status <> 'draf' then
+    if (new.tanggal_ambil, new.jam_ambil, new.cara_terima, new.alamat_antar, new.ongkir, new.total, new.catatan)
+       is distinct from
+       (old.tanggal_ambil, old.jam_ambil, old.cara_terima, old.alamat_antar, old.ongkir, old.total, old.catatan) then
+      raise exception 'status_tidak_sesuai';
+    end if;
+  end if;
+  if new.diputuskan_pada is distinct from old.diputuskan_pada
+     or (new.nota_terkirim is distinct from old.nota_terkirim
+         and (old.status not in ('disetujui', 'selesai') or old.nota_terkirim))
+     or (old.status = 'ditolak' and new.alasan_tolak is distinct from old.alasan_tolak) then
+    raise exception 'status_tidak_sesuai';
+  end if;
+
+  if new.status = old.status then
+    if new.status = 'draf' then
+      perform private.cek_tanggal(new.toko_id, new.tanggal_ambil, false);
+    end if;
+  elsif old.status = 'draf' and new.status = 'menunggu' then
+    perform private.cek_tanggal(new.toko_id, new.tanggal_ambil, private.cek_isi(old, true));
+  elsif old.status = 'menunggu' and new.status in ('disetujui', 'ditolak') then
+    new.diputuskan_pada := clock_timestamp();
+  elsif not ((old.status in ('draf', 'menunggu') and new.status = 'dibatalkan')
+          or (old.status = 'disetujui' and new.status = 'selesai')) then
+    raise exception 'status_tidak_sesuai';
+  end if;
+  return new;
+end;
+$$;
 
 create table if not exists public.bukti_bayar (
   id uuid primary key default gen_random_uuid(),
@@ -71,7 +147,9 @@ drop policy if exists batasi_bukti_jagalapak on storage.objects;
 create policy batasi_bukti_jagalapak on storage.objects as restrictive for all to anon, authenticated
 using (bucket_id <> 'bukti') with check (bucket_id <> 'bukti');
 
-update public.toko set ig_account_id = '17841460508950463' where slug = 'kue-bunda';
+update public.toko
+set ig_account_id = '17841460508950463', ongkir = 10000, wilayah_antar = 'Kecamatan Dramaga'
+where slug = 'kue-bunda';
 
 notify pgrst, 'reload schema';
 commit;

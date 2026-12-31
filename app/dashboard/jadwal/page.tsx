@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { Bike, ChevronLeft, ChevronRight, Store } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
@@ -8,7 +8,7 @@ import { LabelStatus } from "@/components/label-status";
 import { Gagal, Kosong } from "@/components/ui/keadaan";
 import { tutupMingguan } from "@/lib/agen/hari-buka";
 import { hariIniWib, tambahHari } from "@/lib/agen/tanggal";
-import { tanggalPanjang } from "@/lib/format";
+import { tanggalPanjang, tulisJam } from "@/lib/format";
 import { api } from "@/lib/klien/api";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
 import type { PesananTerjadwal, TanggalTutup, Toko } from "@/lib/tipe";
@@ -72,12 +72,24 @@ function Hari({
 }
 
 function KartuPesanan({ pesanan }: { pesanan: PesananTerjadwal }) {
+  const diantar = pesanan.cara_terima === "antar";
+  const Ikon = diantar ? Bike : Store;
   return (
     <li>
       <Link
         href={`/dashboard/pesanan/${pesanan.id}`}
         className="block space-y-2 rounded-3xl bg-putih p-5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]"
       >
+        <p className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-serif text-2xl text-beri tabular-nums">
+            {pesanan.jam_ambil ? tulisJam(pesanan.jam_ambil) : "Tanpa jam"}
+          </span>
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <Ikon aria-hidden className="size-5" />
+            {diantar ? "Diantar" : "Ambil di toko"}
+          </span>
+        </p>
+        {pesanan.alamat_antar && <p>{pesanan.alamat_antar}</p>}
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-semibold">{pesanan.pelanggan.nama ?? pesanan.kode}</span>
           <LabelStatus status={pesanan.status} />

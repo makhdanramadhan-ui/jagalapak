@@ -11,7 +11,7 @@ import { matikanNotifikasi } from "@/lib/klien/notifikasi";
 import type { Toko } from "@/lib/tipe";
 import { PengaturanPerangkat } from "../perangkat";
 import { DaftarAturan, DaftarLibur } from "./daftar-isian";
-import { FormulirBayar, FormulirJadwal, FormulirProfil } from "./formulir-toko";
+import { FormulirAntar, FormulirBayar, FormulirJadwal, FormulirProfil } from "./formulir-toko";
 
 function Bagian({ id, judul, children }: { id?: string; judul: string; children: ReactNode }) {
   return (
@@ -51,6 +51,9 @@ export default function HalamanToko() {
       </Bagian>
       <Bagian id="bayar" judul="Pembayaran">
         <FormulirBayar toko={data} onBerubah={berubah} />
+      </Bagian>
+      <Bagian id="antar" judul="Pengantaran">
+        <FormulirAntar toko={data} onBerubah={berubah} />
       </Bagian>
       <Bagian judul="Hari libur">
         <DaftarLibur />
