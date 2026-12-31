@@ -61,6 +61,22 @@ describe("agen toko", () => {
     expect(permintaan[0].body.messages.filter((p) => p.role === "user")).toHaveLength(1);
   });
 
+  it.each([
+    ["instagram", false, true],
+    ["instagram", true, false],
+    ["web", false, false],
+  ] as const)("di kanal %s, sudah pernah dibalas %s, memperkenalkan diri sebagai AI: %s", async (kanal, pernah, kenalan) => {
+    naskah = berurutan({ teks: "Ada, Kak." });
+    const sebelumnya = pernah ? [pesanContoh({ arah: "keluar", isi: "Halo" })] : [];
+    const isi = isiMemori({
+      pelanggan: [pelangganContoh({ kanal })],
+      pesan: [...sebelumnya, pesanContoh({ isi: input.pesan })],
+    });
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
+    expect(hasil.balasan?.includes("asisten AI")).toBe(kenalan);
+    expect(hasil.balasan?.endsWith("Ada, Kak.")).toBe(true);
+  });
+
   it("menggabungkan chat beruntun menjadi satu balasan", async () => {
     naskah = berurutan({ teks: "Siap Kak." });
     const isi = isiMemori({ pesan: [pesanContoh({ arah: "keluar", isi: "Ada yang bisa dibantu?" })] });

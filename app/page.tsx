@@ -68,7 +68,7 @@ export default function HalamanDepan() {
               Anda membuat kuenya, kami melayani pembelinya
             </h1>
             <p className="mt-6 max-w-[44ch] text-xl text-tinta max-lg:mx-auto">
-              Cukup mengobrol sebentar, toko kue Anda punya katalog dan asisten yang menerima pesanan lewat chat.
+              Cukup mengobrol sebentar, toko kue Anda punya asisten AI yang melayani pembeli dan mencatat pesanan lewat chat.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row max-lg:justify-center">
               <TautanTombol href="/daftar">Buat toko gratis</TautanTombol>
@@ -100,6 +100,7 @@ export default function HalamanDepan() {
           <div className="mt-14 grid items-center gap-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
             <div className="space-y-3 rounded-3xl bg-lembut p-5 sm:p-8">
               <Gelembung milikSaya={false}>Kak mau kue ultah cokelat buat Sabtu, sama brownies 2</Gelembung>
+              <p className="pt-1 text-right text-sm font-semibold text-beri">Dijawab AI</p>
               <Gelembung milikSaya>Bisa, Kak! Brownies ada, Sabtu juga masih kosong. Tulisan di kuenya apa?</Gelembung>
               <Gelembung milikSaya={false}>Selamat Ulang Tahun Dita</Gelembung>
               <Gelembung milikSaya>Totalnya Rp295.000, diambil Sabtu. Sudah benar, Kak?</Gelembung>
