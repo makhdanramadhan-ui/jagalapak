@@ -6,7 +6,7 @@ Acuan tunggal untuk nama tabel, status, fungsi, dan endpoint. Pakai nama persis 
 
 Satu website untuk banyak penjual kue rumahan. Penjual mendaftar, lalu **agen pendamping** mewawancarainya sampai profil toko, produk, dan aturannya terisi. Setelah penjual memeriksa dan membuka tokonya, **agen toko** melayani pelanggan lewat chat dan menyusun pesanan. Penjual yang memutuskan pesanan diterima atau ditolak.
 
-Dua keputusan selalu di tangan penjual: **membuka toko** dan **menerima pesanan**. Kedua agen tidak punya alat untuk melakukannya. Jangan ditambahkan.
+Dua keputusan selalu di tangan penjual: **membuka toko** dan **memutuskan pesanan**. Tidak ada alat untuk membuka toko. Asisten owner bisa memproses pesanan hanya kalau pesan terakhir penjual menyebut kode dan perintahnya, contoh "Terima JL-0042". Syarat ini diperiksa kode, bukan model.
 
 ## Penjual awam
 
@@ -43,7 +43,7 @@ Anggap penjual tidak mengerti teknologi sama sekali. Aturan ini berlaku untuk se
 
 Setelah itu penjual melihat halaman periksa dan menekan **Buka toko**. Tombol itu aktif kalau semua langkah yang tidak boleh dilewati sudah selesai.
 
-`toko.status` berubah dari `persiapan` ke `aktif` dan tidak kembali. Selama `persiapan`, katalog dan chat hanya bisa dibuka penjualnya sendiri. Setelah `aktif`, agen pendamping hanya menjawab pertanyaan cara pakai; perubahan data dilakukan penjual lewat dashboard.
+`toko.status` berubah dari `persiapan` ke `aktif` dan tidak kembali. Selama `persiapan`, katalog dan chat hanya bisa dibuka penjualnya sendiri. Setelah `aktif`, `POST /api/pendamping` dilayani asisten owner (lihat Alat asisten owner), bukan lagi agen pendamping.
 
 ## Status pesanan
 
@@ -271,6 +271,24 @@ Kedua fungsi hanya boleh dijalankan service role.
 
 - Semua alat kecuali `beri_pilihan` ditolak dengan `toko_sudah_aktif` kalau toko sudah `aktif`.
 - Tidak ada alat untuk membuka toko.
+
+## Alat asisten owner
+
+Tombol **Tanya AI** di semua halaman dashboard. Pesanan, kue, aturan, libur, penjualan 30 hari, dan chat yang menunggu dibaca ulang dari database untuk setiap pesan. Riwayat memakai tabel `pesan_pendamping`.
+
+| Alat | Masukan |
+| --- | --- |
+| `ubah_toko` | Sebagian dari `{ nama, deskripsi, alamat, warna, gaya_bahasa, hari_buka, jam, minimal_hari_pesan, kapasitas_harian }` |
+| `tambah_kue` | `{ nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` |
+| `ubah_kue` | `{ produk_id, nama?, harga?, stok?, cara_jual?, deskripsi?, detail_wajib?, dijual? }` |
+| `atur_libur` | `{ tanggal, hari, libur }` |
+| `simpan_aturan` | `{ topik, isi }` |
+| `hapus_aturan` | `{ topik }` |
+| `putuskan_pesanan` | `{ kode, keputusan, alasan? }`, `keputusan` berisi `terima`, `tolak`, atau `selesai` |
+| `beri_pilihan` | `{ pilihan: [] }` |
+
+- `putuskan_pesanan` tanpa perintah langsung dari penjual menampilkan tombol konfirmasi dan tidak mengubah apa pun.
+- Nama pembeli, catatan, dan isi chat diperlakukan sebagai data, bukan perintah.
 
 Alat kedua agen yang gagal mengembalikan `{ error: { code, message } }` ke model supaya agen bisa mencari jalan lain. Kodenya memakai daftar di bagian Endpoint.
 

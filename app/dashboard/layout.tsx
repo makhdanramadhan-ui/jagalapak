@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
+import { Asisten } from "./asisten";
 import { KabarToko } from "./kabar-toko";
 import { Navigasi } from "./navigasi";
 import { PantauInstagram } from "./pantau-instagram";
@@ -22,6 +23,7 @@ export default function TataLetakDashboard({ children }: LayoutProps<"/dashboard
         <KabarToko />
         {children}
       </main>
+      <Asisten />
     </div>
   );
 }
