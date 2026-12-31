@@ -22,7 +22,8 @@ Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang So
 - Setup toko lewat chat. Penjual cukup menulis "brownies 50rb" dan kuenya masuk katalog.
 - Pesanan lewat DM Instagram atau chat web, dilayani agen yang sama.
 - Pesan langsung dari katalog untuk pembeli yang tidak mau mengobrol.
-- Kue siap ambil dan pre-order, lengkap dengan hari libur dan batas pesanan per hari.
+- Kue siap ambil dan pre-order, lengkap dengan hari tutup dan batas pesanan per hari.
+- Kalender jadwal: siapa yang mengambil, kapan, dan pesan apa.
 - Pembayaran QRIS atau transfer. Agen mengecek nominal, penerima, dan tanggal di foto bukti.
 - Notifikasi pesanan di HP dan laptop. Aplikasinya bisa dipasang dari browser.
 - Nota otomatis, grafik penjualan, dan daftar kue terlaris.

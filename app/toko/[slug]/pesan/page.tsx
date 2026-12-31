@@ -35,6 +35,7 @@ export default async function HalamanPesan({ params, searchParams }: PageProps<"
         awal={dipilih?.id}
         hariIni={hariIniWib()}
         jarakPreorder={toko.minimal_hari_pesan ?? 0}
+        jamBuka={toko.jam_buka}
       />
     </div>
   );

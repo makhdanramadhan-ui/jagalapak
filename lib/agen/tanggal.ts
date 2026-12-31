@@ -1,4 +1,5 @@
 import type { Toko } from "@/lib/tipe";
+import { tutupMingguan } from "./hari-buka";
 
 const HARI_MS = 86_400_000;
 const BATAS_CARI_HARI = 90;
@@ -24,18 +25,12 @@ export function namaTanggal(tanggal: string): string {
   return new Date(tanggal).toLocaleDateString("id-ID", { dateStyle: "full", timeZone: "UTC" });
 }
 
-export const NAMA_HARI = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
-
-export function hariDari(tanggal: string): (typeof NAMA_HARI)[number] {
-  return NAMA_HARI[new Date(tanggal).getUTCDay()];
-}
-
 export function batasCari(tanggal: string): string {
   return tambahHari(tanggal, BATAS_CARI_HARI);
 }
 
 type Aturan = {
-  toko: Pick<Toko, "minimal_hari_pesan" | "kapasitas_harian">;
+  toko: Pick<Toko, "minimal_hari_pesan" | "kapasitas_harian" | "jam_buka">;
   adaPreorder: boolean;
   hariIni: string;
   jadwal: Jadwal;
@@ -45,7 +40,7 @@ export function alasanTanggalDitolak(tanggal: string, aturan: Aturan): AlasanTan
   const { toko, adaPreorder, hariIni, jadwal } = aturan;
   const jarak = adaPreorder ? (toko.minimal_hari_pesan ?? 0) : 0;
   if (tanggal < tambahHari(hariIni, jarak)) return "terlalu_dekat";
-  if (jadwal.tutup.includes(tanggal)) return "tutup";
+  if (jadwal.tutup.includes(tanggal) || tutupMingguan(tanggal, toko.jam_buka)) return "tutup";
   const penuh =
     adaPreorder && toko.kapasitas_harian !== null && (jadwal.terisi[tanggal] ?? 0) >= toko.kapasitas_harian;
   return penuh ? "penuh" : null;

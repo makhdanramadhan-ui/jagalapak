@@ -1,5 +1,5 @@
 import "server-only";
-import type { JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, StatusPesanan } from "@/lib/tipe";
+import type { JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, PesananTerjadwal, StatusPesanan } from "@/lib/tipe";
 import { kirimNota, kirimPenolakan } from "@/lib/whatsapp";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
@@ -26,6 +26,23 @@ export async function daftarPesanan(
     ...pesanan,
     jumlah_item: pesanan_item.reduce((jumlah, item) => jumlah + item.jumlah, 0),
   }));
+}
+
+export async function jadwalPesanan(tokoId: string, dari: string, sampai: string): Promise<PesananTerjadwal[]> {
+  return hasilWajib<PesananTerjadwal[]>(
+    await dbServer()
+      .from("pesanan")
+      .select("id, kode, status, tanggal_ambil, catatan, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail)")
+      .eq("toko_id", tokoId)
+      .in("status", ["menunggu", "disetujui", "selesai"])
+      .neq("pelanggan.kanal", "uji")
+      .gte("tanggal_ambil", dari)
+      .lte("tanggal_ambil", sampai)
+      .order("tanggal_ambil")
+      .order("dibuat_pada")
+      .overrideTypes<PesananTerjadwal[], { merge: false }>(),
+    "Membaca jadwal pesanan",
+  );
 }
 
 export async function detailPesanan(tokoId: string, id: string): Promise<PesananDetail> {
