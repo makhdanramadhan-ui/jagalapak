@@ -1,12 +1,13 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { LabelBayar, LabelPercobaan, LabelStatus } from "@/components/label-status";
 import { Isian } from "@/components/ui/isian";
 import { Gagal, Kosong, Memuat } from "@/components/ui/keadaan";
-import { Tombol } from "@/components/ui/tombol";
+import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { rupiah, tanggalPanjang, waktuRingkas } from "@/lib/format";
 import { api } from "@/lib/klien/api";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
@@ -71,7 +72,13 @@ export default function HalamanPesanan() {
 
   return (
     <>
-      <h1 className="font-serif text-4xl tracking-[-0.015em]">Pesanan</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="font-serif text-4xl tracking-[-0.015em]">Pesanan</h1>
+        <TautanTombol ragam="garis" href="/dashboard/jadwal">
+          <CalendarDays aria-hidden className="size-5" />
+          Jadwal
+        </TautanTombol>
+      </div>
       <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 py-1">
         {KELOMPOK.map(({ nama, status }, i) => {
           const jumlah = cocokTanggal.filter((p) => status.includes(p.status)).length;

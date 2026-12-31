@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buatAlatToko } from "../alat-toko";
-import { hariDari } from "../tanggal";
+import { hariDari } from "../hari-buka";
 import { isiMemori, pelangganContoh, penyimpananMemori, pesananContoh, produkContoh, tokoContoh, type IsiMemori } from "./penyimpanan-memori";
 
 const HARI_INI = "2027-01-04";
@@ -109,7 +109,7 @@ describe("cek_tanggal", () => {
     await expect(sesi().panggil("cek_tanggal", { tanggal: "2027-01-08", produk_id: ["ultah"] })).resolves.toEqual({
       bisa: false,
       alasan: "penuh",
-      tanggal_terdekat: "2027-01-10",
+      tanggal_terdekat: "2027-01-11",
     });
   });
 

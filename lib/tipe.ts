@@ -160,6 +160,11 @@ export type PesananRingkas = Pesanan & {
   bukti: Pick<BuktiBayar, "status">[];
 };
 
+export type PesananTerjadwal = Pick<Pesanan, "id" | "kode" | "status" | "tanggal_ambil" | "catatan"> & {
+  pelanggan: Pick<Pelanggan, "nama">;
+  item: Pick<PesananItem, "nama_produk" | "jumlah" | "detail">[];
+};
+
 export type PesananDetail = Pesanan & {
   pelanggan: Pelanggan;
   item: PesananItem[];

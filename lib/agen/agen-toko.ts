@@ -2,6 +2,7 @@ import { setTimeout as tunggu } from "node:timers/promises";
 import type { HasilAgen, Pelanggan, Pengetahuan, Pesan, Produk, Toko } from "@/lib/tipe";
 import { buatAlatToko } from "./alat-toko";
 import { rupiah } from "@/lib/format";
+import { tutupMingguan } from "./hari-buka";
 import type { AturanKlaim } from "./klaim";
 import type { Penyedia, PesanModel } from "./model";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
@@ -90,10 +91,10 @@ function tulisPesanan(toko: Toko, pesanan: PesananBerisi): string {
   return `- ${pesanan.kode}, id ${pesanan.id}, status ${pesanan.status}${tulisPembayaran(toko, pesanan)}, ambil ${pesanan.tanggal_ambil}, ${item}, total ${rupiah(pesanan.total)}`;
 }
 
-function tulisKalender(hariIni: string): string {
+function tulisKalender(hariIni: string, jamBuka: string): string {
   return Array.from({ length: HARI_KALENDER }, (_, i) => {
     const tanggal = tambahHari(hariIni, i);
-    return `${tanggal} = ${namaTanggal(tanggal)}${SEBUTAN_HARI[i] ?? ""}`;
+    return `${tanggal} = ${namaTanggal(tanggal)}${SEBUTAN_HARI[i] ?? ""}${tutupMingguan(tanggal, jamBuka) ? " TUTUP" : ""}`;
   }).join("\n");
 }
 
@@ -122,7 +123,7 @@ SUMBER JAWABAN
 MENYUSUN PESANAN
 1. Ambil id kue dari DAFTAR KUE, lalu periksa stok untuk kue siap dan tanggal ambil untuk semua kue. Panggil alat yang dibutuhkan sekaligus.
 2. Tanyakan yang belum lengkap: jumlah, tanggal ambil, dan semua detail_wajib. Jangan mengisi sendiri. Jangan menanyakan hal lain seperti nama atau nomor pemesan. Kalau semuanya sudah lengkap, langsung ke langkah 4.
-3. Kalau stok kurang atau tanggal tidak bisa, tawarkan pilihan lain yang benar-benar ada.
+3. Kalau stok kurang atau tanggal tidak bisa, sebutkan alasannya, misalnya toko tutup di hari itu, lalu tawarkan pilihan lain yang benar-benar ada. Chat dan pesanan tetap dilayani di hari tutup; yang tidak bisa hanya tanggal ambilnya.
 4. Simpan draf, tunjukkan rincian dan totalnya, lalu tanyakan apakah sudah benar.
 5. Begitu pelanggan setuju, langsung panggil ajukan_pesanan dengan id draf di bagian PESANAN PELANGGAN INI. Jangan menyimpan draf lagi atau memeriksa ulang. Setelah berhasil, ikuti bagian CARA BAYAR. Kalau tidak ada yang harus dibayar sekarang, sampaikan bahwa pesanan menunggu keputusan owner.
 - Kalau pelanggan mengubah isi pesanan, simpan draf lagi dan minta persetujuan lagi.
@@ -147,7 +148,7 @@ PESANAN PELANGGAN INI
 ${daftarPesanan}
 
 KALENDER
-${tulisKalender(hariIni)}`;
+${tulisKalender(hariIni, toko.jam_buka)}`;
 }
 
 export async function layaniPelanggan(

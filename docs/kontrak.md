@@ -96,7 +96,7 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `slug` | text, null | Unik, dibuat server dari `nama`, tidak berubah lagi setelah toko `aktif` |
 | `deskripsi` | text | Boleh string kosong |
 | `alamat` | text | Boleh string kosong |
-| `jam_buka` | text | Tulisan bebas, contoh "Senin-Sabtu, 08.00-17.00" |
+| `jam_buka` | text | Contoh "Senin-Sabtu, 08.00-17.00". Hari yang tidak disebut dianggap tutup untuk tanggal ambil, dibaca `lib/agen/hari-buka.ts` |
 | `gaya_bahasa` | text | `santai` atau `sopan` |
 | `warna` | text | `cokelat`, `merah`, `hijau`, atau `biru` |
 | `minimal_hari_pesan` | integer, null | Minimal 0 |
@@ -301,7 +301,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 | `simpan_profil` | Sebagian dari `{ nama, deskripsi, alamat, jam_buka, gaya_bahasa, warna }` | `{ toko }` |
 | `simpan_produk` | `{ produk_id?, nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
 | `hapus_produk` | `{ produk_id }` | `{ dihapus: true }` |
-| `simpan_jadwal` | `{ minimal_hari_pesan, kapasitas_harian }` | `{ toko }` |
+| `simpan_jadwal` | `{ hari_buka?, jam?, minimal_hari_pesan, kapasitas_harian }` | `{ toko }` |
 | `simpan_pengetahuan` | `{ topik, isi }` | `{ pengetahuan }` |
 | `lewati_langkah` | `{ langkah }` | `{ kemajuan }` |
 | `beri_pilihan` | `{ pilihan: [] }` | `{ ditampilkan: true }` |
@@ -388,6 +388,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `DELETE /api/produk/[id]` | | `Produk` |
 | `POST /api/produk/[id]/foto` | `multipart/form-data` dengan `foto` | `Produk` |
 | `GET /api/pesanan?status=&tanggal=` | | `PesananRingkas[]`, tanpa `draf` |
+| `GET /api/pesanan/jadwal?dari=&sampai=` | | `PesananTerjadwal[]`, tanpa pesanan percobaan |
 | `GET /api/pesanan/[id]` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/setujui` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/tolak` | `{ alasan }` | `PesananDetail` |

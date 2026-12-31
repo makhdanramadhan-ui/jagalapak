@@ -30,7 +30,7 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
     'Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
   foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati. Tombol: Lewati dulu; Tambah kue lain.",
   jadwal:
-    "Tanyakan kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Setelah dijawab, tanyakan sehari sanggup membuat berapa pesanan. Simpan setelah keduanya dijawab.",
+    "Tanyakan empat hal, satu per satu. Pertama, toko buka hari apa saja. Tombol: Setiap hari; Senin-Sabtu; Senin-Jumat. Kedua, buka jam berapa sampai jam berapa, dengan contoh 08.00-17.00. Ketiga, kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Keempat, sehari sanggup membuat berapa pesanan. Panggil simpan_jadwal sekali, setelah keempatnya dijawab.",
   bayar:
     "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan lewat apa. Tombol: QRIS; Transfer bank atau e-wallet. Untuk QRIS, minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Memilih QRIS bukan berarti melewati langkah ini. Untuk transfer, tanyakan bank atau e-wallet dan nomornya, lalu atas nama siapa.",
   aturan:

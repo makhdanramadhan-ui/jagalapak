@@ -3,6 +3,7 @@ const PILIHAN_JADWAL = ["Hari itu juga", "1 hari sebelumnya", "2 hari sebelumnya
 
 const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [POLA_JADWAL, PILIHAN_JADWAL],
+  [/buka.*hari apa|hari apa.*buka/, ["Setiap hari", "Senin-Sabtu", "Senin-Jumat"]],
   [/sudah jadi.*(dibuat|dipesan)|(dibuat|dipesan).*sudah jadi/, ["Sudah jadi", "Dibuat setelah dipesan"]],
   [/warna/, ["Cokelat", "Merah", "Hijau", "Biru"]],
   [/kue (lain|lagi)/, ["Tambah kue lain", "Sudah semua"]],

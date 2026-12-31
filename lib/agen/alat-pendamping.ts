@@ -4,6 +4,7 @@ import { temukanProduk } from "./cari-produk";
 import { rupiah } from "@/lib/format";
 import { rapikanNama, slugDariNama } from "./format";
 import { GalatAlat } from "./galat";
+import { NAMA_HARI, tulisHariBuka } from "./hari-buka";
 import { LANGKAH_BOLEH_DILEWATI, susunKemajuan } from "./kemajuan";
 import type { Penyimpanan, PerubahanToko } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
@@ -148,15 +149,23 @@ export function buatAlatPendamping(
     }),
     buatAlat({
       nama: "simpan_jadwal",
-      deskripsi: "Simpan jarak minimal pemesanan dan jumlah pesanan yang sanggup dibuat per hari.",
+      deskripsi: "Simpan hari dan jam buka, jarak minimal pemesanan, dan jumlah pesanan yang sanggup dibuat per hari.",
       skema: z.object({
+        hari_buka: z.array(z.enum(NAMA_HARI)).min(1).optional().describe("Semua hari buka satu per satu, sesuai jawaban penjual"),
+        jam: z.string().trim().max(60).optional().describe('Jam buka sampai tutup, contoh "08.00-17.00"'),
         minimal_hari_pesan: z.number().int().min(0).max(60).describe("H-1 = 1, H-3 = 3, bisa hari itu juga = 0"),
         kapasitas_harian: z.number().int().min(1).max(1000).optional().describe("Kosongkan kalau tidak dibatasi"),
       }),
-      jalankan: async ({ minimal_hari_pesan, kapasitas_harian }) => {
+      jalankan: async ({ hari_buka, jam, minimal_hari_pesan, kapasitas_harian }) => {
         await tokoPersiapan();
-        await penyimpanan.ubahToko(tokoId, { minimal_hari_pesan, kapasitas_harian: kapasitas_harian ?? null });
+        const jam_buka = hari_buka && [tulisHariBuka(hari_buka), jam].filter(Boolean).join(", ");
+        await penyimpanan.ubahToko(tokoId, {
+          minimal_hari_pesan,
+          kapasitas_harian: kapasitas_harian ?? null,
+          ...(jam_buka && { jam_buka }),
+        });
         samping.tersimpan.push(
+          ...(jam_buka ? [`Buka: ${jam_buka}`] : []),
           minimal_hari_pesan === 0 ? "Bisa pesan untuk hari itu juga" : `Pesan minimal ${minimal_hari_pesan} hari sebelumnya`,
           kapasitas_harian ? `Paling banyak ${kapasitas_harian} pesanan per hari` : "Pesanan per hari tidak dibatasi",
         );
