@@ -6,7 +6,7 @@ const sans = Figtree({ subsets: ["latin"], variable: "--huruf-sans" });
 const serif = Young_Serif({ subsets: ["latin"], weight: "400", variable: "--huruf-serif" });
 
 export const metadata: Metadata = {
-  title: { default: "JagaLapak", template: "%s | JagaLapak" },
+  title: { default: "Kuelola", template: "%s | Kuelola" },
   description: "Penjual kue cukup mengobrol, lalu tokonya punya asisten AI yang melayani pembeli.",
 };
 

@@ -1,8 +1,8 @@
-# JagaLapak
+# Kuelola
 
 Penjual kue cukup mengobrol dengan AI, lalu tokonya punya katalog dan agen yang melayani pesanan. Penjual tetap yang memutuskan pesanan diterima atau tidak.
 
-Dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development. Aplikasinya bisa dicoba di https://jagalapak.vercel.app.
+Dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development. Aplikasinya bisa dicoba di https://kuelola.vercel.app.
 
 ## Masalahnya
 
@@ -73,9 +73,9 @@ Struktur data, daftar alat agen, dan endpoint ada di [docs/kontrak.md](docs/kont
 
 ## Mencoba aplikasi
 
-**Sebagai pembeli.** Buka [Kue Bunda](https://jagalapak.vercel.app/toko/kue-bunda) atau [Dapur Rani](https://jagalapak.vercel.app/toko/dapur-rani), tekan **Tanya atau pesan lewat chat**, lalu tulis misalnya "kak mau brownies 2 buat besok". Asisten membalas sekitar 10 detik setelah pesan terakhir supaya beberapa chat beruntun dijawab sekaligus.
+**Sebagai pembeli.** Buka [Kue Bunda](https://kuelola.vercel.app/toko/kue-bunda) atau [Dapur Rani](https://kuelola.vercel.app/toko/dapur-rani), tekan **Tanya atau pesan lewat chat**, lalu tulis misalnya "kak mau brownies 2 buat besok". Asisten membalas sekitar 10 detik setelah pesan terakhir supaya beberapa chat beruntun dijawab sekaligus.
 
-**Sebagai penjual.** Buat toko baru di [halaman daftar](https://jagalapak.vercel.app/daftar), atau masuk ke toko contoh:
+**Sebagai penjual.** Buat toko baru di [halaman daftar](https://kuelola.vercel.app/daftar), atau masuk ke toko contoh:
 
 | Email | Kata sandi |
 | --- | --- |
@@ -143,4 +143,4 @@ Arahkan webhook aplikasi Meta ke `/api/whatsapp/webhook`, langganan field `messa
 
 ## Lisensi dan atribusi
 
-Hak cipta 2026 tim JagaLapak. Sumber dan lisensi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Huruf Young Serif dan Figtree memakai SIL Open Font License 1.1, ikon dari Lucide memakai ISC License.
+Hak cipta 2026 tim Kuelola. Sumber dan lisensi foto kue ada di [supabase/contoh/ATRIBUSI.md](supabase/contoh/ATRIBUSI.md). Huruf Young Serif dan Figtree memakai SIL Open Font License 1.1, ikon dari Lucide memakai ISC License.
