@@ -4,7 +4,8 @@ import { CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
-import { LabelBayar, LabelPercobaan, LabelStatus } from "@/components/label-status";
+import { LabelBayar, LabelPercobaan, LabelStatus, LabelTerima } from "@/components/label-status";
+import { SaringTerima, saringTerima, type SaringanTerima } from "@/components/saring-terima";
 import { Isian } from "@/components/ui/isian";
 import { Gagal, Kosong, Memuat } from "@/components/ui/keadaan";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
@@ -49,9 +50,9 @@ function BarisPesanan({ pesanan, bayarDiMuka }: { pesanan: PesananRingkas; bayar
             {bayarDiMuka && pesanan.status === "menunggu" && <LabelBayar bukti={pesanan.bukti} />}
             {pesanan.pelanggan.kanal === "uji" && <LabelPercobaan />}
           </p>
-          <p className="text-redup">
-            {pesanan.cara_terima === "antar" ? "Diantar" : "Diambil"}
-            {pesanan.jam_ambil && ` ${tulisJam(pesanan.jam_ambil)}`}
+          <p className="flex flex-wrap items-center gap-x-3">
+            <LabelTerima cara={pesanan.cara_terima} />
+            {pesanan.jam_ambil && <span className="tabular-nums">{tulisJam(pesanan.jam_ambil)}</span>}
           </p>
           <p className="text-redup">
             {pesanan.jumlah_item} kue, masuk {waktuRingkas(pesanan.dibuat_pada)}
@@ -66,13 +67,15 @@ function BarisPesanan({ pesanan, bayarDiMuka }: { pesanan: PesananRingkas; bayar
 export default function HalamanPesanan() {
   const [pilihan, setPilihan] = useState(0);
   const [tanggal, setTanggal] = useState("");
+  const [cara, setCara] = useState<SaringanTerima>("semua");
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const { data, error, mutate } = useSWR("/api/pesanan", api<PesananRingkas[]>, { refreshInterval: JEDA_PERIKSA_MS });
   usePesananLangsung(toko.data?.id);
 
   const kelompok = KELOMPOK[pilihan];
   const cocokTanggal = data?.filter((p) => !tanggal || p.tanggal_ambil === tanggal) ?? [];
-  const tampil = cocokTanggal.filter((p) => kelompok.status.includes(p.status));
+  const cocokCara = saringTerima(cocokTanggal, cara);
+  const tampil = cocokCara.filter((p) => kelompok.status.includes(p.status));
 
   return (
     <>
@@ -85,7 +88,7 @@ export default function HalamanPesanan() {
       </div>
       <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 py-1">
         {KELOMPOK.map(({ nama, status }, i) => {
-          const jumlah = cocokTanggal.filter((p) => status.includes(p.status)).length;
+          const jumlah = cocokCara.filter((p) => status.includes(p.status)).length;
           return (
             <button
               key={nama}
@@ -101,8 +104,9 @@ export default function HalamanPesanan() {
           );
         })}
       </div>
-      <div className="flex items-end gap-3 py-5">
-        <Isian label="Tanggal ambil" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-4 py-5">
+        <SaringTerima nilai={cara} onPilih={setCara} />
+        <Isian label="Tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
         {tanggal && (
           <Tombol ragam="polos" onClick={() => setTanggal("")}>
             Semua tanggal

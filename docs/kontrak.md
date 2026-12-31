@@ -112,6 +112,12 @@ Semua kolom wajib diisi kecuali yang ditandai `null`.
 | `nama_penerima` | text | Dicocokkan dengan bukti pembayaran |
 | `ongkir` | integer, null | `null` berarti tidak mengantar, `0` gratis, selain itu satu ongkir untuk semua alamat |
 | `wilayah_antar` | text | Batas antar dalam kalimat penjual, contoh "Paling jauh 5 km" |
+| `gaya` | text | `klasik`, `galeri`, atau `ringkas`. Belum dipakai aplikasi |
+| `foto_sampul` | text, null | Belum dipakai aplikasi |
+| `ongkir_per_km` | boolean | `true` berarti `ongkir` dihitung per kilometer. Belum dipakai aplikasi |
+| `jarak_antar_maks_km` | integer, null | Belum dipakai aplikasi |
+| `lokasi_lat` | float8, null | Belum dipakai aplikasi |
+| `lokasi_lng` | float8, null | Belum dipakai aplikasi |
 
 ### `pengetahuan`
 
@@ -138,6 +144,7 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `detail_wajib` | text[] | Yang harus ditanyakan agen, contoh `["rasa", "tulisan di kue"]` |
 | `foto_url` | text, null | |
 | `aktif` | boolean | `DELETE` mengubahnya menjadi `false`, barisnya tetap ada |
+| `urutan` | integer | Belum dipakai aplikasi |
 
 ### `pelanggan`
 
@@ -186,6 +193,9 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `cara_terima` | text | `ambil` atau `antar` |
 | `alamat_antar` | text, null | Wajib untuk `antar` |
 | `ongkir` | integer | Disalin dari `toko`, sudah termasuk di `total` |
+| `tujuan_lat` | float8, null | Belum dipakai aplikasi |
+| `tujuan_lng` | float8, null | Belum dipakai aplikasi |
+| `jarak_m` | integer, null | Belum dipakai aplikasi |
 
 ### `pesanan_item`
 

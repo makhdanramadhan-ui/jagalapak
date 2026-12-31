@@ -11,6 +11,7 @@ alter table public.pesanan_item disable trigger user;
 delete from public.jejak_agen where toko_id in (select id from toko_uji);
 delete from public.pesan_pendamping where toko_id in (select id from toko_uji);
 delete from public.tanggal_tutup where toko_id in (select id from toko_uji);
+delete from public.bukti_bayar where toko_id in (select id from toko_uji);
 delete from public.pesanan_item where pesanan_id in
   (select id from public.pesanan where toko_id in (select id from toko_uji));
 delete from public.pesanan where toko_id in (select id from toko_uji);
