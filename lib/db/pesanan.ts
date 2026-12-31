@@ -1,7 +1,8 @@
 import "server-only";
 import type { BuktiBayar, JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, PesananTerjadwal, StatusPesanan } from "@/lib/tipe";
+import { UANG_BELUM_MASUK } from "@/lib/agen/bukti-bayar";
 import { alamatBukti } from "@/lib/pembayaran";
-import { kirimNota, kirimPenolakan } from "@/lib/whatsapp";
+import { kirimNota, kirimPenolakan, kirimUangBelumMasuk } from "@/lib/whatsapp";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
 
@@ -127,6 +128,27 @@ export async function tolakPesanan(tokoId: string, id: string, alasan: string): 
     await dbServer().from("pelanggan").update({ perlu_dibalas: true }).eq("id", pesanan.pelanggan_id).select("id"),
     "Menandai pengembalian uang",
   );
+  return detailPesanan(tokoId, id);
+}
+
+export async function tandaiUangBelumMasuk(tokoId: string, id: string): Promise<PesananDetail> {
+  const pesanan = await detailPesanan(tokoId, id);
+  const diperiksa = pesanan.bukti.filter((b) => b.status !== "tidak_cocok");
+  if (pesanan.status !== "menunggu" || diperiksa.length === 0) throw new GalatApi("status_tidak_sesuai");
+  await Promise.all(
+    diperiksa.map(async ({ id: buktiId, temuan }) =>
+      hasilWajib(
+        await dbServer()
+          .from("bukti_bayar")
+          .update({ status: "tidak_cocok", temuan: [UANG_BELUM_MASUK, ...temuan] })
+          .eq("toko_id", tokoId)
+          .eq("id", buktiId)
+          .select("id"),
+        "Menandai uang belum masuk",
+      ),
+    ),
+  );
+  await kirimUangBelumMasuk(id).catch((galat: unknown) => console.error("Kabar uang belum masuk gagal dikirim", galat));
   return detailPesanan(tokoId, id);
 }
 

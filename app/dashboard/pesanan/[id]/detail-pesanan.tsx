@@ -22,7 +22,7 @@ import { BuktiPembayaran } from "./bukti-pembayaran";
 const JEDA_PERIKSA_MS = 10_000;
 const ALASAN_CEPAT = ["Tanggalnya sudah penuh", "Bahannya sedang habis", "Toko sedang libur"];
 
-type Aksi = "setujui" | "tolak" | "selesai" | "kirim-nota";
+type Aksi = "setujui" | "uang-belum-masuk" | "tolak" | "selesai" | "kirim-nota";
 
 function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: (isi: PesananDetail) => Promise<unknown> }) {
   const [menolak, setMenolak] = useState(false);
@@ -38,13 +38,26 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
   return (
     <div className="space-y-4">
       <PesanGalat>{galat}</PesanGalat>
-      {pesanan.status === "menunggu" && !menolak && (
+      {pesanan.status === "menunggu" && !menolak && adaBukti && (
+        <div className="grid gap-3">
+          <Tombol ragam="terima" disabled={sibuk} onClick={() => lakukan("setujui")}>
+            {sibuk ? "Mohon tunggu" : "Uang sudah masuk, terima"}
+          </Tombol>
+          <Tombol ragam="bahaya" disabled={sibuk} onClick={() => lakukan("uang-belum-masuk")}>
+            Uang belum masuk
+          </Tombol>
+          <Tombol ragam="polos" disabled={sibuk} onClick={() => setMenolak(true)}>
+            Batalkan pesanan ini
+          </Tombol>
+        </div>
+      )}
+      {pesanan.status === "menunggu" && !menolak && !adaBukti && (
         <div className="grid grid-cols-[1fr_2fr] gap-3">
           <Tombol ragam="bahaya" disabled={sibuk} onClick={() => setMenolak(true)}>
             Tolak
           </Tombol>
           <Tombol ragam="terima" disabled={sibuk} onClick={() => lakukan("setujui")}>
-            {sibuk ? "Mohon tunggu" : adaBukti ? "Uang masuk, terima" : "Terima pesanan"}
+            {sibuk ? "Mohon tunggu" : "Terima pesanan"}
           </Tombol>
         </div>
       )}

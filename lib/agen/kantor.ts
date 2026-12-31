@@ -4,7 +4,7 @@ import type { IsiProduk } from "./penyimpanan";
 export type PesananToko = Pesanan & {
   pelanggan: { nama: string | null };
   item: Pick<PesananItem, "nama_produk" | "jumlah" | "detail">[];
-  bukti: Pick<BuktiBayar, "status">[];
+  bukti: Pick<BuktiBayar, "status" | "temuan">[];
 };
 
 export type PerubahanProfil = Partial<
@@ -32,5 +32,6 @@ export interface Kantor {
   bukaTanggal(tanggal: string): Promise<unknown>;
   terima(pesananId: string): Promise<unknown>;
   tolak(pesananId: string, alasan: string): Promise<unknown>;
+  uangBelumMasuk(pesananId: string): Promise<unknown>;
   selesaikan(pesananId: string): Promise<unknown>;
 }

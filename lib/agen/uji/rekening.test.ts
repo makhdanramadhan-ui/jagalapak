@@ -15,7 +15,7 @@ it("menampilkan semua cara bayar dalam satu tagihan", () => {
     [
       "Pembayaran JL-0001: Rp65.000",
       "Bayar lewat salah satu:",
-      "- QRIS di foto a.n. KUE BUNDA",
+      "- QRIS a.n. KUE BUNDA",
       "- BCA 1234567890 a.n. Siti Aminah",
       "- GoPay 0812-3456-7890 a.n. Budi",
       "Setelah bayar, kirim foto buktinya di chat ini ya, Kak.",

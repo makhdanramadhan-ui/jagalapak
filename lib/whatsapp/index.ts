@@ -3,7 +3,7 @@ import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
 import { kirimInstagram } from "@/lib/instagram";
 import type { Pelanggan, Toko } from "@/lib/tipe";
-import { tulisNota, tulisPenolakan, type PesananUntukPesan } from "./pesan";
+import { tulisNota, tulisPenolakan, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan";
 
 const ALAMAT_API = "https://graph.facebook.com/v27.0";
 const BATAS_WAKTU_MS = 10_000;
@@ -66,7 +66,7 @@ async function bacaPesanan(pesananId: string): Promise<PesananUntukPesan> {
   return hasilWajib(
     await dbServer()
       .from("pesanan")
-      .select("*, item:pesanan_item(*), bukti:bukti_bayar(status), toko!inner(nama)")
+      .select("*, item:pesanan_item(*), bukti:bukti_bayar(status), toko!inner(nama, alamat, qris_url, rekening, nama_penerima)")
       .eq("id", pesananId)
       .maybeSingle<PesananUntukPesan>(),
     "Membaca pesanan",
@@ -85,4 +85,9 @@ export async function kirimNota(pesananId: string): Promise<void> {
 export async function kirimPenolakan(pesananId: string): Promise<void> {
   const pesanan = await bacaPesanan(pesananId);
   await kirimPesan({ pelangganId: pesanan.pelanggan_id, isi: tulisPenolakan(pesanan) });
+}
+
+export async function kirimUangBelumMasuk(pesananId: string): Promise<void> {
+  const pesanan = await bacaPesanan(pesananId);
+  await kirimPesan({ pelangganId: pesanan.pelanggan_id, isi: tulisUangBelumMasuk(pesanan) });
 }

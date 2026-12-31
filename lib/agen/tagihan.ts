@@ -17,11 +17,15 @@ export function perluDibayar(toko: Toko, pesanan: Pick<PesananBerisi, "status" |
   return toko.cara_bayar === "di_muka" && pesanan.status === "menunggu" && !sudahDibayar(pesanan);
 }
 
-export function tulisTagihan(toko: Toko, { kode, total }: Pick<PesananBerisi, "kode" | "total">): string {
-  const tujuan = [
-    ...(toko.qris_url ? [`QRIS di foto${toko.nama_penerima ? ` a.n. ${toko.nama_penerima}` : ""}`] : []),
+export function tujuanBayar(toko: Pick<Toko, "qris_url" | "rekening" | "nama_penerima">): string[] {
+  return [
+    ...(toko.qris_url ? [`QRIS${toko.nama_penerima ? ` a.n. ${toko.nama_penerima}` : ""}`] : []),
     ...bacaRekening(toko).map(tulisSatuRekening),
   ];
+}
+
+export function tulisTagihan(toko: Toko, { kode, total }: Pick<PesananBerisi, "kode" | "total">): string {
+  const tujuan = tujuanBayar(toko);
   return [
     `Pembayaran ${kode}: ${rupiah(total)}`,
     ...(tujuan.length > 1 ? ["Bayar lewat salah satu:", ...tujuan.map((t) => `- ${t}`)] : tujuan),

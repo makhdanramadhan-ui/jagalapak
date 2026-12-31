@@ -30,7 +30,9 @@ begin
   execute isi || quote_literal(repeat('a', 64)) || ',''R1'',''tidak_cocok'')';
   execute isi || quote_literal(repeat('a', 64)) || ',''R1'',''cocok'')';
   perform pg_temp.harus_gagal(isi || quote_literal(repeat('b', 64)) || ',''R2'',''cocok'')', '23505');
-  perform pg_temp.harus_gagal(format('update bukti_bayar set status=''cocok'' where toko_id=%L', a), '42501');
+  perform pg_temp.harus_gagal(format('update bukti_bayar set sidik=repeat(''d'',64) where toko_id=%L', a), '42501');
+  update bukti_bayar set status = 'tidak_cocok' where pesanan_id = p.id and status = 'cocok';
+  execute isi || quote_literal(repeat('a', 64)) || ',''R1'',''cocok'')';
   perform pg_temp.harus_gagal(replace(isi, a::text, (select id::text from toko where slug = 'uji-2'))
     || quote_literal(repeat('c', 64)) || ',null,''tidak_cocok'')', '23503');
 
@@ -65,7 +67,7 @@ do $$
 begin
   assert (select count(*) = 0 from bukti_bayar), 'bukti terlihat tanpa login';
   perform set_config('request.jwt.claim.sub', (select '00000000-0000-0000-0000-000000000001'), true);
-  assert (select count(*) = 2 from bukti_bayar), 'pemilik harus melihat buktinya';
+  assert (select count(*) = 3 from bukti_bayar), 'pemilik harus melihat buktinya';
   perform set_config('request.jwt.claim.sub', (select '00000000-0000-0000-0000-000000000002'), true);
   assert (select count(*) = 0 from bukti_bayar), 'toko lain tidak boleh melihat bukti';
 end;

@@ -135,6 +135,7 @@ alter table public.langganan_notifikasi enable row level security;
 revoke all on public.bukti_bayar, public.langganan_notifikasi from public, anon, authenticated, service_role;
 grant select on public.bukti_bayar to authenticated;
 grant select, insert on public.bukti_bayar to service_role;
+grant update (status, temuan) on public.bukti_bayar to service_role;
 grant select, insert, update, delete on public.langganan_notifikasi to service_role;
 drop policy if exists baca_milik_sendiri on public.bukti_bayar;
 create policy baca_milik_sendiri on public.bukti_bayar for select to authenticated

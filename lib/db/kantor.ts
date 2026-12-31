@@ -5,7 +5,7 @@ import type { Toko } from "@/lib/tipe";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
 import { daftarPercakapan } from "./percakapan";
-import { selesaikanPesanan, setujuiPesanan, tolakPesanan } from "./pesanan";
+import { selesaikanPesanan, setujuiPesanan, tandaiUangBelumMasuk, tolakPesanan } from "./pesanan";
 import { ringkasanPenjualan } from "./penjualan";
 import { buatProduk, daftarProduk, ubahProduk } from "./produk";
 import {
@@ -32,7 +32,7 @@ async function pesananTerkini(tokoId: string): Promise<PesananToko[]> {
   return hasilWajib<PesananToko[]>(
     await dbServer()
       .from("pesanan")
-      .select("*, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail), bukti:bukti_bayar(status)")
+      .select("*, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail), bukti:bukti_bayar(status, temuan)")
       .eq("toko_id", tokoId)
       .neq("status", "draf")
       .neq("pelanggan.kanal", "uji")
@@ -66,6 +66,7 @@ export function kantorToko(tokoId: string): Kantor {
     bukaTanggal: (tanggal) => untukAgen(hapusTanggalTutup(tokoId, tanggal)),
     terima: (id) => untukAgen(setujuiPesanan(tokoId, id)),
     tolak: (id, alasan) => untukAgen(tolakPesanan(tokoId, id, alasan)),
+    uangBelumMasuk: (id) => untukAgen(tandaiUangBelumMasuk(tokoId, id)),
     selesaikan: (id) => untukAgen(selesaikanPesanan(tokoId, id)),
   };
 }

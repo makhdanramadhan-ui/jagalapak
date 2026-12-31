@@ -1,16 +1,17 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { nilaiBukti, PERINTAH_BACA_BUKTI, skemaBacaan, type Bacaan } from "@/lib/agen/bukti-bayar";
+import { nilaiBukti, PERINTAH_BACA_BUKTI, rincianBukti, skemaBacaan, UANG_BELUM_MASUK, type Bacaan } from "@/lib/agen/bukti-bayar";
+import { jamWib } from "@/lib/agen/jam";
 import { ModelTidakTersedia, penyediaDariEnv } from "@/lib/agen/model";
 import { lihatGambar } from "@/lib/agen/penglihatan";
-import { penerimaSah } from "@/lib/agen/rekening";
+import { bacaRekening, penerimaSah } from "@/lib/agen/rekening";
 import { hariIniWib } from "@/lib/agen/tanggal";
 import { GalatApi, hasilWajib } from "@/lib/db/galat";
 import type { Gambar } from "@/lib/db/gambar";
 import { dbServer } from "@/lib/db/klien";
 import { rupiah } from "@/lib/format";
-import type { BuktiBayar, HasilAgen, Pelanggan, StatusBukti, Toko } from "@/lib/tipe";
+import type { BuktiBayar, HasilAgen, Pelanggan, Toko } from "@/lib/tipe";
 
 const BUCKET_BUKTI = "bukti";
 const BUCKET_FOTO = "foto";
@@ -23,10 +24,13 @@ const SEDANG_DIPERIKSA = "Bukti pembayarannya sudah saya terima, Kak. Owner seda
 const TIDAK_TERBACA =
   "Terima kasih, Kak. Saya belum bisa membaca fotonya, jadi saya teruskan ke owner untuk diperiksa langsung.";
 const TERLALU_BANYAK = "Maaf Kak, buktinya beberapa kali belum cocok. Saya sambungkan ke owner supaya diperiksa langsung.";
+const DIKIRIM_ULANG =
+  "Bukti ini sudah pernah dicek owner dan uangnya waktu itu belum masuk, Kak. Saya minta owner mengeceknya sekali lagi ya, nanti saya kabari di sini.";
 const SUDAH_DIPAKAI = "Bukti ini sudah pernah dipakai untuk pesanan lain.";
 
 type PelangganBertoko = Pelanggan & { toko: Toko };
-type PesananDitagih = { id: string; kode: string; total: number; dibuat_pada: string; bukti: { status: StatusBukti }[] };
+type BuktiLama = Pick<BuktiBayar, "status" | "sidik" | "nomor_referensi" | "temuan">;
+type PesananDitagih = { id: string; kode: string; total: number; dibuat_pada: string; bukti: BuktiLama[] };
 type BuktiBaru = Omit<BuktiBayar, "id" | "dibuat_pada">;
 
 async function bacaBukti(gambar: Gambar): Promise<Bacaan | null> {
@@ -76,7 +80,7 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
   const menunggu = hasilWajib<PesananDitagih[]>(
     await db
       .from("pesanan")
-      .select("id, kode, total, dibuat_pada, bukti:bukti_bayar(status)")
+      .select("id, kode, total, dibuat_pada, bukti:bukti_bayar(status, sidik, nomor_referensi, temuan)")
       .eq("pelanggan_id", pelangganId)
       .eq("status", "menunggu")
       .order("dibuat_pada", { ascending: false }),
@@ -102,16 +106,30 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
     return { balasan: TIDAK_TERBACA, pesananId: pesanan.id, kejadian: "bukti_masuk" };
   }
 
+  const tagihan = {
+    total: pesanan.total,
+    penerimaSah: penerimaSah(toko),
+    rekening: bacaRekening(toko),
+    namaQris: toko.qris_url ? toko.nama_penerima : null,
+    dipesanPada: hariIniWib(new Date(pesanan.dibuat_pada)),
+    jamPesan: jamWib(new Date(pesanan.dibuat_pada)),
+    hariIni: hariIniWib(new Date()),
+  };
   const dipakai =
     (await pernahDipakai(toko.id, "sidik", sidik)) || (await pernahDipakai(toko.id, "nomor_referensi", dasar.nomor_referensi));
   const nilai = dipakai
-    ? { cocok: false, alasan: SUDAH_DIPAKAI, temuan: [SUDAH_DIPAKAI] }
-    : nilaiBukti(bacaan, {
-        total: pesanan.total,
-        penerimaSah: penerimaSah(toko),
-        dipesanPada: hariIniWib(new Date(pesanan.dibuat_pada)),
-        hariIni: hariIniWib(new Date()),
-      });
+    ? { cocok: false, alasan: SUDAH_DIPAKAI, temuan: [SUDAH_DIPAKAI, ...rincianBukti(bacaan, tagihan)] }
+    : nilaiBukti(bacaan, tagihan);
+  const pernahDicekOwner = pesanan.bukti.some(
+    (b) =>
+      b.temuan[0] === UANG_BELUM_MASUK &&
+      (b.sidik === sidik || (dasar.nomor_referensi !== null && b.nomor_referensi === dasar.nomor_referensi)),
+  );
+  if (nilai.cocok && pernahDicekOwner) {
+    const temuan = ["Perhatikan: bukti yang sama dikirim lagi, cek ulang uangnya", ...nilai.temuan];
+    await catatBukti({ ...dasar, status: "belum_dicek", temuan });
+    return { balasan: DIKIRIM_ULANG, pesananId: pesanan.id, kejadian: "bukti_masuk" };
+  }
   if (nilai.cocok && (await catatBukti({ ...dasar, status: "cocok", temuan: nilai.temuan }))) {
     return {
       balasan: `Terima kasih, Kak. Bukti pembayaran ${rupiah(pesanan.total)} untuk ${pesanan.kode} cocok. Owner cek uang masuknya dulu ya, nanti saya kabari di sini.`,
@@ -121,7 +139,8 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
   }
 
   const alasan = nilai.alasan ?? SUDAH_DIPAKAI;
-  await catatBukti({ ...dasar, status: "tidak_cocok", temuan: [alasan] });
+  const temuan = nilai.alasan ? nilai.temuan : [SUDAH_DIPAKAI, ...nilai.temuan];
+  await catatBukti({ ...dasar, status: "tidak_cocok", temuan });
   if (pesanan.bukti.length + 1 >= BATAS_PERCOBAAN) {
     await tandaiPerluDibalas(pelangganId);
     return { balasan: TERLALU_BANYAK, pesananId: pesanan.id, kejadian: "perlu_dibalas" };

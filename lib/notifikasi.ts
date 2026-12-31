@@ -5,6 +5,7 @@ import { dbServer } from "@/lib/db/klien";
 import { rupiah } from "@/lib/format";
 import type { Kejadian } from "@/lib/tipe";
 
+const RINCIAN_PENTING = /^(Waktu transfer|Pengirim|Cek uang di|Perhatikan):/;
 const SUDAH_MATI = [404, 410];
 const LAYANAN_PUSH = /^https:\/\/([\w-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)\//;
 
@@ -53,7 +54,7 @@ async function kirimKeToko(tokoId: string, isi: { judul: string; teks: string; a
 type Sumber = {
   toko_id: string;
   nama: string | null;
-  pesanan: { id: string; kode: string; total: number }[];
+  pesanan: { id: string; kode: string; total: number; bukti: { temuan: string[]; dibuat_pada: string }[] }[];
 };
 
 export async function kabariPenjual(pelangganId: string, kejadian: Kejadian, pesananId?: string): Promise<void> {
@@ -61,7 +62,7 @@ export async function kabariPenjual(pelangganId: string, kejadian: Kejadian, pes
     const { toko_id, nama, pesanan } = hasilWajib<Sumber>(
       await dbServer()
         .from("pelanggan")
-        .select("toko_id, nama, pesanan(id, kode, total)")
+        .select("toko_id, nama, pesanan(id, kode, total, bukti:bukti_bayar(temuan, dibuat_pada))")
         .eq("id", pelangganId)
         .maybeSingle<Sumber>(),
       "Membaca pelanggan",
@@ -71,9 +72,11 @@ export async function kabariPenjual(pelangganId: string, kejadian: Kejadian, pes
       await kirimKeToko(toko_id, { judul: "Pembeli menunggu balasan Anda", teks: nama ?? "Buka chat", alamat: "/dashboard/chat" });
       return;
     }
+    const bukti = dipesan.bukti.toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)).at(0);
+    const rincian = bukti?.temuan.filter((t) => RINCIAN_PENTING.test(t)) ?? [];
     await kirimKeToko(toko_id, {
       judul: kejadian === "bukti_masuk" ? "Bukti bayar masuk, cek uangnya" : "Pesanan baru",
-      teks: `${dipesan.kode}, ${rupiah(dipesan.total)}`,
+      teks: [`${dipesan.kode}, ${rupiah(dipesan.total)}`, ...(kejadian === "bukti_masuk" ? rincian : [])].join("\n"),
       alamat: `/dashboard/pesanan/${dipesan.id}`,
     });
   } catch (galat) {

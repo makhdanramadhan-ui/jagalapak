@@ -261,7 +261,7 @@ Satu baris per foto yang dikirim pembeli. Satu pesanan paling banyak punya satu 
 | `foto` | text | Jalur di bucket `bukti` |
 | `sidik` | text | SHA-256 isi foto |
 | `nomor_referensi` | text, null | |
-| `temuan` | text[] | Hasil pemeriksaan yang ditampilkan ke penjual |
+| `temuan` | text[] | Ditampilkan ke penjual sebagai `Label: isi`: nominal, waktu transfer (tanggal dan jam), pengirim, penerima, nomor referensi, dan rekening yang harus dicek. Alasan penolakan ditulis paling atas |
 | `dibuat_pada` | timestamptz | |
 
 `cocok` berarti isi foto sesuai tagihan, bukan uangnya sudah masuk. Pesanan tetap `menunggu` sampai penjual menerimanya.
@@ -338,7 +338,7 @@ Tombol **Tanya AI** di semua halaman dashboard. Pesanan, kue, aturan, libur, pen
 | `atur_libur` | `{ tanggal, hari, libur }` |
 | `simpan_aturan` | `{ topik, isi }` |
 | `hapus_aturan` | `{ topik }` |
-| `putuskan_pesanan` | `{ kode, keputusan, alasan? }`, `keputusan` berisi `terima`, `tolak`, atau `selesai` |
+| `putuskan_pesanan` | `{ kode, keputusan, alasan? }`, `keputusan` berisi `terima`, `uang_belum_masuk`, `tolak`, atau `selesai` |
 | `beri_pilihan` | `{ pilihan: [] }` |
 
 - `putuskan_pesanan` tanpa perintah langsung dari penjual menampilkan tombol konfirmasi dan tidak mengubah apa pun.
@@ -427,6 +427,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/pesanan/[id]` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/setujui` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/tolak` | `{ alasan }` | `PesananDetail` |
+| `POST /api/pesanan/[id]/uang-belum-masuk` | | `PesananDetail`, tetap `menunggu`. Bukti menjadi `tidak_cocok` dan pembeli diminta mengecek transfernya |
 | `POST /api/pesanan/[id]/selesai` | | `PesananDetail` |
 | `POST /api/pesanan/[id]/kirim-nota` | | `PesananDetail` |
 | `GET /api/percakapan?perlu_dibalas=true` | | `Percakapan[]` |
