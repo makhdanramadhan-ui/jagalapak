@@ -25,11 +25,10 @@ export async function generateMetadata({ params }: PageProps<"/toko/[slug]">): P
   return isi ? { title: isi.toko.nama, description: isi.toko.deskripsi || `Pesan kue dari ${isi.toko.nama}` } : {};
 }
 
-function alamatPesan({ slug, nomor_whatsapp }: Katalog["toko"], kue?: Produk): string {
-  const pesan = kue ? `Halo, saya mau pesan ${kue.nama}` : "Halo, saya mau pesan kue";
+function alamatChat({ slug, nomor_whatsapp }: Katalog["toko"]): string {
   return nomor_whatsapp
-    ? `https://wa.me/${nomor_whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(pesan)}`
-    : `/toko/${slug}/chat${kue ? `?kue=${kue.id}` : ""}`;
+    ? `https://wa.me/${nomor_whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Halo, saya mau pesan kue")}`
+    : `/toko/${slug}/chat`;
 }
 
 function KartuKue({ kue, toko }: { kue: Produk; toko: Katalog["toko"] }) {
@@ -51,7 +50,7 @@ function KartuKue({ kue, toko }: { kue: Produk; toko: Katalog["toko"] }) {
             {kue.cara_jual === "siap" && <p className="text-redup">{kue.stok > 0 ? `Sisa ${kue.stok}` : "Sedang habis"}</p>}
           </div>
           {bisaDipesan && (
-            <TautanTombol ragam="toko" href={alamatPesan(toko, kue)} aria-label={`Pesan ${kue.nama}`}>
+            <TautanTombol ragam="toko" href={`/toko/${toko.slug}/pesan?kue=${kue.id}`} aria-label={`Pesan ${kue.nama}`}>
               Pesan
             </TautanTombol>
           )}
@@ -122,7 +121,7 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
       <div className="fixed inset-x-0 bottom-0 flex justify-center px-5 pb-5">
         <TautanTombol
           ragam="toko"
-          href={alamatPesan(toko)}
+          href={alamatChat(toko)}
           className="min-h-14 w-full shadow-[0_10px_24px_-8px_rgb(59_23_32/0.5)] sm:w-auto sm:px-8"
         >
           <MessageCircle aria-hidden className="size-5" />
