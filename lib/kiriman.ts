@@ -51,7 +51,7 @@ async function prosesSatu(): Promise<void> {
       .match({ id: j.pelanggan, toko_id: j.toko, kanal: j.kanal })
       .single<Pelanggan & { toko: Toko }>(), "Membaca penerima");
     // Web/uji dikomit bersamaan dengan status pengiriman di RPC hasil.
-    if (j.kanal === "instagram" || j.kanal === "whatsapp") {
+    if (j.kanal === "instagram" || j.kanal === "whatsapp" || j.kanal === "telegram") {
       hasil = "tak_pasti";
       eksternal = await kirimKeKanal(pelanggan, isi, foto);
       if (!eksternal?.trim()) throw new Error("Tanpa konfirmasi");

@@ -1,6 +1,6 @@
 export type KunciLangkah = "nama" | "produk" | "foto" | "jadwal" | "bayar" | "aturan" | "coba";
 export type CaraJual = "siap" | "preorder";
-export type Kanal = "whatsapp" | "instagram" | "web" | "uji";
+export type Kanal = "whatsapp" | "instagram" | "telegram" | "web" | "uji";
 export type CaraBayar = "di_muka" | "saat_ambil";
 export type CaraTerima = "ambil" | "antar";
 export type StatusBukti = "cocok" | "tidak_cocok" | "belum_dicek";
