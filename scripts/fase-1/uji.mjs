@@ -72,7 +72,7 @@ try {
     for (const skrip of ["lint", "typecheck", "test"]) npm("run", skrip);
     env.NEXT_FONT_GOOGLE_MOCKED_RESPONSES = join(folder, "font.cjs");
     copyFileSync(new URL("./font.cjs", import.meta.url), env.NEXT_FONT_GOOGLE_MOCKED_RESPONSES);
-    npm("run", "build");
+    if (npm("run", "build") && kandidat) periksa(process.execPath, ["scripts/fase-1/http.mjs"]);
   }
 } finally {
   rmSync(folder, { recursive: true, force: true, maxRetries: 4 });
