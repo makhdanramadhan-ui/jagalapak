@@ -3,12 +3,9 @@
 import { MessageCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Tombol } from "@/components/ui/tombol";
-import { BarPercobaan } from "./bar-percobaan";
 import { ObrolanPembeli, type IsiObrolan } from "./obrolan-pembeli";
 
-type Props = IsiObrolan & { milikSendiri: boolean };
-
-function JendelaChat({ milikSendiri, onTutup, ...obrolan }: Props & { onTutup: () => void }) {
+function JendelaChat({ onTutup, ...obrolan }: IsiObrolan & { onTutup: () => void }) {
   useEffect(() => {
     const tekan = (e: KeyboardEvent) => e.key === "Escape" && onTutup();
     window.addEventListener("keydown", tekan);
@@ -30,13 +27,12 @@ function JendelaChat({ milikSendiri, onTutup, ...obrolan }: Props & { onTutup: (
           <X aria-hidden />
         </button>
       </header>
-      {milikSendiri && <BarPercobaan slug={obrolan.slug} onSelesai={onTutup} />}
       <ObrolanPembeli {...obrolan} />
     </section>
   );
 }
 
-export function ChatMelayang(props: Props) {
+export function ChatMelayang(props: IsiObrolan) {
   const [terbuka, setTerbuka] = useState(false);
   if (terbuka) return <JendelaChat {...props} onTutup={() => setTerbuka(false)} />;
   return (

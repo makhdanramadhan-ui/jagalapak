@@ -21,11 +21,6 @@ export async function bacaChat(slug: string) {
   return id ? percakapanSesi(toko.id, kanal, id) : [];
 }
 
-export async function akhiriPercobaan(slug: string): Promise<void> {
-  const { kanal, kue } = await bacaSesi(slug);
-  if (kanal === "uji") (await cookies()).delete(kue);
-}
-
 export async function mulaiChat(slug: string, request: Request): Promise<Pelanggan> {
   const sesi = await bacaSesi(slug);
   await wajibKuota(`chat-ip:${sidikIp(request)}`, 40, 60);

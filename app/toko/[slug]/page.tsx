@@ -149,7 +149,6 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
         <ChatMelayang
           slug={slug}
           nama={toko.nama ?? ""}
-          milikSendiri={milikSendiri}
           terimaFoto={terimaFoto}
           saran={saranChat(produk)}
         />
