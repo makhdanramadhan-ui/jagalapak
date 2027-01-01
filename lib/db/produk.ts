@@ -1,7 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import type { Produk } from "@/lib/tipe";
-import { hasilWajib } from "./galat";
+import { GalatApi, hasilWajib } from "./galat";
+import { periksaMenu } from "./menu";
 import { bacaGambarMasuk, simpanFotoPublik } from "./gambar";
 import { dbServer } from "./klien";
 
@@ -40,6 +41,7 @@ export async function daftarProduk(tokoId: string): Promise<Produk[]> {
 }
 
 export async function buatProduk(tokoId: string, isi: z.output<typeof skemaProdukBaru>): Promise<Produk> {
+  await periksaMenu(tokoId, isi);
   return hasilWajib(
     await dbServer().from("produk").insert({ ...isi, toko_id: tokoId }).select("*").single<Produk>(),
     "Menambah kue",
@@ -51,10 +53,25 @@ export async function ubahProduk(
   id: string,
   isi: z.output<typeof skemaProduk> | { foto_url: string },
 ): Promise<Produk> {
-  return hasilWajib(
-    await dbServer().from("produk").update(isi).eq("toko_id", tokoId).eq("id", id).select("*").maybeSingle<Produk>(),
-    "Mengubah kue",
-  );
+  const db = dbServer();
+  type Menu = Pick<Produk, "nama" | "deskripsi">;
+  let lama: Menu | undefined;
+  if (!("foto_url" in isi) && (isi.nama !== undefined || isi.deskripsi !== undefined || isi.aktif)) {
+    lama = hasilWajib(
+      await db.from("produk").select("nama,deskripsi").eq("toko_id", tokoId).eq("id", id).maybeSingle<Menu>(),
+      "Membaca kue",
+    );
+    const nama = isi.nama ?? lama.nama;
+    const deskripsi = isi.deskripsi ?? lama.deskripsi;
+    if (isi.aktif || nama !== lama.nama || deskripsi !== lama.deskripsi) {
+      await periksaMenu(tokoId, { nama, deskripsi });
+    }
+  }
+  const tulis = db.from("produk").update(isi).eq("toko_id", tokoId).eq("id", id);
+  if (lama) tulis.match(lama);
+  const hasil = await tulis.select("*").maybeSingle<Produk>();
+  if (lama && !hasil.error && !hasil.data) throw new GalatApi("versi_berubah", "Menu berubah. Muat ulang lalu coba lagi.");
+  return hasilWajib(hasil, "Mengubah kue");
 }
 
 export async function simpanFoto(tokoId: string, produkId: string, foto: unknown): Promise<Produk> {
