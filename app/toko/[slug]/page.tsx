@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
+import { LogoToko } from "@/components/ui/logo-toko";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
 import { GalatApi } from "@/lib/db/galat";
@@ -112,6 +113,7 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
       </div>
       <Tenda />
       <header className="mx-auto max-w-3xl px-5 pt-10 text-center sm:pt-14">
+        {toko.logo_url && <LogoToko url={toko.logo_url} className="mx-auto mb-5 size-32 sm:size-40" />}
         <h1 className="font-serif text-5xl leading-tight tracking-[-0.02em] text-toko sm:text-7xl">{toko.nama}</h1>
         {toko.deskripsi && <p className="mx-auto mt-4 max-w-[45ch] text-xl">{toko.deskripsi}</p>}
         <div className="mt-6 flex flex-col items-center gap-2 text-redup sm:flex-row sm:justify-center sm:gap-8">

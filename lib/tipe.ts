@@ -309,7 +309,7 @@ export type HasilPendamping = { balasan: string; pilihan: string[]; tersimpan: s
 export type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
 
 export type Katalog = {
-  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp">;
+  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp" | "logo_url">;
   produk: Produk[];
 };
 

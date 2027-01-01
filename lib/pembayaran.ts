@@ -8,7 +8,7 @@ import { lihatGambar } from "@/lib/agen/penglihatan";
 import { bacaRekening, penerimaSah } from "@/lib/agen/rekening";
 import { hariIniWib } from "@/lib/agen/tanggal";
 import { GalatApi, hasilWajib } from "@/lib/db/galat";
-import type { Gambar } from "@/lib/db/gambar";
+import { simpanFotoPublik, type Gambar } from "@/lib/db/gambar";
 import type { SumberPesan } from "@/lib/db/publik";
 import { dbServer } from "@/lib/db/klien";
 import { aktorPelanggan, kunciBaru, rpcV2 } from "@/lib/db/v2";
@@ -16,7 +16,6 @@ import { rupiah } from "@/lib/format";
 import type { HasilAgen, Pelanggan, StatusPesanan, Toko } from "@/lib/tipe";
 
 const BUCKET_BUKTI = "bukti";
-const BUCKET_FOTO = "foto";
 const BATAS_TRANSFER_TELAT_MS = 14 * 24 * 60 * 60 * 1000;
 
 const TANPA_TAGIHAN = "Fotonya sudah masuk, Kak, tapi belum ada pesanan yang menunggu pembayaran. Boleh ditulis mau pesan apa?";
@@ -46,9 +45,9 @@ async function bacaBukti(gambar: Gambar): Promise<Bacaan | null> {
   }
 }
 
-async function unggah(bucket: string, folder: string, { isi, ekstensi, mime }: Gambar): Promise<string> {
+async function unggahBukti(folder: string, { isi, ekstensi, mime }: Gambar): Promise<string> {
   const jalur = `${folder}/${randomUUID()}.${ekstensi}`;
-  const { error } = await dbServer().storage.from(bucket).upload(jalur, isi, { contentType: mime });
+  const { error } = await dbServer().storage.from(BUCKET_BUKTI).upload(jalur, isi, { contentType: mime });
   if (error) throw new Error(`Mengunggah foto: ${error.message}`);
   return jalur;
 }
@@ -151,7 +150,7 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar, sumber: S
   if (!pesanan && !ids.length && !daftar.some((p) => p.pembayaran?.status === "belum_ditagih")) {
     return { balasan: TANPA_TAGIHAN };
   }
-  const foto = await unggah(BUCKET_BUKTI, `${toko.id}/${pesanan?.id ?? sumber.id}`, gambar).catch(() => null);
+  const foto = await unggahBukti(`${toko.id}/${pesanan?.id ?? sumber.id}`, gambar).catch(() => null);
   const tinjau = async (alasan: string, balasan = SEDANG_DIPERIKSA): Promise<HasilAgen> => {
     await laporkanFoto(toko.id, sumber, ids, foto, alasan);
     return { balasan, pesananId: pesanan?.id, kejadian: "perlu_dibalas" };
@@ -256,8 +255,7 @@ export async function pasangQris(toko: Toko, gambar: Gambar): Promise<Toko> {
   if (bacaan && !bacaan.qris) {
     throw new GalatApi("masukan_tidak_valid", "Kode QRIS-nya belum terlihat utuh. Coba foto lagi dari depan.");
   }
-  const jalur = await unggah(BUCKET_FOTO, `${toko.id}/qris`, gambar);
-  const qris_url = dbServer().storage.from(BUCKET_FOTO).getPublicUrl(jalur).data.publicUrl;
+  const qris_url = await simpanFotoPublik(`${toko.id}/qris`, gambar);
   return hasilWajib(
     await dbServer()
       .from("toko")
