@@ -1,14 +1,14 @@
 "use client";
 
-import { CakeSlice, Check, ChevronDown, Minus, Plus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { AlertTriangle, CakeSlice, Check, ChevronDown, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 import useSWR from "swr";
 import { FotoKue } from "@/components/ui/foto-kue";
 import { HargaKue } from "@/components/ui/harga-kue";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { TombolFoto } from "@/components/ui/tombol-foto";
-import { api, kirim } from "@/lib/klien/api";
+import { api, GalatPermintaan, kirim, pesanGalat } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { Produk } from "@/lib/tipe";
 import { FormulirKue } from "./formulir-kue";
@@ -127,14 +127,218 @@ function PemilihKueMobile({
   );
 }
 
+function DialogHapusKue({
+  kue,
+  onTutup,
+  onTerhapus,
+  onDisembunyikan,
+}: {
+  kue: Produk | null;
+  onTutup: () => void;
+  onTerhapus: () => Promise<unknown>;
+  onDisembunyikan: (kue: Produk) => void;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const judulId = useId();
+  const [sibuk, setSibuk] = useState(false);
+  const [adaTransaksi, setAdaTransaksi] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
+
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (!el) return;
+    if (kue) {
+      if (!el.open) el.showModal();
+    } else if (el.open) {
+      el.close();
+    }
+  }, [kue]);
+
+  // Fallback light dismiss untuk browser tanpa atribut closedby
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (!el || !kue || "closedBy" in HTMLDialogElement.prototype) return;
+    const diLuar = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    let tekanDiLuar = false;
+    const padaTekan = (e: PointerEvent) => {
+      tekanDiLuar = diLuar(e);
+    };
+    const padaLepas = (e: PointerEvent) => {
+      if (tekanDiLuar && diLuar(e) && !sibuk) el.close();
+    };
+    el.addEventListener("pointerdown", padaTekan);
+    el.addEventListener("pointerup", padaLepas);
+    return () => {
+      el.removeEventListener("pointerdown", padaTekan);
+      el.removeEventListener("pointerup", padaLepas);
+    };
+  }, [kue, sibuk]);
+
+  async function konfirmasiHapus() {
+    if (!kue || sibuk) return;
+    setSibuk(true);
+    setGalat(null);
+    try {
+      await kirim("DELETE", `/api/produk/${kue.id}?permanen=true`);
+      await onTerhapus();
+      dialogRef.current?.close();
+    } catch (err) {
+      if (err instanceof GalatPermintaan && err.status === 409) {
+        setAdaTransaksi(true);
+      } else {
+        setGalat(pesanGalat(err));
+      }
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  async function sembunyikanSaja() {
+    if (!kue || sibuk) return;
+    setSibuk(true);
+    setGalat(null);
+    try {
+      await kirim("PATCH", `/api/produk/${kue.id}`, { aktif: false });
+      await onTerhapus();
+      onDisembunyikan(kue);
+      dialogRef.current?.close();
+    } catch (err) {
+      setGalat(pesanGalat(err));
+    } finally {
+      setSibuk(false);
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={judulId}
+      {...({ closedby: sibuk ? "none" : "any" } as Record<string, string>)}
+      onCancel={(e) => {
+        if (sibuk) e.preventDefault();
+      }}
+      onClose={() => {
+        if (dialogRef.current) dialogRef.current.returnValue = "";
+        setAdaTransaksi(false);
+        setGalat(null);
+        setSibuk(false);
+        onTutup();
+      }}
+      className="muncul m-auto w-[min(calc(100vw-2rem),26.5rem)] rounded-3xl bg-putih p-6 text-tinta shadow-[0_24px_56px_-18px_rgb(59_23_32/0.35)] backdrop:bg-tinta/40 backdrop:backdrop-blur-[2px] sm:p-7"
+    >
+      {kue && (
+        <div>
+          <div className="flex items-start justify-between gap-4">
+            <span
+              className={`inline-flex size-13 items-center justify-center rounded-2xl ${
+                adaTransaksi ? "bg-kunyit-muda text-kunyit" : "bg-bahaya-muda text-bahaya"
+              }`}
+            >
+              {adaTransaksi ? (
+                <AlertTriangle aria-hidden className="size-6" />
+              ) : (
+                <Trash2 aria-hidden className="size-6" />
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={sibuk}
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Tutup peringatan"
+              className="grid size-10 place-items-center rounded-full bg-kertas text-redup transition-colors hover:bg-lembut hover:text-tinta disabled:opacity-50"
+            >
+              <X aria-hidden className="size-4" />
+            </button>
+          </div>
+
+          {adaTransaksi ? (
+            <>
+              <h1 id={judulId} className="mt-4 font-serif text-2xl text-tinta">
+                Kue tidak bisa dihapus
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-redup sm:text-base">
+                <strong className="font-semibold text-tinta">{kue.nama}</strong> sudah pernah masuk ke riwayat pesanan,
+                jadi tidak bisa dihapus agar catatan penjualan dan nota pembeli tetap aman.
+              </p>
+              <div className="mt-4 rounded-2xl bg-lembut px-4 py-3 text-sm leading-relaxed text-tinta">
+                Saran: Matikan saklar <strong className="font-semibold">Dijual</strong> supaya kue ini tidak lagi tampil
+                di katalog pembeli.
+              </div>
+              <PesanGalat>{galat}</PesanGalat>
+              <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={sibuk}
+                  onClick={() => dialogRef.current?.close()}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-kertas px-5 text-base font-semibold text-tinta transition-colors hover:bg-lembut disabled:opacity-50"
+                >
+                  Tutup
+                </button>
+                {kue.aktif && (
+                  <button
+                    type="button"
+                    disabled={sibuk}
+                    onClick={() => void sembunyikanSaja()}
+                    className="inline-flex min-h-12 flex-[1.3] items-center justify-center rounded-full bg-beri px-5 text-base font-semibold text-white transition-colors hover:bg-beri-tua disabled:opacity-50"
+                  >
+                    {sibuk ? "Menyembunyikan..." : "Sembunyikan saja"}
+                  </button>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <h1 id={judulId} className="mt-4 font-serif text-2xl text-tinta">
+                Hapus {kue.nama}?
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-redup sm:text-base">
+                Kue yang sudah dihapus tidak bisa dikembalikan lagi ke daftar toko Anda.
+              </p>
+              <div className="mt-4 rounded-2xl bg-kertas px-4 py-3 text-sm leading-relaxed text-tinta">
+                Sistem akan memastikan kue ini belum pernah masuk pesanan atau transaksi apa pun sebelum menghapusnya.
+              </div>
+              <PesanGalat>{galat}</PesanGalat>
+              <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  autoFocus
+                  disabled={sibuk}
+                  onClick={() => dialogRef.current?.close()}
+                  className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-kertas px-5 text-base font-semibold text-tinta transition-colors hover:bg-lembut disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={sibuk}
+                  onClick={() => void konfirmasiHapus()}
+                  className="inline-flex min-h-12 flex-[1.2] items-center justify-center rounded-full bg-bahaya px-5 text-base font-semibold text-white transition-colors hover:bg-[#931e18] disabled:opacity-50"
+                >
+                  {sibuk ? "Memeriksa..." : "Ya, hapus kue"}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </dialog>
+  );
+}
+
 function BarisKue({
   kue,
   onUbah,
+  onHapus,
   onBerubah,
   onDisembunyikan,
 }: {
   kue: Produk;
   onUbah: () => void;
+  onHapus: () => void;
   onBerubah: () => Promise<unknown>;
   onDisembunyikan: (kue: Produk) => void;
 }) {
@@ -159,8 +363,8 @@ function BarisKue({
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 className="font-serif text-2xl">{kue.nama}</h2>
-          <HargaKue kue={kue} className="shrink-0 text-lg font-bold text-beri" />
+          <h2 className={`font-serif text-2xl ${kue.aktif ? "" : "text-redup"}`}>{kue.nama}</h2>
+          <HargaKue kue={kue} className={`shrink-0 text-lg font-bold ${kue.aktif ? "text-beri" : "text-redup"}`} />
         </div>
 
         {kue.aktif && kue.cara_jual === "siap" ? (
@@ -189,28 +393,84 @@ function BarisKue({
             </button>
           </div>
         ) : (
-          <p className="text-redup">{kue.aktif ? "Dibuat setelah dipesan" : "Tidak dijual"}</p>
+          <p className="text-redup">{kue.aktif ? "Dibuat setelah dipesan" : "Disembunyikan dari katalog pembeli"}</p>
         )}
 
-        <div className="mt-4 flex flex-wrap items-start gap-2">
-          <Tombol ragam="garis" onClick={onUbah} aria-label={`Ubah ${kue.nama}`}>
-            Ubah
-          </Tombol>
-          <TombolFoto kue={kue} onSelesai={onBerubah} />
-          <Tombol
-            ragam="polos"
-            disabled={sibuk}
-            onClick={() =>
-              void jalankan(async () => {
-                const akanNonaktif = kue.aktif;
-                await kirim("PATCH", `/api/produk/${kue.id}`, { aktif: !kue.aktif });
-                await onBerubah();
-                if (akanNonaktif) onDisembunyikan(kue);
-              })
-            }
-          >
-            {kue.aktif ? "Berhenti jual" : "Jual lagi"}
-          </Tombol>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="flex items-center gap-2">
+            <Tombol
+              ragam="garis"
+              onClick={onUbah}
+              aria-label={`Ubah ${kue.nama}`}
+              className="min-h-11 whitespace-nowrap px-3.5 text-sm sm:min-h-12 sm:px-5 sm:text-base"
+            >
+              <Pencil aria-hidden className="size-4" />
+              Ubah
+            </Tombol>
+            <TombolFoto
+              kue={kue}
+              onSelesai={onBerubah}
+              className="min-h-11 whitespace-nowrap px-3.5 text-sm sm:min-h-12 sm:px-5 sm:text-base"
+            />
+            <button
+              type="button"
+              disabled={sibuk}
+              onClick={onHapus}
+              aria-label={`Hapus ${kue.nama}`}
+              title={`Hapus ${kue.nama}`}
+              className="ml-auto inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-kertas text-redup transition-colors duration-150 hover:bg-bahaya-muda hover:text-bahaya disabled:opacity-40 sm:hidden"
+            >
+              <Trash2 aria-hidden className="size-4.5" />
+            </button>
+          </div>
+
+          {/* Opsi B: Saklar minimalis langsung di kartu putih (tema beri) + tombol hapus di kanan */}
+          <div className="flex items-center justify-between gap-3 border-t border-garis pt-3 sm:ml-auto sm:justify-end sm:border-t-0 sm:pt-0">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={kue.aktif}
+              aria-label={`Status penjualan ${kue.nama}: ${kue.aktif ? "Dijual" : "Tidak dijual"}`}
+              disabled={sibuk}
+              onClick={() =>
+                void jalankan(async () => {
+                  const akanNonaktif = kue.aktif;
+                  await kirim("PATCH", `/api/produk/${kue.id}`, { aktif: !kue.aktif });
+                  await onBerubah();
+                  if (akanNonaktif) onDisembunyikan(kue);
+                })
+              }
+              className="group inline-flex min-h-11 w-full items-center justify-between gap-3 rounded-full py-1 text-sm transition-opacity disabled:opacity-50 sm:w-auto sm:justify-end"
+            >
+              <span className={kue.aktif ? "font-semibold text-tinta" : "font-medium text-redup"}>
+                <span className="sm:hidden">{kue.aktif ? "Tampilkan di katalog" : "Tidak dijual"}</span>
+                <span className="hidden sm:inline">{kue.aktif ? "Dijual" : "Tidak dijual"}</span>
+              </span>
+              <span
+                aria-hidden
+                className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-1 transition-colors duration-200 ${
+                  kue.aktif ? "bg-beri group-hover:bg-beri-tua" : "bg-[#ddd0ce] group-hover:bg-garis-tegas/70"
+                }`}
+              >
+                <span
+                  className={`size-5 rounded-full bg-putih shadow-xs transition-transform duration-200 ${
+                    kue.aktif ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={sibuk}
+              onClick={onHapus}
+              aria-label={`Hapus ${kue.nama}`}
+              title={`Hapus ${kue.nama}`}
+              className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-kertas text-redup transition-colors duration-150 hover:bg-bahaya-muda hover:text-bahaya disabled:opacity-40 sm:inline-flex"
+            >
+              <Trash2 aria-hidden className="size-4.5" />
+            </button>
+          </div>
         </div>
         <PesanGalat>{galat}</PesanGalat>
       </div>
@@ -221,6 +481,7 @@ function BarisKue({
 export default function HalamanKue() {
   const { data, error, mutate } = useSWR("/api/produk", api<Produk[]>);
   const [diubah, setDiubah] = useState<string | null>(null);
+  const [akanDihapus, setAkanDihapus] = useState<Produk | null>(null);
   const [saring, setSaring] = useState<SaringKue>("semua");
   const [baruDisembunyikan, setBaruDisembunyikan] = useState<Produk | null>(null);
   const { sibuk: mengembalikan, galat: galatUndo, jalankan: jalankanUndo } = useAksi();
@@ -357,6 +618,7 @@ export default function HalamanKue() {
                   <BarisKue
                     kue={kue}
                     onUbah={() => setDiubah(kue.id)}
+                    onHapus={() => setAkanDihapus(kue)}
                     onBerubah={() => mutate()}
                     onDisembunyikan={setBaruDisembunyikan}
                   />
@@ -366,6 +628,13 @@ export default function HalamanKue() {
           </ul>
         )}
       </div>
+
+      <DialogHapusKue
+        kue={akanDihapus}
+        onTutup={() => setAkanDihapus(null)}
+        onTerhapus={() => mutate()}
+        onDisembunyikan={setBaruDisembunyikan}
+      />
     </>
   );
 }

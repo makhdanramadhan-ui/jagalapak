@@ -12,6 +12,7 @@ import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
 import { saranChat } from "@/lib/saran-chat";
 import { tulisJumlah } from "@/lib/satuan";
 import type { Katalog, Produk } from "@/lib/tipe";
+import { gayaWarna } from "@/lib/warna";
 import { ChatMelayang } from "./chat/chat-melayang";
 
 const bacaKatalog = cache(async (slug: string) => {
@@ -85,6 +86,7 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
   return (
     <div
       data-warna={toko.warna}
+      style={gayaWarna(toko.warna)}
       className="min-h-dvh bg-toko-muda pb-32"
     >
       <div className="bg-putih">

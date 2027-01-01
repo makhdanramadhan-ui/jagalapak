@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { KabarMasuk } from "@/components/ui/kabar-masuk";
 import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
 import { Asisten } from "./asisten";
@@ -25,6 +26,7 @@ export default function TataLetakDashboard({ children }: LayoutProps<"/dashboard
         </div>
       </div>
       <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-28 md:px-10 md:pt-10 md:pb-16">
+        <KabarMasuk className="mb-6" />
         <KabarToko />
         <KabarPerangkat />
         {children}

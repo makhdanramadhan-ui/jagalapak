@@ -153,6 +153,7 @@ try {
     assert.equal(sql(`select count(*) from private.akses_dokumen where pesanan_id = '${d1.id}'`), "0", "nota belum terbit sebelum selesai");
     lulus("bukti cocok memulai produksi tanpa omzet lebih awal");
 
+    gagal(`public.hapus_toko_permanen('${toko}')`, 'masih_ada_pesanan_aktif');
     const siap1 = rpc(`public.putuskan_pesanan_v2('${toko}', '${d1.id}', 'penjual', 'k-siap-1', 6, 'siap')`);
     assert.equal(siap1.status, "siap_diambil");
     assert.equal(siap1.versi, 7);
@@ -161,6 +162,21 @@ try {
     assert.equal(selesai1.status, "selesai");
     assert.equal(selesai1.pembayaran_status, "lunas");
     assert.equal(selesai1.versi, 8);
+    // Kedua skenario hanya untuk klaster sementara dan selalu di-rollback.
+    const cekHapus = sql(`begin;
+      insert into public.refund(toko_id,pesanan_id,nominal,alasan)
+      values ('${toko}','${d1.id}',5000,'Uji refund tertunda');
+      do $uji$ begin
+        perform public.hapus_toko_permanen('${toko}');
+        raise exception 'refund tertunda tidak dicegah';
+      exception when raise_exception then
+        if sqlerrm <> 'masih_ada_pesanan_aktif' then raise; end if;
+      end $uji$;
+      rollback;
+      begin;
+      select public.hapus_toko_permanen('${toko}')->>'terhapus';
+      rollback;`);
+    assert.equal(cekHapus, "true");
     assert.equal(sql(`select count(*) || '|' || sum(nilai) from public.mutasi_penjualan where pesanan_id = '${d1.id}' and jenis = 'penjualan'`), "1|100000");
     assert.equal(sql(`select count(*) from private.akses_dokumen where pesanan_id = '${d1.id}' and jenis = 'nota' and dicabut_pada is null and berlaku_sampai = (select selesai_pada + interval '30 days' from public.pesanan where id = '${d1.id}')`), "1");
     assert.equal(sql(`select (p.lunas_pada = s.selesai_pada)::text || '|' || p.dana_diterima || '|' || p.status from public.pembayaran p join public.pesanan s on s.id = p.pesanan_id where p.id = '${bayar1}'`), "true|100000|lunas");

@@ -8,12 +8,14 @@ import { bacaGambarMasuk } from "./gambar";
 import { bacaBody, formulirFoto, jawab, untukPenjual } from "./respons";
 
 vi.mock("server-only", () => ({}));
-const { ambilTokoSaya, tukar } = vi.hoisted(() => ({ ambilTokoSaya: vi.fn(), tukar: vi.fn() }));
+const { ambilTokoSaya, tukar, getUser, signOut } = vi.hoisted(() => ({
+  ambilTokoSaya: vi.fn(), tukar: vi.fn(), getUser: vi.fn(), signOut: vi.fn(),
+}));
 vi.mock("@/lib/db", () => ({
   ambilTokoSaya,
-  klienPenjual: async () => ({ auth: { exchangeCodeForSession: tukar } }),
+  klienPenjual: async () => ({ auth: { exchangeCodeForSession: tukar, getUser, signOut } }),
 }));
-afterEach(() => vi.resetAllMocks());
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllEnvs(); });
 const asal = "https://toko.test";
 const masuk = (params: string) => google(new Request(asal + "/api/masuk/google?" + params));
 const route = untukPenjual(async (toko, req) => {
@@ -65,9 +67,29 @@ it("callback hanya menerima satu kode dan sesi yang berhasil ditukar", async () 
   tukar.mockResolvedValueOnce({error:{}}).mockResolvedValue({data:{session:{}}});
   expect((await masuk("code=x")).headers.get("location")).toBe(gagal);
   ambilTokoSaya.mockResolvedValueOnce({nama:null}).mockResolvedValue({nama:"Toko"});
-  expect((await masuk("code=x")).headers.get("location")).toBe(asal+"/mulai");
-  expect((await masuk("code=x&lanjut=//asing.test")).headers.get("location")).toBe(asal+"/dashboard");
+  expect((await masuk("code=x")).headers.get("location")).toBe(asal+"/mulai?masuk=google_baru");
+  expect((await masuk("code=x&lanjut=//asing.test")).headers.get("location")).toBe(asal+"/dashboard?masuk=google");
   const hasil=await masuk("code=x&lanjut=/dashboard/notifikasi");
-  expect(hasil.headers.get("location")).toBe(asal+"/dashboard/notifikasi");
+  expect(hasil.headers.get("location")).toBe(asal+"/dashboard/notifikasi?masuk=google");
   expect(hasil.headers.get("referrer-policy")).toBe("no-referrer");
+});
+
+it("verifikasi hapus hanya untuk pemilik semula, tanpa menyimpan respons di cache", async () => {
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "uji");
+  getUser.mockResolvedValue({ data: { user: { id: "pemilik" } } });
+  tukar.mockResolvedValue({ data: { session: {} } });
+  const hasil = await masuk("code=x&aksi=verif_hapus");
+  expect(hasil.headers.get("location")).toBe(asal + "/dashboard/toko?hapus=terverifikasi#profil");
+  expect(hasil.headers.get("set-cookie")).toContain("HttpOnly");
+  expect(hasil.headers.get("cache-control")).toContain("no-store");
+});
+
+it("menolak verifikasi hapus jika akun Google berganti", async () => {
+  getUser.mockResolvedValueOnce({ data: { user: { id: "awal" } } })
+    .mockResolvedValueOnce({ data: { user: { id: "lain" } } });
+  tukar.mockResolvedValue({ data: { session: {} } });
+  const hasil = await masuk("code=x&aksi=verif_hapus");
+  expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+  expect(hasil.headers.get("set-cookie")).toBeNull();
+  expect(hasil.headers.get("location")).toBe(asal + "/masuk?gagal=google");
 });

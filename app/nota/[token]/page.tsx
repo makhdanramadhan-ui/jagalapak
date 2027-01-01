@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { LabelStatus } from "@/components/label-status";
 import { bacaNota } from "@/lib/db/publik";
 import { rupiah, waktuTerima } from "@/lib/format";
+import { gayaWarna } from "@/lib/warna";
 import { AksiNota } from "./aksi-nota";
 
 export const metadata: Metadata = { title: "Nota", robots: { index: false } };
@@ -23,7 +24,7 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
   ].join("\n");
 
   return (
-    <main data-warna={toko.warna} className="min-h-dvh bg-toko-muda px-4 py-10 sm:py-16">
+    <main data-warna={toko.warna} style={gayaWarna(toko.warna)} className="min-h-dvh bg-toko-muda px-4 py-10 sm:py-16">
       <article className="mx-auto max-w-md drop-shadow-[0_14px_22px_rgb(59_23_32/0.18)]">
         <div className="tepi-struk bg-putih px-6 py-10 sm:px-9">
           <header className="text-center">

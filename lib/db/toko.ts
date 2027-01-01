@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { alamatToko, hitungKemajuan } from "@/lib/agen";
 import type { Pengetahuan, TanggalTutup, Toko, TokoPenjual } from "@/lib/tipe";
+import { normalisasiWarna } from "@/lib/warna";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { simpanFotoPublik, type Gambar } from "./gambar";
 import { dbServer } from "./klien";
@@ -22,7 +23,11 @@ export const skemaToko = z
     alamat: z.string().trim().max(300),
     jam_buka: z.string().trim().max(120),
     gaya_bahasa: z.enum(["santai", "sopan"]),
-    warna: z.enum(["cokelat", "merah", "hijau", "biru", "pink", "krem", "ungu"]),
+    warna: z
+      .string()
+      .trim()
+      .transform((nilai) => normalisasiWarna(nilai) ?? "")
+      .refine((nilai) => nilai.length > 0, "Warna tidak dikenali. Gunakan nama warna atau kode hex seperti #7c3aed."),
     minimal_hari_pesan: z.number().int().min(0).max(60),
     kapasitas_harian: z.number().int().min(1).max(1000).nullable(),
     cara_bayar: z.enum(["di_muka", "saat_ambil"]),
