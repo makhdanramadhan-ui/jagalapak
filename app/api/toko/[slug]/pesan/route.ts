@@ -3,18 +3,18 @@ import { ajukanLangsung, GalatAlat } from "@/lib/agen";
 import { jamSah } from "@/lib/agen/jam";
 import { GalatApi } from "@/lib/db/galat";
 import { simpanPesanMasuk } from "@/lib/db/publik";
-import { bacaBody, jawab } from "@/lib/db/respons";
+import { bacaBody, jawab, periksaAsal } from "@/lib/db/respons";
 import { mulaiChat } from "@/lib/db/sesi-chat";
 import { sampaikan } from "@/lib/pesan-masuk";
 
 const teks = z.string().trim().min(1).max(200);
-const skema = z.object({
+const skema = z.strictObject({
   item: z
     .array(
-      z.object({
+      z.strictObject({
         produk_id: z.uuid(),
         jumlah: z.number().int().min(1).max(1000),
-        detail: z.array(z.object({ nama: teks, isi: teks })).max(20),
+        detail: z.array(z.strictObject({ nama: teks, isi: teks })).max(20),
       }),
     )
     .min(1)
@@ -36,6 +36,7 @@ function galatUntukPembeli(galat: unknown): unknown {
 
 export function POST(request: Request, { params }: RouteContext<"/api/toko/[slug]/pesan">) {
   return jawab(async () => {
+    periksaAsal(request);
     const masukan = await bacaBody(request, skema);
     const { id: pelangganId } = await mulaiChat((await params).slug, request);
     const { ringkasan, ...hasil } = await ajukanLangsung({ ...masukan, pelangganId }).catch((galat: unknown) => {

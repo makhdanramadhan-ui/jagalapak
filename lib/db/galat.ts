@@ -40,6 +40,7 @@ export class GalatApi extends Error {
   constructor(
     readonly code: KodeGalatApi,
     message: string = GALAT[code].message,
+    readonly tungguDetik?: number,
   ) {
     super(message);
     this.name = "GalatApi";

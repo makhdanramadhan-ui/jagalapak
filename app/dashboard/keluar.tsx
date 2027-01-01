@@ -2,15 +2,16 @@
 
 import { LogOut } from "lucide-react";
 import { PesanGalat } from "@/components/ui/keadaan";
-import { matikanNotifikasi } from "@/lib/klien/notifikasi";
+import { keluarPerangkat } from "@/lib/klien/notifikasi";
 import { supabaseBrowser } from "@/lib/klien/supabase";
 import { useAksi } from "@/lib/klien/use-aksi";
 
 async function keluar() {
-  await matikanNotifikasi().catch(() => {});
+  await keluarPerangkat(async () => {
   const { error } = await supabaseBrowser().auth.signOut({ scope: "local" });
   if (error) throw new Error("Belum bisa keluar. Coba lagi.");
-  location.assign(location.origin);
+  });
+  location.replace(location.origin);
 }
 
 export function Keluar() {

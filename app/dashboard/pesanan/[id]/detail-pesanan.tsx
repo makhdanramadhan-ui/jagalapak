@@ -119,7 +119,7 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
         </Tombol>
       )}
       {adaNota && (
-        <TautanTombol ragam="garis" href={`/nota/${pesanan.token_nota}`} className="w-full">
+        <TautanTombol ragam="garis" href={`/api/pesanan/${pesanan.id}/nota`} className="w-full">
           Lihat nota
         </TautanTombol>
       )}

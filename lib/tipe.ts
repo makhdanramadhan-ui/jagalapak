@@ -87,6 +87,10 @@ export type Produk = {
   urutan?: number;
 };
 
+export type TokoPenjual = Omit<Toko, "pemilik_id" | "wa_phone_number_id" | "nomor_whatsapp" | "ig_account_id"> & {
+  instagram_terhubung: boolean;
+};
+
 export type Pelanggan = {
   id: string;
   toko_id: string;
@@ -135,7 +139,6 @@ export type Pesanan = {
   total: number;
   catatan: string | null;
   alasan_tolak: string | null;
-  token_nota: string;
   nota_terkirim: boolean;
   dibuat_pada: string;
   diputuskan_pada: string | null;
@@ -330,7 +333,7 @@ export type PesananTerjadwal = Pick<
 
 export type PesananDetail = Pesanan & {
   gangguan_kiriman?: string;
-  pelanggan: Pelanggan;
+  pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
   item: PesananItem[];
   bukti: (Pick<BuktiBayar, "id" | "status" | "temuan" | "dibuat_pada"> & {
     foto_url: string | null;
@@ -338,7 +341,7 @@ export type PesananDetail = Pesanan & {
     nomor_percobaan?: number | null;
     dikirim_pada?: string | null;
   })[];
-  pesan: Pesan[];
+  pesan: Pick<Pesan, "id" | "arah" | "isi" | "dibuat_pada" | "foto_url">[];
   jejak: JejakAgen[];
   pembayaran?: Pembayaran | null;
   kasus?: Kasus[];

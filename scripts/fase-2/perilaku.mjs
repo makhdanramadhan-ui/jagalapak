@@ -211,6 +211,8 @@ try {
     const bayar3 = st3.pembayaran.id;
     rpc(`public.catat_instruksi_v2('${toko}', '${bayar3}', 'server', 'k-inst-4', true)`);
 
+    gagal(`public.terima_bukti_v2('${toko}', '${d3.id}', 'server', 'ulang-sidik', 4, '${"a".repeat(64)}')`, "bukti_sudah_dipakai");
+    gagal(`public.terima_bukti_v2('${toko}', '${d3.id}', 'server', 'ulang-ref', 4, '${"d".repeat(64)}', null, null, 'REF-1')`, "bukti_sudah_dipakai");
     const bukti3 = rpc(`public.terima_bukti_v2('${toko}', '${d3.id}', 'server', 'k-bukti-3', 4, '${"b".repeat(64)}', null, null, null, (select kedaluwarsa_pada from public.pembayaran where id = '${bayar3}'))`);
     assert.equal(bukti3.tepat_waktu, true, "bukti pada detik terakhir tenggat tetap tepat waktu");
     assert.equal(bukti3.versi, 5);

@@ -73,6 +73,8 @@ try {
     if (status.API_URL !== "http://127.0.0.1:57421" || !status.SERVICE_ROLE_KEY) throw new Error("Target uji salah");
     env.NEXT_PUBLIC_SUPABASE_URL = status.API_URL;
     env.SUPABASE_SERVICE_ROLE_KEY = status.SERVICE_ROLE_KEY;
+    if (!status.ANON_KEY) throw new Error("Kunci publik uji tidak ada");
+    env.NEXT_PUBLIC_SUPABASE_ANON_KEY = status.ANON_KEY;
     env.APP_URL = "http://localhost:3000";
     env.PROYEK_UJI = id;
     jalankan(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--mode", "transaksi"], process.cwd(), undefined, true);

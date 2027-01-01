@@ -1,4 +1,4 @@
 import { untukPenjual } from "@/lib/db/respons";
-import { bukaToko } from "@/lib/db/toko";
+import { bukaToko, tokoPenjual } from "@/lib/db/toko";
 
-export const POST = untukPenjual(bukaToko);
+export const POST = untukPenjual(async (toko) => tokoPenjual(await bukaToko(toko)));

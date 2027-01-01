@@ -46,7 +46,7 @@ export async function balasPelanggan(tokoId: string, pelangganId: string, isi: s
   );
   await kirimPesan({ pelangganId, isi });
   hasilWajib(
-    await db.from("pelanggan").update({ perlu_dibalas: false }).eq("id", pelangganId).select("id"),
+    await db.rpc("tutup_percakapan_v3", { p_toko_id: tokoId, p_pelanggan_id: pelangganId }),
     "Menandai sudah dibalas",
   );
   return susun(
