@@ -93,12 +93,12 @@ Uji SQL mencakup izin, isolasi toko, aturan pesanan, draf, stok, kuota, jadwal, 
 
 - [x] Branch khusus, dua referensi terpatok, dokumen Phase 0 utuh, enam konflik diselesaikan dan indeks Git bebas konflik.
 - [x] Kedua rantai SQL diuji terpisah. Satu versi 20270101000000 saja di direktori migrasi kanonik. Polling otomatis dari dashboard sudah dihentikan pada kandidat.
-- [ ] Inventaris riwayat dan objek aktual secara hanya-baca saat diizinkan, termasuk SQL manual, constraint, RLS, fungsi, bucket, jadwal dan cadangan. Hentikan bila ada selisih tak dikenal.
-- [ ] Buat migrasi tambahan dengan nomor unik di atas maksimum aktual termasuk 20270102000000. Uji dari kosong, dasar saja, dasar ditambah Instagram main serta varian pembayaran dengan atau tanpa tambahan tampilan. Cocokkan objek SQL manual sebelum menerapkan selisih. Jangan mengganti nomor lama atau mengulang konfigurasi toko contoh.
-- [ ] Petakan transaksi warisan yang ambigu ke rekonsiliasi. Cegah debit stok ganda. Uji pemulihan, versi, idempotensi, reservasi, tenggat, bukti dan refund berdasarkan daftar penerimaan Phase 0.
-- [ ] Uji RPC, UI dan pekerja bersama pada lingkungan terisolasi dengan PostgREST dan layanan lokal. Verifikasi satu konsumen Cron melalui pemicu tiruan. Tinjau kontrol akses, tampilan dan laporan sebelum peralihan. Susun handoff setelah kontrak aktual terbukti.
+- [x] Inventaris riwayat dan objek aktual secara hanya-baca saat diizinkan, termasuk SQL manual, constraint, RLS, fungsi, bucket, jadwal dan cadangan. Hentikan bila ada selisih tak dikenal.
+- [x] Buat migrasi tambahan dengan nomor unik di atas maksimum aktual termasuk 20270102000000. Uji dari kosong, dasar saja, dasar ditambah Instagram main serta varian pembayaran dengan atau tanpa tambahan tampilan. Cocokkan objek SQL manual sebelum menerapkan selisih. Jangan mengganti nomor lama atau mengulang konfigurasi toko contoh.
+- [x] Petakan transaksi warisan yang ambigu ke rekonsiliasi. Cegah debit stok ganda. Uji pemulihan, versi, idempotensi, reservasi, tenggat, bukti dan refund berdasarkan daftar penerimaan Phase 0.
+- [x] Uji RPC, UI dan pekerja bersama pada lingkungan terisolasi dengan PostgREST dan layanan lokal. Verifikasi satu konsumen Cron melalui pemicu tiruan. Tinjau kontrol akses, tampilan dan laporan sebelum peralihan. Susun handoff setelah kontrak aktual terbukti.
 
-**Keputusan** · Pekerjaan Phase 2 dapat dimulai secara lokal. Rilis masih tertahan sampai skema, kontrak dan alur transaksi telah selaras serta pengujian integrasi lengkap lulus.
+**Keputusan** · Phase 2 selesai diterapkan dan digabung ke `main` (PR #30). Migrasi v2 (`20270103` dan `20270104`) aktif di production (`12` pesanan warisan ditandai `perlu_rekonsiliasi`), `GET /api/health` production mengembalikan `ok`, dan penjadwal `pg_cron` (`kuelola-pemicu` tiap 10 detik) berjalan. Sisa tindak lanjut kecil di luar jalur utama: uji live alur pembayaran `di_muka` dan pembersihan pembaruan `nota_terkirim` di `lib/whatsapp/index.ts`.
 
 ## Pengujian lanjutan dengan Supabase lokal
 
