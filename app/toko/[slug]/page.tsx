@@ -86,9 +86,9 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
     >
       {milikSendiri && (
         <div className="flex flex-wrap items-center justify-center gap-x-4 bg-putih px-4 text-center">
-          <span>{aktif ? "Ini toko Anda" : "Toko Anda belum dibuka"}</span>
+          <span>{aktif ? "Ini website katalog untuk pembeli" : "Toko Anda belum dibuka"}</span>
           <TautanTombol ragam="polos" href={aktif ? "/dashboard" : "/mulai"}>
-            {aktif ? "Ke dashboard" : "Lanjut siapkan"}
+            {aktif ? "Masuk ke dashboard admin" : "Lanjut siapkan"}
           </TautanTombol>
         </div>
       )}
