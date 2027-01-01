@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { GalatApi } from "@/lib/db/galat";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
+import { saranChat } from "@/lib/saran-chat";
 import { ChatPembeli } from "./chat-pembeli";
 
 export const metadata: Metadata = { title: "Chat" };
-
-const JUMLAH_SARAN = 3;
 
 export default async function HalamanChat({ params, searchParams }: PageProps<"/toko/[slug]/chat">) {
   const [{ slug }, { kue }] = await Promise.all([params, searchParams]);
@@ -23,8 +22,9 @@ export default async function HalamanChat({ params, searchParams }: PageProps<"/
       nama={toko.nama ?? ""}
       warna={toko.warna}
       milikSendiri={milikSendiri}
+      setelahMencoba={toko.status === "aktif" ? `/toko/${slug}` : "/mulai"}
       terimaFoto={toko.cara_bayar === "di_muka"}
-      saran={produk.slice(0, JUMLAH_SARAN).map((p) => `Mau pesan ${p.nama}`)}
+      saran={saranChat(produk)}
       awal={dipilih ? `Halo, saya mau pesan ${dipilih.nama}` : ""}
     />
   );
