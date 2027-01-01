@@ -2,7 +2,7 @@
 
 import { Camera } from "lucide-react";
 import { useRef } from "react";
-import { unggahFoto, unggahQris } from "@/lib/klien/foto";
+import { unggahFoto, unggahLogo, unggahQris } from "@/lib/klien/foto";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { Produk, Toko } from "@/lib/tipe";
 import { PesanGalat } from "./keadaan";
@@ -46,14 +46,24 @@ export function TombolFoto({ kue, onSelesai }: { kue: Produk; onSelesai: () => P
   );
 }
 
-type PropsQris = { terpasang: boolean; className?: string; onSelesai: (toko: Toko) => unknown };
+type PropsToko = { terpasang: boolean; className?: string; onSelesai: (toko: Toko) => unknown };
 
-export function TombolQris({ terpasang, className, onSelesai }: PropsQris) {
+export function TombolQris({ terpasang, className, onSelesai }: PropsToko) {
   return (
     <TombolUnggah
       teks={terpasang ? "Ganti foto QRIS" : "Pasang foto QRIS"}
       className={className}
       onFoto={async (foto) => onSelesai(await unggahQris(foto))}
+    />
+  );
+}
+
+export function TombolLogo({ terpasang, className, onSelesai }: PropsToko) {
+  return (
+    <TombolUnggah
+      teks={terpasang ? "Ganti logo" : "Pasang logo"}
+      className={className}
+      onFoto={async (foto) => onSelesai(await unggahLogo(foto))}
     />
   );
 }

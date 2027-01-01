@@ -1,12 +1,9 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Produk } from "@/lib/tipe";
 import { hasilWajib } from "./galat";
-import { bacaGambarMasuk } from "./gambar";
+import { bacaGambarMasuk, simpanFotoPublik } from "./gambar";
 import { dbServer } from "./klien";
-
-const BUCKET = "foto";
 
 const kolom = {
   nama: z.string().trim().min(1).max(80),
@@ -61,15 +58,10 @@ export async function ubahProduk(
 }
 
 export async function simpanFoto(tokoId: string, produkId: string, foto: unknown): Promise<Produk> {
-  const { isi, ekstensi, mime } = await bacaGambarMasuk(foto);
-  const db = dbServer();
+  const gambar = await bacaGambarMasuk(foto);
   hasilWajib(
-    await db.from("produk").select("id").eq("toko_id", tokoId).eq("id", produkId).maybeSingle<{ id: string }>(),
+    await dbServer().from("produk").select("id").eq("toko_id", tokoId).eq("id", produkId).maybeSingle<{ id: string }>(),
     "Membaca kue",
   );
-  const jalur = `${tokoId}/${produkId}/${randomUUID()}.${ekstensi}`;
-  const penyimpanan = db.storage.from(BUCKET);
-  const { error } = await penyimpanan.upload(jalur, isi, { contentType: mime, cacheControl: "31536000" });
-  if (error) throw new Error(`Mengunggah foto: ${error.message}`);
-  return ubahProduk(tokoId, produkId, { foto_url: penyimpanan.getPublicUrl(jalur).data.publicUrl });
+  return ubahProduk(tokoId, produkId, { foto_url: await simpanFotoPublik(`${tokoId}/${produkId}`, gambar) });
 }
