@@ -63,7 +63,7 @@ Skema database, daftar tool, dan endpoint ada di [docs/kontrak.md](docs/kontrak.
 
 ## Demo
 
-Buka [Kue Bunda](https://kuelola.vercel.app/toko/kue-bunda) atau [Dapur Rani](https://kuelola.vercel.app/toko/dapur-rani), lalu chat "kak mau brownies 2 buat besok". Balasannya datang sekitar 10 detik kemudian, karena agen menunggu kalau-kalau pembeli masih mengetik.
+Buka [Kue Bunda](https://kuelola.vercel.app/toko/kue-bunda), lalu chat "kak mau brownies 2 buat besok". Balasannya datang sekitar 10 detik kemudian, karena agen menunggu kalau-kalau pembeli masih mengetik.
 
 Untuk melihat sisi penjual, masuk dengan akun demo atau [buat toko baru](https://kuelola.vercel.app/daftar).
 
@@ -72,7 +72,7 @@ Email     kuebunda@example.com
 Password  kuebunda2027
 ```
 
-Data di kedua toko itu fiktif.
+Data di toko itu fiktif.
 
 ## Menjalankan secara lokal
 
