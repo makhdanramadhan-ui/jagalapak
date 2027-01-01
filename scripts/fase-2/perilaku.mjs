@@ -334,6 +334,8 @@ try {
     lulus("authenticated dan anon tidak boleh mengeksekusi RPC v2");
   }
 
+  psql(readFileSync(join(akar, "supabase/uji/bukti-macet.sql"), "utf8"));
+  lulus("interupsi sesudah penerimaan bukti, eskalasi dan isolasi toko");
   psql(readFileSync(join(akar, "supabase/uji/kiriman.sql"), "utf8"));
   lulus("10 skenario kiriman, tenggat, pemulihan, stok, kapasitas dan intervensi penjual");
   console.log(`Lulus uji perilaku RPC v2 (${langkah} kelompok).`);

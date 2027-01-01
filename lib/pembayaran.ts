@@ -215,7 +215,9 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar, sumber: S
     nilai.cocok ? "cocok" : "tidak_cocok",
     temuan,
   ).catch(() => null);
-  if (!hasil) return tinjau("periksa_bukti");
+  // Respons penilaian bisa hilang setelah commit. Cron memeriksa status aktual
+  // di bawah kunci agar tidak membuka kasus kedua atau menimpa hasil penjual.
+  if (!hasil) return { balasan: null, pesananId: pesanan.id };
 
   if (nilai.cocok && hasil.pesanan_status !== "diproses") return tinjau("periksa_bukti");
   if (nilai.cocok) {

@@ -284,6 +284,10 @@ export async function kedaluwarsakanPesanan(tokoId: string, pesananId: string): 
   return hasil.kedaluwarsa;
 }
 
+export async function eskalasiBuktiMacet(): Promise<void> {
+  await rpcV2("eskalasi_bukti_macet_v2", {}, "Meneruskan pemeriksaan bukti tertunda");
+}
+
 export async function batalkanYangTelatBayar(): Promise<void> {
   const db = dbServer();
   const lewat = hasilWajib<{ toko_id: string; pesanan_id: string }[]>(

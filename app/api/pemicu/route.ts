@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
-import { batalkanYangTelatBayar } from "@/lib/db/pesanan";
+import { batalkanYangTelatBayar, eskalasiBuktiMacet } from "@/lib/db/pesanan";
 import { jawab } from "@/lib/db/respons";
 import { catatPesanInstagram } from "@/lib/instagram/terima";
 import { prosesKiriman } from "@/lib/kiriman";
@@ -31,7 +31,9 @@ export async function POST(request: Request) {
   if (!(await pemicuSah(request))) return new Response(null, { status: 404 });
   return jawab(async () => {
     after(async () => {
-      const tugas = await Promise.allSettled([prosesKiriman(), batalkanYangTelatBayar(), periksaInstagram()]);
+      const tugas = await Promise.allSettled([
+        prosesKiriman(), eskalasiBuktiMacet(), batalkanYangTelatBayar(), periksaInstagram(),
+      ]);
       for (const t of tugas) if (t.status === "rejected") console.error("Tugas berkala gagal");
     });
     return { berjalan: true };

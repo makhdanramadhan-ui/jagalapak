@@ -134,3 +134,44 @@ it("pesanan → dua pekerja → DM tepat waktu sesudah timeout → selesai dan n
   sql(`update public.pesanan set perlu_rekonsiliasi=true where id='${id}'`);
   expect(sql(readFileSync("supabase/rekonsiliasi-baca.sql", "utf8"))).toContain("selesai|1|1|1|0|1|1|1|0");
 });
+
+it("dua Cron menangani interupsi setelah commit terima_bukti, walau tagihan belum jatuh tempo", async () => {
+  const uid = randomUUID();
+  const toko = sql(`
+    insert into auth.users(id) values ('${uid}');
+    update public.toko set nama='Kue',slug='tes-macet',deskripsi='uji',alamat='Kota',jam_buka='08.00-17.00',
+      minimal_hari_pesan=1,kapasitas_harian=1,cara_bayar='di_muka',rekening='BCA 123',nama_penerima='Uji'
+      where pemilik_id='${uid}' returning id;
+  `);
+  const produk = sql(`insert into public.produk(toko_id,nama,harga,cara_jual,stok)
+    values('${toko}','Bolu',50000,'siap',10) returning id; update public.toko set status='aktif' where id='${toko}'`);
+  const c = await pelangganDari(toko, "web", randomUUID());
+  const { id } = await rpcV2<HasilPesanan>("simpan_draf_v2", {
+    p_toko_id: toko, p_aktor: "pelanggan:" + c.id, p_pelanggan_id: c.id, p_kunci: randomUUID(),
+    p_tanggal_ambil: new Date(Date.now()+86400000*4).toISOString().slice(0,10),
+    p_jam_ambil: null, p_cara_terima: "ambil", p_alamat_antar: null, p_catatan: null,
+    p_item: [{ produk_id: produk, jumlah: 2, detail: {} }],
+  }, "Draf");
+  const dasar = { p_toko_id: toko, p_pesanan_id: id, p_aktor: "pelanggan:" + c.id };
+  await rpcV2("ajukan_pesanan_v2", { ...dasar, p_kunci: randomUUID(), p_versi: 1 }, "Ajukan");
+  await setujuiPesanan(toko, id, 2);
+  await cron();
+  const pesan = sql(`insert into public.pesan(toko_id,pelanggan_id,arah,isi,status_kirim,foto_masuk)
+    values('${toko}','${c.id}','masuk','Foto','diterima',true) returning id`);
+  const { bukti_id } = await rpcV2<{ bukti_id: string }>("terima_bukti_v2", {
+    ...dasar, p_versi: 4, p_kunci: randomUUID(), p_pesan_id: pesan, p_sidik: "c".repeat(64), p_foto: "uji/foto.jpg",
+  }, "Terima bukti");
+  // Tidak ada panggilan nilai_bukti_v2. Waktu penerimaan digeser hanya di DB sementara.
+  const status = () => sql(`select status,kedaluwarsa_pada>now(),lunas_pada is null from public.pembayaran where pesanan_id='${id}'`);
+  await cron();
+  expect(status()).toBe("memeriksa|t|t");
+  sql(`update public.bukti_bayar set diterima_pada=now()-interval '121 seconds' where id='${bukti_id}'`);
+  await Promise.all([cron(), cron()]);
+  await cron();
+  expect(status()).toBe("perlu_cek|t|t");
+  expect(sql(`select count(*) from public.notifikasi where pesanan_id='${id}' and kategori='periksa_bukti' and perlu_tindakan`)).toBe("1");
+  expect(sql(`select status from public.reservasi where pesanan_id='${id}'`)).toBe("ditahan");
+  expect(sql(`select status from public.bukti_bayar where id='${bukti_id}'`)).toBe("belum_dicek");
+  expect(sql(`select stok from public.produk where id='${produk}'`)).toBe("10");
+  expect(sql(`select count(*) from public.mutasi_penjualan where pesanan_id='${id}'`)).toBe("0");
+});
