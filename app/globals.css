@@ -85,6 +85,13 @@
   summary {
     cursor: pointer;
   }
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
 }
 
 @keyframes masuk {

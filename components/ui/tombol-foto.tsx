@@ -32,12 +32,21 @@ function TombolUnggah({ teks, label, className, onFoto }: Props) {
   );
 }
 
-export function TombolFoto({ kue, onSelesai }: { kue: Produk; onSelesai: () => Promise<unknown> }) {
+export function TombolFoto({
+  kue,
+  className,
+  onSelesai,
+}: {
+  kue: Produk;
+  className?: string;
+  onSelesai: () => Promise<unknown>;
+}) {
   const aksi = kue.foto_url ? "Ganti" : "Tambah";
   return (
     <TombolUnggah
       teks={`${aksi} foto`}
       label={`${aksi} foto ${kue.nama}`}
+      className={className}
       onFoto={async (foto) => {
         await unggahFoto(kue.id, foto);
         await onSelesai();

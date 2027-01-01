@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { penyimpananSupabase } from "@/lib/agen/penyimpanan-supabase";
 import { kantorToko } from "./kantor";
-import { buatProduk, skemaProdukBaru, ubahProduk } from "./produk";
+import { buatProduk, hapusProduk, skemaProdukBaru, ubahProduk } from "./produk";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./kuota", () => ({ wajibKuota: vi.fn() }));
@@ -63,4 +63,31 @@ it("menyimpan kue bertema mobil dan melewati pemeriksaan untuk stok", async () =
   await expect(buatProduk("t", { ...produk, nama })).resolves.toMatchObject({ nama });
   await expect(ubahProduk("t", "p", { stok: 5 })).resolves.toMatchObject({ stok: 5 });
   expect(model).toHaveBeenCalledTimes(1);
+});
+
+it("menolak hapus kue permanen jika sudah pernah ada transaksi", async () => {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).includes("/rest/v1/produk") && init.method === "GET") return Response.json({ id: "p-1" });
+    if (String(url).includes("/rest/v1/pesanan_item")) return Response.json([{ id: "pi-1" }]);
+    if (String(url).includes("/rest/v1/reservasi")) return Response.json([]);
+    tulis(init.method);
+    return Response.json({ id: "p-1" });
+  });
+  await expect(hapusProduk("t", "p-1")).rejects.toMatchObject({ status: 409, code: "status_tidak_sesuai" });
+  expect(tulis).not.toHaveBeenCalled();
+});
+
+it("menghapus kue permanen jika belum pernah ada pesanan atau reservasi", async () => {
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).includes("/rest/v1/produk") && init.method === "GET") return Response.json({ id: "p-2" });
+    if (String(url).includes("/rest/v1/pesanan_item")) return Response.json([]);
+    if (String(url).includes("/rest/v1/reservasi")) return Response.json([]);
+    if (String(url).includes("/rest/v1/produk") && init.method === "DELETE") {
+      tulis("DELETE");
+      return Response.json({ id: "p-2" });
+    }
+    return Response.json([]);
+  });
+  await expect(hapusProduk("t", "p-2")).resolves.toEqual({ terhapus: true, id: "p-2" });
+  expect(tulis).toHaveBeenCalledWith("DELETE");
 });
