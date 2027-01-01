@@ -4,7 +4,6 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
 import { HargaKue } from "@/components/ui/harga-kue";
-=======
 import { LogoToko } from "@/components/ui/logo-toko";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
