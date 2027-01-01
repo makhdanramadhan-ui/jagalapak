@@ -77,7 +77,7 @@ const HASIL_SISTEM = [
   },
   {
     judul: "Agen AI toko",
-    ringkas: "Chat web & DM Instagram (akun uji)",
+    ringkas: "Chat web & bot Telegram 24 jam",
     Ikon: Bot,
     wadah: "bg-pandan-muda text-pandan",
   },

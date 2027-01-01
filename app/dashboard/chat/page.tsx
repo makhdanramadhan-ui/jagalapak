@@ -23,6 +23,7 @@ const BALASAN_CEPAT = ["Bisa Kak, tersedia", "Maaf, sedang habis", "Bisa pesan H
 const KANAL_LABEL: Record<Exclude<Kanal, "uji">, { teks: string; gaya: string }> = {
   instagram: { teks: "Instagram", gaya: "bg-[#fce7f3] text-[#9d174d]" },
   whatsapp: { teks: "WhatsApp", gaya: "bg-pandan-muda text-pandan" },
+  telegram: { teks: "Telegram", gaya: "bg-[#dff3fb] text-[#0c5c7c]" },
   web: { teks: "Web", gaya: "bg-[#e3edf7] text-[#2a5583]" },
 };
 

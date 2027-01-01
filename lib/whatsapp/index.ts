@@ -2,6 +2,7 @@ import "server-only";
 import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
 import { kirimInstagram } from "@/lib/instagram";
+import { kirimTelegram } from "@/lib/telegram";
 import type { Pelanggan, Toko } from "@/lib/tipe";
 import { tulisKedaluwarsa, tulisPenolakan, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan";
 
@@ -33,6 +34,7 @@ async function kirimWhatsApp({ id_kanal, toko }: PelangganBertoko, isi: string, 
 
 export function kirimKeKanal(pelanggan: PelangganBertoko, isi: string, fotoUrl?: string): Promise<string | null> {
   if (pelanggan.kanal === "whatsapp") return kirimWhatsApp(pelanggan, isi, fotoUrl);
+  if (pelanggan.kanal === "telegram") return kirimTelegram(pelanggan.id_kanal, isi, fotoUrl);
   if (pelanggan.kanal !== "instagram") return Promise.resolve(null);
   if (!pelanggan.toko.ig_account_id) throw new Error("Instagram toko ini belum disambungkan");
   return kirimInstagram(pelanggan.toko.ig_account_id, pelanggan.id_kanal, isi, fotoUrl);
