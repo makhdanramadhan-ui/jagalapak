@@ -1,6 +1,10 @@
 # Kontrak bersama
 
-Acuan tunggal untuk nama tabel, status, fungsi, dan endpoint. Pakai nama persis seperti yang tertulis. Kalau ada yang perlu diubah, ubah file ini dulu lewat PR dan kabari tim sebelum mengubah kode.
+> **Phase 0 revisi.** Untuk pengembangan gunakan [kontrak backend v2](kontrak-backend-v2.md), [arsitektur database](superpowers/specs/2027-01-01-arsitektur-database-kuelola.md) dan [matriks validasi](fase-0-revisi.md). Ketentuan v2 menggantikan bagian yang berubah di bawah, termasuk status, reservasi, pembayaran, nota, laporan dan integrasi Instagram.
+
+## Acuan sebelumnya untuk kompatibilitas
+
+Bagian berikut mendokumentasikan versi dasar di main. Simpan aturan yang tidak berubah di v2. Koordinasikan perubahan kontrak dengan pemilik frontend, AI dan kanal.
 
 ## Produk
 
