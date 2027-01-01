@@ -6,6 +6,8 @@ export type PesanWhatsApp = {
   dari: string;
   nama: string | undefined;
   id: string;
+  waktu?: string;
+  mediaId?: string;
   teks: string | null;
 };
 
@@ -25,6 +27,8 @@ const skemaPayload = z.object({
                   id: z.string(),
                   from: z.string(),
                   type: z.string(),
+                  timestamp: z.string().regex(/^\d{10}$/).optional(),
+                  image: z.object({ id: z.string().regex(/^\d+$/) }).optional().catch(undefined),
                   text: z.object({ body: z.string() }).optional(),
                 }),
               )
@@ -55,6 +59,8 @@ export function pesanDariPayload(payload: unknown): PesanWhatsApp[] {
           dari: pesan.from,
           nama: value.contacts?.find((k) => k.wa_id === pesan.from)?.profile?.name,
           id: pesan.id,
+          waktu: pesan.timestamp && new Date(Number(pesan.timestamp) * 1000).toISOString(),
+          mediaId: pesan.type === "image" ? pesan.image?.id : undefined,
           teks: pesan.text?.body ?? null,
         };
       }),

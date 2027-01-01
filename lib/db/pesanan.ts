@@ -158,7 +158,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     "Membaca pesanan",
   );
   const pelanggan = pesanan.pelanggan;
-  const [bukti, pesan, jejak, bayar, kasus, refund, reservasi, revisi] = await Promise.all([
+  const [bukti, pesan, jejak, bayar, kasus, refund, reservasi, revisi, gangguan] = await Promise.all([
     Promise.all(
       pesanan.bukti
         .toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada))
@@ -178,6 +178,10 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     db.from("refund").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada"),
     db.from("reservasi").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada"),
     db.from("revisi_pesanan").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada", { ascending: false }),
+    db.from("notifikasi").select("kategori").match({ toko_id: tokoId, pesanan_id: id, perlu_tindakan: true })
+      .in("kategori", ["kirim_instruksi_ditolak", "kirim_instruksi_periksa", "kirim_instruksi_tak_pasti",
+        "kirim_nota_ditolak", "kirim_nota_periksa", "kirim_nota_tak_pasti"])
+      .is("selesai_pada", null).order("dibuat_pada", { ascending: false }).limit(1),
   ]);
   const daftarBukti = await Promise.all(
     bukti.map(async (b) => ({
@@ -198,6 +202,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
   const jumlahGagal = daftarBukti.filter((b) => b.status === "tidak_cocok").length;
   return {
     ...sisaPesanan,
+    gangguan_kiriman: hasilWajib<{ kategori: string }[]>(gangguan, "Membaca status kiriman")[0]?.kategori,
     pelanggan,
     item,
     bukti: daftarBukti,
@@ -256,12 +261,13 @@ export async function selesaikanPesanan(
   return detailPesanan(tokoId, id);
 }
 
-export async function kirimUlangNota(tokoId: string, id: string): Promise<PesananDetail> {
-  const pesanan = await detailPesanan(tokoId, id);
-  if (pesanan.status !== "selesai" || pesanan.pembayaran?.status !== "lunas") {
-    throw new GalatApi("status_tidak_sesuai");
-  }
-  return pesanan;
+export async function kirimUlangNota(
+  tokoId: string, id: string, versi: number, terbitUlang: boolean, kunci: string,
+): Promise<PesananDetail> {
+  await rpcV2("antre_nota_v2", {
+    p_toko_id: tokoId, p_pesanan_id: id, p_versi: versi, p_terbit_ulang: terbitUlang, p_kunci: kunci,
+  }, "Mengantrekan nota");
+  return detailPesanan(tokoId, id);
 }
 
 export async function kedaluwarsakanPesanan(tokoId: string, pesananId: string): Promise<boolean> {
@@ -278,13 +284,18 @@ export async function kedaluwarsakanPesanan(tokoId: string, pesananId: string): 
   return hasil.kedaluwarsa;
 }
 
+export async function eskalasiBuktiMacet(): Promise<void> {
+  await rpcV2("eskalasi_bukti_macet_v2", {}, "Meneruskan pemeriksaan bukti tertunda");
+}
+
 export async function batalkanYangTelatBayar(): Promise<void> {
   const db = dbServer();
   const lewat = hasilWajib<{ toko_id: string; pesanan_id: string }[]>(
     await db
       .from("pembayaran")
       .select("toko_id, pesanan_id")
-      .in("status", ["menunggu_bayar", "memeriksa", "perlu_cek"])
+      .eq("status", "menunggu_bayar")
+      .order("kedaluwarsa_pada")
       .not("kedaluwarsa_pada", "is", null)
       .lt("kedaluwarsa_pada", new Date().toISOString())
       .limit(50),

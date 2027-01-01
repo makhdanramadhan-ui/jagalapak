@@ -38,3 +38,8 @@ it("memotong pesan panjang tanpa memutus kata atau melewati batas Instagram", ()
   expect(potongan.join(" ")).toBe(isi);
   expect(potongPesan("Halo Kak")).toEqual(["Halo Kak"]);
 });
+
+it("mempertahankan detik asli dan zona waktu dari Instagram", () => {
+  const [foto] = pesanMasuk(percakapan(pesan("dm", "", { created_time: "2026-12-31T11:04:58+0700" })), "toko", new Date(0));
+  expect(foto).toMatchObject({ id: "dm", waktu: "2026-12-31T04:04:58.000Z" });
+});

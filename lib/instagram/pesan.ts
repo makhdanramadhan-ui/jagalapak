@@ -4,6 +4,7 @@ const BATAS_BYTE = 1000;
 
 export type PesanInstagram = {
   id: string;
+  waktu: string;
   dari: string;
   nama: string | undefined;
   teks: string | null;
@@ -40,6 +41,7 @@ export function pesanMasuk(isi: unknown, akunToko: string, sejak: Date): PesanIn
     .sort((a, b) => Date.parse(a.created_time) - Date.parse(b.created_time))
     .map((pesan) => ({
       id: pesan.id,
+      waktu: new Date(pesan.created_time).toISOString(),
       dari: pesan.from!.id,
       nama: pesan.from!.username,
       teks: pesan.message || null,

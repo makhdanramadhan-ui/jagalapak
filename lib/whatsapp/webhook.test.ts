@@ -46,3 +46,9 @@ it("membaca teks dan menandai pesan selain teks", () => {
 it("mengabaikan laporan status kirim", () => {
   expect(pesanDariPayload({ entry: [{ changes: [{ value: { statuses: [{}] } }] }] })).toEqual([]);
 });
+
+it("mempertahankan ID media dan waktu asli dari kanal WhatsApp", () => {
+  const [foto] = pesanDariPayload(payload([{ id: "wa", from: "628000", type: "image",
+    image: { id: "1234" }, timestamp: "1798689898" }]));
+  expect(foto).toMatchObject({ id: "wa", mediaId: "1234", waktu: new Date(1798689898000).toISOString() });
+});
