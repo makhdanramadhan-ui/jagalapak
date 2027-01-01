@@ -1,4 +1,10 @@
+import { z } from "zod";
 import { selesaikanPesanan } from "@/lib/db/pesanan";
-import { idSah, untukPenjual } from "@/lib/db/respons";
+import { bacaBody, idSah, kunciIdempotensi, skemaVersi, untukPenjual } from "@/lib/db/respons";
 
-export const POST = untukPenjual<{ id: string }>(async (toko, _, { id }) => selesaikanPesanan(toko.id, idSah(id)));
+const skema = z.object({ versi: skemaVersi });
+
+export const POST = untukPenjual<{ id: string }>(async (toko, request, { id }) => {
+  const { versi } = await bacaBody(request, skema);
+  return selesaikanPesanan(toko.id, idSah(id), versi, kunciIdempotensi(request));
+});

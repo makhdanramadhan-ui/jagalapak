@@ -2,18 +2,22 @@ import type {
   BuktiBayar,
   JejakAgen,
   Pelanggan,
+  Pembayaran,
   Pengetahuan,
   Pesan,
   Pesanan,
   PesananItem,
   PesanPendamping,
   Produk,
-  StatusPesanan,
   Toko,
 } from "@/lib/tipe";
 import type { Jadwal } from "./tanggal";
 
-export type PesananBerisi = Pesanan & { item: PesananItem[]; bukti: Pick<BuktiBayar, "status">[] };
+export type PesananBerisi = Pesanan & {
+  item: PesananItem[];
+  bukti: Pick<BuktiBayar, "status">[];
+  pembayaran?: Pembayaran | null;
+};
 export type ItemBaru = Omit<PesananItem, "id" | "pesanan_id">;
 export type WaktuDanCaraTerima = Pick<
   Pesanan,
@@ -38,7 +42,7 @@ export interface Penyimpanan {
   hitungPesanMasuk(pelangganId: string, sejak: string): Promise<number>;
   pesananPelanggan(pelangganId: string, batas: number): Promise<PesananBerisi[]>;
   simpanDraf(draf: DrafBaru): Promise<PesananBerisi>;
-  ubahStatusPesanan(pesananId: string, dari: StatusPesanan[], ke: StatusPesanan): Promise<boolean>;
+  ajukanPesanan(pesananId: string, versi: number): Promise<PesananBerisi>;
   tandaiPerluDibalas(pelangganId: string): Promise<void>;
 
   riwayatPendamping(tokoId: string, batas: number): Promise<PesanPendamping[]>;

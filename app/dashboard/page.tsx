@@ -18,7 +18,8 @@ import type { Kanal, Percakapan, PesananDetail, PesananRingkas, StatusPesanan, T
 
 const KELOMPOK: { nama: string; status: StatusPesanan[]; kosong: string }[] = [
   { nama: "Baru", status: ["menunggu"], kosong: "Belum ada pesanan baru" },
-  { nama: "Diterima", status: ["disetujui"], kosong: "Belum ada pesanan yang diterima" },
+  { nama: "Diterima", status: ["disetujui", "diproses"], kosong: "Belum ada pesanan yang diterima" },
+  { nama: "Siap", status: ["siap_diambil", "siap_dikirim"], kosong: "Belum ada pesanan siap" },
   { nama: "Selesai", status: ["selesai"], kosong: "Belum ada pesanan selesai" },
   { nama: "Batal", status: ["ditolak", "dibatalkan"], kosong: "Tidak ada pesanan batal" },
 ];
@@ -99,7 +100,9 @@ function BarisPesanan({
               disabled={sibuk}
               onClick={() =>
                 void jalankan(async () => {
-                  await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/setujui`);
+                  await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/setujui`, {
+                    versi: pesanan.versi ?? 1,
+                  });
                   await onTerima();
                 })
               }
@@ -152,7 +155,9 @@ export default function HalamanPesanan() {
   const semua = data ?? [];
   const jumlahBaru = semua.filter((p) => p.status === "menunggu").length;
   const ambilHariIni = semua.filter(
-    (p) => p.tanggal_ambil === hariIni && (p.status === "menunggu" || p.status === "disetujui"),
+    (p) =>
+      p.tanggal_ambil === hariIni &&
+      ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim"].includes(p.status),
   );
   const kueHariIni = ambilHariIni.reduce((total, p) => total + p.jumlah_item, 0);
   const jumlahChat = chatPerlu.data?.length ?? 0;

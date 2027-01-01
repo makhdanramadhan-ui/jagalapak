@@ -12,7 +12,7 @@ export const skemaToko = z
     alamat: z.string().trim().max(300),
     jam_buka: z.string().trim().max(120),
     gaya_bahasa: z.enum(["santai", "sopan"]),
-    warna: z.enum(["cokelat", "merah", "hijau", "biru"]),
+    warna: z.enum(["cokelat", "merah", "hijau", "biru", "pink", "krem", "ungu"]),
     minimal_hari_pesan: z.number().int().min(0).max(60),
     kapasitas_harian: z.number().int().min(1).max(1000).nullable(),
     cara_bayar: z.enum(["di_muka", "saat_ambil"]),

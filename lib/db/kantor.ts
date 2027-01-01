@@ -5,7 +5,7 @@ import type { Toko } from "@/lib/tipe";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
 import { daftarPercakapan } from "./percakapan";
-import { selesaikanPesanan, setujuiPesanan, tandaiUangBelumMasuk, tolakPesanan } from "./pesanan";
+import { selesaikanPesanan, setujuiPesanan, siapkanPesanan, tolakPesanan } from "./pesanan";
 import { ringkasanPenjualan } from "./penjualan";
 import { buatProduk, daftarProduk, ubahProduk } from "./produk";
 import {
@@ -33,12 +33,12 @@ async function pesananTerkini(tokoId: string): Promise<PesananToko[]> {
   const kueri = () =>
     dbServer()
       .from("pesanan")
-      .select("*, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail), bukti:bukti_bayar(status, temuan)")
+      .select("*, pelanggan!inner(nama), item:pesanan_item!pesanan_item_pesanan_id_fkey(nama_produk, jumlah, detail), bukti:bukti_bayar(status, temuan)")
       .eq("toko_id", tokoId)
       .neq("pelanggan.kanal", "uji");
   const [aktif, lewat] = await Promise.all([
     kueri()
-      .in("status", ["menunggu", "disetujui"])
+      .in("status", ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim"])
       .order("tanggal_ambil")
       .limit(BATAS_AKTIF)
       .overrideTypes<PesananToko[], { merge: false }>(),
@@ -75,9 +75,9 @@ export function kantorToko(tokoId: string): Kantor {
     hapusAturan: (id) => untukAgen(hapusPengetahuan(tokoId, id)),
     tutupTanggal: (tanggal) => untukAgen(simpanTanggalTutup(tokoId, { tanggal })),
     bukaTanggal: (tanggal) => untukAgen(hapusTanggalTutup(tokoId, tanggal)),
-    terima: (id) => untukAgen(setujuiPesanan(tokoId, id)),
-    tolak: (id, alasan) => untukAgen(tolakPesanan(tokoId, id, alasan)),
-    uangBelumMasuk: (id) => untukAgen(tandaiUangBelumMasuk(tokoId, id)),
-    selesaikan: (id) => untukAgen(selesaikanPesanan(tokoId, id)),
+    terima: (id, versi) => untukAgen(setujuiPesanan(tokoId, id, versi)),
+    tolak: (id, versi, alasan) => untukAgen(tolakPesanan(tokoId, id, versi, alasan)),
+    siapkan: (id, versi) => untukAgen(siapkanPesanan(tokoId, id, versi)),
+    selesaikan: (id, versi) => untukAgen(selesaikanPesanan(tokoId, id, versi)),
   };
 }

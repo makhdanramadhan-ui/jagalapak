@@ -30,8 +30,8 @@ export interface Kantor {
   hapusAturan(id: string): Promise<unknown>;
   tutupTanggal(tanggal: string): Promise<unknown>;
   bukaTanggal(tanggal: string): Promise<unknown>;
-  terima(pesananId: string): Promise<unknown>;
-  tolak(pesananId: string, alasan: string): Promise<unknown>;
-  uangBelumMasuk(pesananId: string): Promise<unknown>;
-  selesaikan(pesananId: string): Promise<unknown>;
+  terima(pesananId: string, versi: number): Promise<unknown>;
+  tolak(pesananId: string, versi: number, alasan: string): Promise<unknown>;
+  siapkan(pesananId: string, versi: number): Promise<unknown>;
+  selesaikan(pesananId: string, versi: number): Promise<unknown>;
 }

@@ -22,7 +22,7 @@ import { BuktiPembayaran } from "./bukti-pembayaran";
 const JEDA_PERIKSA_MS = 10_000;
 const ALASAN_CEPAT = ["Tanggalnya sudah penuh", "Bahannya sedang habis", "Toko sedang libur"];
 
-type Aksi = "setujui" | "uang-belum-masuk" | "tolak" | "selesai" | "kirim-nota";
+type Aksi = "setujui" | "tolak" | "siap" | "selesai" | "kirim-nota";
 
 function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: (isi: PesananDetail) => Promise<unknown> }) {
   const [menolak, setMenolak] = useState(false);
@@ -30,28 +30,15 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
   const { sibuk, galat, jalankan } = useAksi();
   const lakukan = (aksi: Aksi, isi?: object) =>
     void jalankan(async () => {
-      await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/${aksi}`, isi));
+      const body = aksi === "kirim-nota" ? undefined : { versi: pesanan.versi ?? 1, ...isi };
+      await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/${aksi}`, body));
     });
-  const adaBukti = pesanan.bukti.some((b) => b.status !== "tidak_cocok");
-  const diterima = pesanan.status === "disetujui" || pesanan.status === "selesai";
+  const diterima = ["disetujui", "diproses", "siap_diambil", "siap_dikirim", "selesai"].includes(pesanan.status);
 
   return (
     <div className="space-y-4">
       <PesanGalat>{galat}</PesanGalat>
-      {pesanan.status === "menunggu" && !menolak && adaBukti && (
-        <div className="grid gap-3">
-          <Tombol ragam="terima" disabled={sibuk} onClick={() => lakukan("setujui")}>
-            {sibuk ? "Mohon tunggu" : "Uang sudah masuk, terima"}
-          </Tombol>
-          <Tombol ragam="bahaya" disabled={sibuk} onClick={() => lakukan("uang-belum-masuk")}>
-            Uang belum masuk
-          </Tombol>
-          <Tombol ragam="polos" disabled={sibuk} onClick={() => setMenolak(true)}>
-            Batalkan pesanan ini
-          </Tombol>
-        </div>
-      )}
-      {pesanan.status === "menunggu" && !menolak && !adaBukti && (
+      {pesanan.status === "menunggu" && !menolak && (
         <div className="grid grid-cols-[1fr_2fr] gap-3">
           <Tombol ragam="bahaya" disabled={sibuk} onClick={() => setMenolak(true)}>
             Tolak
@@ -93,12 +80,17 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
           </div>
         </form>
       )}
-      {pesanan.status === "disetujui" && (
+      {pesanan.status === "diproses" && (
+        <Tombol disabled={sibuk} onClick={() => lakukan("siap")} className="w-full">
+          {pesanan.cara_terima === "antar" ? "Siap dikirim" : "Siap diambil"}
+        </Tombol>
+      )}
+      {(pesanan.status === "siap_diambil" || pesanan.status === "siap_dikirim") && (
         <Tombol disabled={sibuk} onClick={() => lakukan("selesai")} className="w-full">
           {pesanan.cara_terima === "antar" ? "Sudah diantar" : "Sudah diambil"}
         </Tombol>
       )}
-      {diterima && !pesanan.nota_terkirim && (
+      {pesanan.status === "selesai" && (
         <Tombol ragam="garis" disabled={sibuk} onClick={() => lakukan("kirim-nota")} className="w-full">
           Kirim ulang nota
         </Tombol>

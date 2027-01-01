@@ -46,20 +46,13 @@ export async function pesanLangsung(
     ...masukan,
     hari_ambil: hariDari(masukan.tanggal_ambil),
   });
-  const { tagihan } = await pakaiAlat(konteks, "ajukan_pesanan", { pesanan_id: pesananId });
+  await pakaiAlat(konteks, "ajukan_pesanan", { pesanan_id: pesananId });
 
   const pesanan = (await penyimpanan.pesananPelanggan(pelangganId, 1)).find((p) => p.id === pesananId);
   if (!pesanan) throw new Error(`Pesanan ${pesananId} tidak terbaca setelah diajukan`);
-  const dasar = { pesananId, ringkasan: tulisRingkasan(pesanan, masukan.catatan) };
-  if (tagihan) {
-    return {
-      ...dasar,
-      balasan: `Pesanan ${pesanan.kode} sudah dicatat, Kak. Silakan dibayar dulu supaya diproses ya.\n\n${tagihan}`,
-      fotoUrl: toko.qris_url ?? undefined,
-    };
-  }
   return {
-    ...dasar,
+    pesananId,
+    ringkasan: tulisRingkasan(pesanan, masukan.catatan),
     balasan: `Pesanan ${pesanan.kode} sudah masuk, Kak. Totalnya ${rupiah(pesanan.total)}. Owner cek dulu ya, nanti saya kabari di sini.`,
     kejadian: "pesanan_baru",
   };

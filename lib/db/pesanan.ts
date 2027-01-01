@@ -1,14 +1,91 @@
 import "server-only";
-import type { BuktiBayar, JejakAgen, Pelanggan, Pesan, PesananDetail, PesananItem, PesananRingkas, PesananTerjadwal, StatusPesanan } from "@/lib/tipe";
-import { UANG_BELUM_MASUK } from "@/lib/agen/bukti-bayar";
-import { alamatBukti } from "@/lib/pembayaran";
-import { kirimKedaluwarsa, kirimNota, kirimPenolakan, kirimUangBelumMasuk } from "@/lib/whatsapp";
-import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
+import type {
+  BuktiBayar,
+  JejakAgen,
+  Kasus,
+  Pelanggan,
+  Pembayaran,
+  Pesan,
+  PesananDetail,
+  PesananItem,
+  PesananRingkas,
+  PesananTerjadwal,
+  Refund,
+  Reservasi,
+  RevisiPesanan,
+  StatusPesanan,
+} from "@/lib/tipe";
+import { alamatBukti } from "./bukti";
+import { kirimKedaluwarsa } from "@/lib/whatsapp";
+import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
+import { aktorPenjual, aktorSistem, kunciBaru, panggilPesanana, rpcV2 } from "./v2";
 
 const BATAS_PESAN = 200;
 
-type BarisRingkas = Omit<PesananRingkas, "jumlah_item"> & { pesanan_item: Pick<PesananItem, "jumlah">[] };
+type BarisPesanan = {
+  id: string;
+  toko_id: string;
+  kode: string;
+  pelanggan_id: string;
+  status: StatusPesanan;
+  versi: number;
+  perlu_rekonsiliasi: boolean;
+  tanggal_ambil: string;
+  jam_ambil: string | null;
+  cara_terima: "ambil" | "antar";
+  alamat_antar: string | null;
+  ongkir: number;
+  diajukan_pada: string | null;
+  selesai_pada: string | null;
+  dibatalkan_pada: string | null;
+  alasan_batal: string | null;
+  total: number;
+  catatan: string | null;
+  alasan_tolak: string | null;
+  token_nota: string;
+  nota_terkirim: boolean;
+  dibuat_pada: string;
+  diputuskan_pada: string | null;
+  pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
+  pesanan_item: Pick<PesananItem, "jumlah">[];
+  bukti: Pick<BuktiBayar, "status">[];
+};
+
+type BarisDetail = Omit<BarisPesanan, "pelanggan" | "pesanan_item" | "bukti"> & {
+  pelanggan: Pelanggan;
+  item: PesananItem[];
+  bukti: Pick<BuktiBayar, "id" | "status" | "foto" | "temuan" | "dibuat_pada" | "tepat_waktu" | "nomor_percobaan" | "dikirim_pada">[];
+};
+
+function dtoPembayaran(baris: Pembayaran, percobaan = 0): Pembayaran {
+  return {
+    id: baris.id,
+    toko_id: baris.toko_id,
+    pesanan_id: baris.pesanan_id,
+    metode: baris.metode,
+    status: baris.status,
+    nominal: baris.nominal,
+    dana_diterima: baris.dana_diterima,
+    tujuan_snapshot: baris.tujuan_snapshot ?? {},
+    durasi_detik: baris.durasi_detik,
+    instruksi_terkirim_pada: baris.instruksi_terkirim_pada,
+    kedaluwarsa_pada: baris.kedaluwarsa_pada,
+    lunas_pada: baris.lunas_pada,
+    dibuat_pada: baris.dibuat_pada,
+    diperbarui_pada: baris.diperbarui_pada,
+    percobaan,
+  };
+}
+
+async function pembayaranUntuk(tokoId: string, pesananIds: string[]): Promise<Map<string, Pembayaran>> {
+  if (pesananIds.length === 0) return new Map();
+  const baris = hasilWajib<Pembayaran[]>(
+    await dbServer().from("pembayaran").select("*").eq("toko_id", tokoId).in("pesanan_id", pesananIds),
+    "Membaca pembayaran",
+  );
+  return new Map(baris.map((b) => [b.pesanan_id, b]));
+}
 
 export async function daftarPesanan(
   tokoId: string,
@@ -16,17 +93,33 @@ export async function daftarPesanan(
 ): Promise<PesananRingkas[]> {
   let kueri = dbServer()
     .from("pesanan")
-    .select("*, pelanggan!inner(id, nama, kanal), pesanan_item(jumlah), bukti:bukti_bayar(status)")
+    .select(
+      "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, token_nota, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(id, nama, kanal), pesanan_item!pesanan_item_pesanan_id_fkey(jumlah), bukti:bukti_bayar(status)",
+    )
     .eq("toko_id", tokoId)
     .neq("status", "draf")
     .order("dibuat_pada", { ascending: false })
     .limit(300);
   if (saring.status) kueri = kueri.eq("status", saring.status);
   if (saring.tanggal) kueri = kueri.eq("tanggal_ambil", saring.tanggal);
-  const baris: BarisRingkas[] = hasilWajib(await kueri, "Membaca pesanan");
-  return baris.map(({ pesanan_item, ...pesanan }) => ({
+  const baris = hasilWajib<BarisPesanan[]>(
+    await kueri.overrideTypes<BarisPesanan[], { merge: false }>(),
+    "Membaca pesanan",
+  );
+  const pembayaran = await pembayaranUntuk(
+    tokoId,
+    baris.map((b) => b.id),
+  );
+  return baris.map(({ pesanan_item, bukti, ...pesanan }) => ({
     ...pesanan,
     jumlah_item: pesanan_item.reduce((jumlah, item) => jumlah + item.jumlah, 0),
+    bukti,
+    pembayaran: (() => {
+      const bayar = pembayaran.get(pesanan.id);
+      if (!bayar) return null;
+      const gagal = bukti.filter((b) => b.status === "tidak_cocok").length;
+      return dtoPembayaran(bayar, gagal);
+    })(),
   }));
 }
 
@@ -34,9 +127,11 @@ export async function jadwalPesanan(tokoId: string, dari: string, sampai: string
   return hasilWajib<PesananTerjadwal[]>(
     await dbServer()
       .from("pesanan")
-      .select("id, kode, status, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, catatan, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail)")
+      .select(
+        "id, kode, status, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, catatan, pelanggan!inner(nama), item:pesanan_item!pesanan_item_pesanan_id_fkey(nama_produk, jumlah, detail)",
+      )
       .eq("toko_id", tokoId)
-      .in("status", ["menunggu", "disetujui", "selesai"])
+      .in("status", ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim", "selesai"])
       .neq("pelanggan.kanal", "uji")
       .gte("tanggal_ambil", dari)
       .lte("tanggal_ambil", sampai)
@@ -48,32 +143,28 @@ export async function jadwalPesanan(tokoId: string, dari: string, sampai: string
   );
 }
 
-type PesananBerbukti = Omit<PesananDetail, "pesan" | "jejak" | "bukti"> & {
-  bukti: Pick<BuktiBayar, "id" | "status" | "foto" | "temuan" | "dibuat_pada">[];
-};
-
 export async function detailPesanan(tokoId: string, id: string): Promise<PesananDetail> {
   const db = dbServer();
-  const pesanan = hasilWajib(
+  const pesanan = hasilWajib<BarisDetail>(
     await db
       .from("pesanan")
-      .select("*, pelanggan!inner(*), item:pesanan_item(*), bukti:bukti_bayar(id, status, foto, temuan, dibuat_pada)")
+      .select(
+        "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, token_nota, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(*), item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(id, status, foto, temuan, dibuat_pada, tepat_waktu, nomor_percobaan, dikirim_pada)",
+      )
       .eq("toko_id", tokoId)
       .eq("id", id)
       .neq("status", "draf")
-      .order("dibuat_pada", { referencedTable: "bukti", ascending: false })
-      .maybeSingle<PesananBerbukti>(),
+      .maybeSingle<BarisDetail>(),
     "Membaca pesanan",
   );
-  const pelanggan: Pelanggan = pesanan.pelanggan;
-  const [bukti, pesan, jejak] = await Promise.all([
-    Promise.all(pesanan.bukti.map(async ({ foto, ...sisa }) => ({ ...sisa, foto_url: await alamatBukti(foto) }))),
-    db
-      .from("pesan")
-      .select("*")
-      .eq("pelanggan_id", pelanggan.id)
-      .order("dibuat_pada", { ascending: false })
-      .limit(BATAS_PESAN),
+  const pelanggan = pesanan.pelanggan;
+  const [bukti, pesan, jejak, bayar, kasus, refund, reservasi, revisi] = await Promise.all([
+    Promise.all(
+      pesanan.bukti
+        .toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada))
+        .map(async ({ foto, ...sisa }) => ({ ...sisa, foto_url: await alamatBukti(foto) })),
+    ),
+    db.from("pesan").select("*").eq("pelanggan_id", pelanggan.id).order("dibuat_pada", { ascending: false }).limit(BATAS_PESAN),
     db
       .from("jejak_agen")
       .select("*")
@@ -82,92 +173,134 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
       .or(`pesanan_id.is.null,pesanan_id.eq.${id}`)
       .order("dibuat_pada")
       .limit(BATAS_PESAN),
+    db.from("pembayaran").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).maybeSingle<Pembayaran>(),
+    db.from("kasus_pesanan").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada"),
+    db.from("refund").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada"),
+    db.from("reservasi").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada"),
+    db.from("revisi_pesanan").select("*").eq("toko_id", tokoId).eq("pesanan_id", id).order("dibuat_pada", { ascending: false }),
   ]);
+  const daftarBukti = await Promise.all(
+    bukti.map(async (b) => ({
+      id: b.id,
+      status: b.status,
+      temuan: b.temuan,
+      dibuat_pada: b.dibuat_pada,
+      tepat_waktu: b.tepat_waktu,
+      nomor_percobaan: b.nomor_percobaan,
+      dikirim_pada: b.dikirim_pada,
+      foto_url: b.foto_url,
+    })),
+  );
+  const { pelanggan: _pelanggan, item, bukti: _bukti, ...sisaPesanan } = pesanan;
+  void _pelanggan;
+  void _bukti;
+  const pembayaran = (bayar.error ? null : bayar.data) as Pembayaran | null;
+  const jumlahGagal = daftarBukti.filter((b) => b.status === "tidak_cocok").length;
   return {
-    ...pesanan,
-    bukti,
-    pesan: hasilWajib<Pesan[]>(pesan, "Membaca percakapan").reverse(),
+    ...sisaPesanan,
+    pelanggan,
+    item,
+    bukti: daftarBukti,
+    pesan: hasilWajib<Pesan[]>(pesan, "Membaca percakapan").toReversed(),
     jejak: hasilWajib<JejakAgen[]>(jejak, "Membaca langkah agen"),
+    pembayaran: pembayaran ? dtoPembayaran(pembayaran, jumlahGagal) : null,
+    kasus: kasus.error ? [] : (kasus.data as Kasus[]),
+    refund: refund.error ? [] : (refund.data as Refund[]),
+    reservasi: reservasi.error ? [] : (reservasi.data as Reservasi[]),
+    revisi: revisi.error ? [] : (revisi.data as RevisiPesanan[]),
   };
 }
 
-export async function setujuiPesanan(tokoId: string, id: string): Promise<PesananDetail> {
-  const { error } = await dbServer().rpc("setujui_pesanan", { p_toko_id: tokoId, p_pesanan_id: id });
-  if (error) throw galatDariDatabase(error.message, "Menerima pesanan");
-  await kirimNota(id).catch((galat: unknown) => console.error("Nota gagal dikirim", galat));
-  return detailPesanan(tokoId, id);
-}
-
-async function pindahStatus(
+export async function setujuiPesanan(
   tokoId: string,
   id: string,
-  dari: StatusPesanan,
-  perubahan: { status: StatusPesanan; alasan_tolak?: string },
-): Promise<void> {
-  const berubah: { id: string }[] = hasilWajib(
-    await dbServer()
-      .from("pesanan")
-      .update(perubahan)
-      .eq("toko_id", tokoId)
-      .eq("id", id)
-      .eq("status", dari)
-      .select("id"),
-    "Mengubah status pesanan",
-  );
-  if (berubah.length > 0) return;
-  await detailPesanan(tokoId, id);
-  throw new GalatApi("status_tidak_sesuai");
-}
-
-export async function tolakPesanan(tokoId: string, id: string, alasan: string): Promise<PesananDetail> {
-  await pindahStatus(tokoId, id, "menunggu", { status: "ditolak", alasan_tolak: alasan });
-  await kirimPenolakan(id).catch((galat: unknown) => console.error("Kabar penolakan gagal dikirim", galat));
-  const pesanan = await detailPesanan(tokoId, id);
-  if (pesanan.bukti.every((b) => b.status === "tidak_cocok")) return pesanan;
-  hasilWajib(
-    await dbServer().from("pelanggan").update({ perlu_dibalas: true }).eq("id", pesanan.pelanggan_id).select("id"),
-    "Menandai pengembalian uang",
+  versi: number,
+  kunci: string = kunciBaru(),
+): Promise<PesananDetail> {
+  await rpcV2(
+    "setujui_pesanan_v2",
+    { p_toko_id: tokoId, p_pesanan_id: id, p_aktor: aktorPenjual(tokoId), p_kunci: kunci, p_versi: versi },
+    "Menerima pesanan",
   );
   return detailPesanan(tokoId, id);
 }
 
-export async function tandaiUangBelumMasuk(tokoId: string, id: string): Promise<PesananDetail> {
-  const pesanan = await detailPesanan(tokoId, id);
-  const diperiksa = pesanan.bukti.filter((b) => b.status !== "tidak_cocok");
-  if (pesanan.status !== "menunggu" || diperiksa.length === 0) throw new GalatApi("status_tidak_sesuai");
-  await Promise.all(
-    diperiksa.map(async ({ id: buktiId, temuan }) =>
-      hasilWajib(
-        await dbServer()
-          .from("bukti_bayar")
-          .update({ status: "tidak_cocok", temuan: [UANG_BELUM_MASUK, ...temuan] })
-          .eq("toko_id", tokoId)
-          .eq("id", buktiId)
-          .select("id"),
-        "Menandai uang belum masuk",
-      ),
-    ),
-  );
-  await kirimUangBelumMasuk(id).catch((galat: unknown) => console.error("Kabar uang belum masuk gagal dikirim", galat));
+export async function tolakPesanan(
+  tokoId: string,
+  id: string,
+  versi: number,
+  alasan: string,
+  kunci: string = kunciBaru(),
+): Promise<PesananDetail> {
+  await panggilPesanana("putuskan_pesanan_v2", tokoId, id, aktorPenjual(tokoId), kunci, versi, "tolak", alasan);
   return detailPesanan(tokoId, id);
 }
 
-export async function selesaikanPesanan(tokoId: string, id: string): Promise<PesananDetail> {
-  await pindahStatus(tokoId, id, "disetujui", { status: "selesai" });
+export async function siapkanPesanan(
+  tokoId: string,
+  id: string,
+  versi: number,
+  kunci: string = kunciBaru(),
+): Promise<PesananDetail> {
+  await panggilPesanana("putuskan_pesanan_v2", tokoId, id, aktorPenjual(tokoId), kunci, versi, "siap");
+  return detailPesanan(tokoId, id);
+}
+
+export async function selesaikanPesanan(
+  tokoId: string,
+  id: string,
+  versi: number,
+  kunci: string = kunciBaru(),
+): Promise<PesananDetail> {
+  await panggilPesanana("putuskan_pesanan_v2", tokoId, id, aktorPenjual(tokoId), kunci, versi, "selesai");
   return detailPesanan(tokoId, id);
 }
 
 export async function kirimUlangNota(tokoId: string, id: string): Promise<PesananDetail> {
   const pesanan = await detailPesanan(tokoId, id);
-  if (!["disetujui", "selesai"].includes(pesanan.status) || pesanan.nota_terkirim) {
+  if (pesanan.status !== "selesai" || pesanan.pembayaran?.status !== "lunas") {
     throw new GalatApi("status_tidak_sesuai");
   }
-  await kirimNota(id).catch((galat: unknown) => console.error("Nota gagal dikirim", galat));
-  return detailPesanan(tokoId, id);
+  return pesanan;
+}
+
+export async function kedaluwarsakanPesanan(tokoId: string, pesananId: string): Promise<boolean> {
+  const hasil = await rpcV2<{ kedaluwarsa: boolean }>(
+    "kedaluwarsakan_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: pesananId,
+      p_aktor: aktorSistem("kedaluwarsa"),
+      p_kunci: kunciBaru(),
+    },
+    "Membatalkan pesanan telat bayar",
+  );
+  return hasil.kedaluwarsa;
 }
 
 export async function batalkanYangTelatBayar(): Promise<void> {
-  const batal = hasilWajib<string[]>(await dbServer().rpc("batalkan_kedaluwarsa"), "Membatalkan pesanan telat bayar");
-  const kabar = await Promise.allSettled(batal.map(kirimKedaluwarsa));
-  for (const k of kabar) if (k.status === "rejected") console.error("Kabar batal otomatis gagal dikirim", k.reason);
+  const db = dbServer();
+  const lewat = hasilWajib<{ toko_id: string; pesanan_id: string }[]>(
+    await db
+      .from("pembayaran")
+      .select("toko_id, pesanan_id")
+      .in("status", ["menunggu_bayar", "memeriksa", "perlu_cek"])
+      .not("kedaluwarsa_pada", "is", null)
+      .lt("kedaluwarsa_pada", new Date().toISOString())
+      .limit(50),
+    "Mencari pesanan telat bayar",
+  );
+  for (const { toko_id, pesanan_id } of lewat) {
+    try {
+      const batal = await kedaluwarsakanPesanan(toko_id, pesanan_id);
+      if (batal) {
+        await kirimKedaluwarsa(pesanan_id).catch((galat: unknown) =>
+          console.error("Kabar batal otomatis gagal dikirim", galat),
+        );
+      }
+    } catch (galat) {
+      if (galat instanceof GalatApi && galat.code === "status_tidak_sesuai") continue;
+      console.error("Kedaluwarsa gagal diproses", pesanan_id, galat);
+    }
+  }
 }

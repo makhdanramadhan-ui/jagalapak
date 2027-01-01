@@ -4,7 +4,18 @@ import { periksa, untukPenjual } from "@/lib/db/respons";
 import { skemaTanggal } from "@/lib/db/toko";
 
 const skema = z.object({
-  status: z.enum(["menunggu", "disetujui", "ditolak", "dibatalkan", "selesai"]).optional(),
+  status: z
+    .enum([
+      "menunggu",
+      "disetujui",
+      "diproses",
+      "siap_diambil",
+      "siap_dikirim",
+      "selesai",
+      "ditolak",
+      "dibatalkan",
+    ])
+    .optional(),
   tanggal: skemaTanggal.optional(),
 });
 

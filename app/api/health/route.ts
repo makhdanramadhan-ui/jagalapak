@@ -21,7 +21,8 @@ export async function GET() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, "");
   const publik = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
   const server = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) || !publik || !server || publik === server) {
+  const lokal = !process.env.VERCEL && !process.env.VERCEL_ENV && url === "http://127.0.0.1:54321";
+  if (!url || !(lokal || /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)) || !publik || !server || publik === server) {
     return gagal();
   }
 

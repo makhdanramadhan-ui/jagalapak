@@ -107,7 +107,7 @@ export type Nota = Pesanan & { item: PesananItem[]; toko: Pick<Toko, "nama" | "s
 export async function bacaNota(token: string): Promise<Nota | null> {
   const { data, error } = await dbServer()
     .from("pesanan")
-    .select("*, item:pesanan_item(*), toko!inner(nama, slug, alamat, jam_buka, warna)")
+    .select("*, item:pesanan_item!pesanan_item_pesanan_id_fkey(*), toko!inner(nama, slug, alamat, jam_buka, warna)")
     .eq("token_nota", token)
     .in("status", ["disetujui", "selesai"])
     .maybeSingle<Nota>();

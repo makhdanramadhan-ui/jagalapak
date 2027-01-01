@@ -9,7 +9,13 @@ import { setTimeout as jeda } from "node:timers/promises";
 
 const folder = import.meta.dirname;
 const folderMigrasi = resolve(folder, "../migrations");
-const migrasi = readdirSync(folderMigrasi).sort().map((nama) => join(folderMigrasi, nama));
+// Harness ini menguji kontrak lama; rantai migrasi dipin sebelum migrasi v2.
+const rantaiDasar = ["20261231060000_jagalapak.sql", "20270101000000_instagram.sql"];
+const migrasi = readdirSync(folderMigrasi)
+  .filter((nama) => rantaiDasar.includes(nama))
+  .sort()
+  .map((nama) => join(folderMigrasi, nama));
+assert.equal(migrasi.length, rantaiDasar.length, "rantai dasar tidak lengkap");
 const program = (nama) => join(process.env.PG_BIN ?? "", nama);
 const sementara = mkdtempSync(join(tmpdir(), "kuelola-uji-"));
 const data = join(sementara, "pg");

@@ -30,9 +30,11 @@ export async function api<T>(alamat: string, opsi?: RequestInit): Promise<T> {
 }
 
 export function kirim<T>(metode: "POST" | "PATCH" | "PUT" | "DELETE", alamat: string, isi?: object): Promise<T> {
+  const headers: Record<string, string> = { "Idempotency-Key": crypto.randomUUID() };
+  if (isi) headers["Content-Type"] = "application/json";
   return api<T>(alamat, {
     method: metode,
-    headers: isi ? { "Content-Type": "application/json" } : undefined,
+    headers,
     body: isi ? JSON.stringify(isi) : undefined,
   });
 }

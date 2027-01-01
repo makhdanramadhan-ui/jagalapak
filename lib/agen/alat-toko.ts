@@ -286,14 +286,16 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
           throw new GalatAlat("masukan_tidak_valid", "Jamnya belum ada. Tanyakan jamnya, lalu simpan draf lagi.");
         }
         wajibJamBisa(pesanan.tanggal_ambil, pesanan.jam_ambil.slice(0, 5));
-        if (!(await penyimpanan.ubahStatusPesanan(pesanan.id, ["draf"], "menunggu"))) {
+        let diajukan;
+        try {
+          diajukan = await penyimpanan.ajukanPesanan(pesanan.id, pesanan.versi ?? 1);
+        } catch (galat) {
+          if (galat instanceof GalatAlat) throw galat;
           throw new GalatAlat("status_tidak_sesuai", "Pesanan ini sudah pernah diajukan atau dibatalkan.");
         }
-        samping.pesananId = pesanan.id;
+        samping.pesananId = diajukan.id;
         samping.diajukan = true;
-        if (toko.cara_bayar !== "di_muka") return { status: "menunggu" };
-        samping.tagihan = tulisTagihan(toko, { ...pesanan, diajukan_pada: new Date().toISOString() });
-        return { status: "menunggu", pembayaran: "Tagihan otomatis ditampilkan di bawah balasanmu." };
+        return { status: diajukan.status, versi: diajukan.versi };
       },
     }),
     buatAlat({
@@ -306,7 +308,10 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
           throw new GalatAlat("status_tidak_sesuai", "Pesanan ini tidak sedang menunggu pembayaran.");
         }
         samping.pesananId = pesanan.id;
-        samping.tagihan = tulisTagihan(toko, pesanan);
+        samping.tagihan = tulisTagihan(toko, {
+          ...pesanan,
+          kedaluwarsa_pada: pesanan.pembayaran?.kedaluwarsa_pada ?? null,
+        });
         return { ditampilkan: true };
       },
     }),
@@ -319,11 +324,13 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
         if (buktiDiperiksa(pesanan)) {
           throw new GalatAlat("status_tidak_sesuai", "Bukti bayar pesanan ini sedang diperiksa. Teruskan ke penjual.");
         }
-        if (!(await penyimpanan.ubahStatusPesanan(pesanan.id, ["draf", "menunggu"], "dibatalkan"))) {
-          throw new GalatAlat("status_tidak_sesuai", "Pesanan sudah diputuskan penjual. Teruskan ke penjual.");
-        }
+        await penyimpanan.tandaiPerluDibalas(pelanggan.id);
         samping.pesananId = pesanan.id;
-        return { status: "dibatalkan" };
+        samping.diteruskan = true;
+        throw new GalatAlat(
+          "status_tidak_sesuai",
+          "Pembatalan oleh agen belum dibuka. Teruskan ke penjual untuk membatalkan pesanan ini.",
+        );
       },
     }),
     buatAlat({

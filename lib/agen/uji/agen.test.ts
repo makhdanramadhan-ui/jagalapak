@@ -197,20 +197,19 @@ describe("pembayaran di muka", () => {
       input,
     );
 
-  it("menyertakan QRIS, rekening, dan total setelah pesanan diajukan, tanpa mengabari owner dulu", async () => {
-    naskah = berurutan({ alat: ["ajukan_pesanan", { pesanan_id: "p1" }] }, { teks: "Silakan dibayar ya, Kak." });
+  it("mengajukan pesanan di muka tanpa mengirim tagihan sebelum penjual menerima", async () => {
+    naskah = berurutan({ alat: ["ajukan_pesanan", { pesanan_id: "p1" }] }, { teks: "Owner cek dulu ya, Kak." });
     const hasil = await jalankan({ toko, pesanan: [draf()] });
-    expect(hasil.balasan).toContain("Rp50.000");
-    expect(hasil.balasan).toContain("BCA 123");
-    expect(hasil).toMatchObject({ fotoUrl: "https://uji/qris.png", kejadian: undefined });
+    expect(hasil.balasan).not.toContain("BCA 123");
+    expect(hasil).toMatchObject({ fotoUrl: undefined, kejadian: "pesanan_baru" });
   });
 
   it("membuang tagihan karangan model supaya nomor rekening selalu dari toko", async () => {
-    const karangan = "Silakan dibayar ya, Kak.\n\nPembayaran JL-0001: Rp1.000\nTransfer: BCA 999";
+    const karangan = "Owner cek dulu ya, Kak.\n\nPembayaran JL-0001: Rp1.000\nTransfer: BCA 999";
     naskah = berurutan({ alat: ["ajukan_pesanan", { pesanan_id: "p1" }] }, { teks: karangan });
     const { balasan } = await jalankan({ toko, pesanan: [draf()] });
     expect(balasan).not.toContain("BCA 999");
-    expect(balasan?.match(/Pembayaran JL-0001/g)).toHaveLength(1);
+    expect(balasan).not.toMatch(/Pembayaran JL-0001/);
   });
 
   it("langsung mengabari owner kalau dibayar saat diambil", async () => {

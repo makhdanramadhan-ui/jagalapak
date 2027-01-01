@@ -11,7 +11,7 @@ const banyak = tokoContoh({
 });
 
 it("menampilkan semua cara bayar dalam satu tagihan", () => {
-  expect(tulisTagihan(banyak, { kode: "JL-0001", total: 65_000, bukti: [], diajukan_pada: "2027-01-04T06:45:00Z" })).toBe(
+  expect(tulisTagihan(banyak, { kode: "JL-0001", total: 65_000, bukti: [], kedaluwarsa_pada: "2027-01-04T09:45:00Z" })).toBe(
     [
       "Pembayaran JL-0001: Rp65.000",
       "Bayar lewat salah satu:",
