@@ -394,13 +394,14 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/toko/[slug]` | | `Katalog` |
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
+| `DELETE /api/toko/[slug]/chat` | | `{ selesai: true }`, percobaan penjual berikutnya mulai dari kosong |
 | `POST /api/toko/[slug]/pesan` | `{ item: [{ produk_id, jumlah, detail: [{ nama, isi }] }], tanggal_ambil, catatan? }` | `{ diajukan: true }`, pesanan langsung `menunggu` dan kabarnya muncul di chat sesi ini |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |
 
 - Selama toko masih `persiapan`, semua endpoint `/api/toko/[slug]` membalas `404` kecuali untuk penjualnya sendiri.
 - Penjual yang membuka chat tokonya sendiri tercatat sebagai kanal `uji`, pengunjung lain sebagai `web`.
-- Sesi chat web disimpan di cookie `httpOnly`, terpisah per toko.
+- Sesi chat disimpan di cookie `httpOnly`, terpisah per toko dan per browser. Sesi web bertahan 30 hari, sesi percobaan penjual satu jam sejak pesan terakhir.
 - Webhook menentukan toko dari `phone_number_id` di payload dan mengikuti format respons Meta, bukan format `data` di atas.
 
 ### Halaman
