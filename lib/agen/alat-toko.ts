@@ -336,7 +336,7 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
     buatAlat({
       nama: "teruskan_ke_pemilik",
       deskripsi:
-        "Serahkan chat ke penjual kalau jawabannya tidak ada di data toko, pelanggan minta bicara dengan orang, atau ada keluhan.",
+        "Serahkan chat ke penjual kalau pelanggan minta kue dibuat khusus, jawabannya tidak ada di data toko, pelanggan minta bicara dengan orang, atau ada keluhan.",
       skema: z.object({ alasan: z.string() }),
       jalankan: async () => {
         await penyimpanan.tandaiPerluDibalas(pelanggan.id);
