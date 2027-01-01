@@ -118,7 +118,7 @@ export default function HalamanDepan() {
         <section id="toko-contoh" className="scroll-mt-6 bg-lembut">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
             <h2 className="font-serif text-4xl tracking-[-0.015em] text-beri sm:text-5xl">Contoh toko yang sudah jadi</h2>
-            <p className="mt-4 max-w-[48ch] text-xl">Coba pesan kuenya lewat chat.</p>
+            <p className="mt-4 max-w-[48ch] text-xl">Lengkap dengan website dan asisten AI.</p>
             <Link href="/toko/kue-bunda" data-warna="cokelat" className="group mt-12 block overflow-hidden rounded-3xl bg-putih">
               <div className="relative">
                 <Tenda className="absolute inset-x-0 top-0 z-10" />
