@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { rupiah } from "@/lib/format";
+import { skemaSatuan, tulisHarga } from "@/lib/satuan";
 import type { StatusPesanan, Toko } from "@/lib/tipe";
 import { normalisasiWarna } from "@/lib/warna";
 import { temukanProduk } from "./cari-produk";
@@ -15,6 +16,7 @@ const HARGA_JANGGAL = 500;
 const BATAS_TOMBOL = 4;
 
 const harga = z.number().int().min(1).max(100_000_000).describe("Rupiah penuh, 50rb = 50000");
+const satuan = skemaSatuan.describe("Harga berlaku untuk satu apa, contoh loyang, kotak, toples, buah, potong");
 const stok = z.number().int().min(0).max(100_000).describe("Hanya untuk kue siap");
 const caraJual = z.enum(["siap", "preorder"]).describe("siap = sudah jadi, preorder = dibuat setelah dipesan");
 const detailWajib = z.array(z.string().trim().min(1).max(40)).max(6).describe("Yang harus ditanyakan ke pembeli");
@@ -125,10 +127,11 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
     }),
     buatAlat({
       nama: "tambah_kue",
-      deskripsi: "Tambah satu kue baru ke katalog. Tanyakan harga dan cara jualnya kalau belum disebut.",
+      deskripsi: "Tambah satu kue baru ke katalog. Tanyakan harga, satuannya, dan cara jualnya kalau belum disebut.",
       skema: z.object({
         nama: z.string().trim().min(1).max(80),
         harga,
+        satuan: satuan.min(1),
         cara_jual: caraJual,
         stok: stok.optional(),
         deskripsi: z.string().trim().max(500).default(""),
@@ -142,7 +145,7 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
           throw new GalatAlat("masukan_tidak_valid", "Tanyakan dulu stoknya ada berapa.");
         }
         const produk = await kantor.tambahProduk({ ...masukan, nama: rapikanNama(masukan.nama), stok: masukan.stok ?? 0 });
-        samping.tersimpan.push(`Kue baru: ${produk.nama}, ${rupiah(produk.harga)}`);
+        samping.tersimpan.push(`Kue baru: ${produk.nama}, ${tulisHarga(produk)}`);
         return { id: produk.id, nama: produk.nama };
       },
     }),
@@ -154,6 +157,7 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         produk_id: z.string(),
         nama: z.string().trim().min(1).max(80).optional(),
         harga: harga.optional(),
+        satuan: satuan.optional(),
         stok: stok.optional(),
         cara_jual: caraJual.optional(),
         deskripsi: z.string().trim().max(500).optional(),
@@ -171,6 +175,7 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         const rincian = [
           ...(isi.nama ? [`sekarang ${baru.nama}`] : []),
           ...(isi.harga ? [`${rupiah(lama.harga)} jadi ${rupiah(baru.harga)}`] : []),
+          ...(isi.satuan ? [`dijual per ${baru.satuan}`] : []),
           ...(isi.stok !== undefined ? [`stok ${lama.stok} jadi ${baru.stok}`] : []),
           ...(isi.cara_jual ? [baru.cara_jual === "siap" ? "sudah jadi" : "dibuat setelah dipesan"] : []),
           ...(isi.deskripsi !== undefined ? ["deskripsi diganti"] : []),

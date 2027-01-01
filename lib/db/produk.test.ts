@@ -17,6 +17,7 @@ beforeEach(() => {
   vi.stubEnv("GEMINI_MODEL", "uji");
   model.mockReturnValue("TOLAK");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).endsWith("/rpc/stok_ditahan")) return Response.json([]);
     if (String(url).endsWith("/chat/completions")) {
       const data = JSON.parse(init.body as string);
       return Response.json({ choices: [{ message: { content: model(JSON.parse(data.messages[1].content)) } }] });

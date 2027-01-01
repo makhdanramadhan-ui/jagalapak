@@ -27,25 +27,27 @@ Antarmuka berikut menggantikan bagian terkait pada [kontrak lama](kontrak.md) sa
 
 ## Produk, akun dan pengaturan
 
-Rute berikut mempertahankan autentikasi, nama properti dan bentuk respons dasar pada kontrak lama kecuali tambahan yang dinyatakan. Semua daftar penjual dibatasi toko sesi. Penghapusan produk mengubah `aktif=false`.
+Rute berikut mempertahankan autentikasi, nama properti dan bentuk respons dasar pada kontrak lama kecuali tambahan yang dinyatakan. Semua daftar penjual dibatasi toko sesi. Secara baku, DELETE produk mengubah `aktif=false`. Permintaan eksplisit `?permanen=true` hanya boleh menghapus produk tanpa riwayat pesanan atau reservasi dan mengembalikan `{terhapus:true,id}`.
 
 | Rute | Masukan dan keluaran |
 |---|---|
 | `POST /api/daftar`, `GET /api/masuk/google`, `GET /api/health` | Pendaftaran `{email,sandi} → {email}`, callback `code,lanjut` hanya menuju halaman internal yang diizinkan, kesehatan `{status,supabase,environment}` tanpa kredensial. |
 | `GET /api/toko-saya`, `PATCH /api/toko-saya`, `POST /api/toko-saya/buka` | Kembali `TokoPenjual`. PATCH parsial untuk profil, warna, gaya, logo, sampul, gaya bahasa, `buka_pukul,tutup_pukul,hari_buka,minimal_hari_pesan,kapasitas_harian,cara_bayar,rekening,nama_penerima,ongkir,wilayah_antar,preferensi_push`. Validasi gabungan nilai lama dan baru. Hanya penjual dapat membuka toko siap berdasarkan `hitungKemajuan`. |
-| `POST /api/toko-saya/qris` | Multipart `foto`, simpan hasil server, kembali `TokoPenjual`. Logo dan sampul hanya merujuk objek foto toko yang sah. |
-| `GET /api/produk`, `POST /api/produk`, `PATCH /api/produk/[id]`, `DELETE /api/produk/[id]`, `POST /api/produk/[id]/foto` | Daftar `ProdukPenjual[]` atau satu `ProdukPenjual`. Nama, harga, stok fisik, cara jual, deskripsi, detail wajib, aktif dan urutan. Foto via multipart. Paparkan `stok_ditahan,stok_tersedia` sebagai hasil hitung. |
+| `POST /api/toko-saya/qris`, `POST /api/toko-saya/logo`, `POST /api/toko-saya/sampul` | Multipart `foto`, simpan hasil server, kembali `TokoPenjual`. Logo dan sampul hanya merujuk objek foto toko yang sah. |
+| `GET /api/produk`, `POST /api/produk`, `PATCH /api/produk/[id]`, `DELETE /api/produk/[id]`, `POST /api/produk/[id]/foto` | Daftar `ProdukPenjual[]` atau satu `ProdukPenjual`. Nama, harga, satuan (maksimal 20 karakter), stok fisik, cara jual, deskripsi, detail wajib, aktif dan urutan. Foto via multipart. Paparkan `stok_ditahan,stok_tersedia` sebagai hasil hitung. |
 | `GET /api/pengetahuan`, `PUT /api/pengetahuan`, `DELETE /api/pengetahuan/[id]` | Daftar atau satu aturan. PUT `{topik,isi}`. |
 | `GET /api/tanggal-tutup`, `POST /api/tanggal-tutup`, `DELETE /api/tanggal-tutup?tanggal=` | Daftar atau satu tanggal. POST `{tanggal,alasan?}`. Peringatkan pemilik tentang order yang terdampak, jangan membatalkan sepihak. |
 | `GET /api/pendamping`, `POST /api/pendamping` | POST `{pesan}`. Kembali `Pendampingan`. Toko persiapan memakai pendamping, toko aktif memakai asisten penjual. |
 
 `TokoPenjual` hanya mencakup profil, jadwal, konfigurasi di atas, `id,slug,status,qris_url,instagram_terhubung` dan kemajuan. Sambungan Instagram dikelola server untuk MVP. Jangan kirim kunci atau token ke klien. `preferensi_push` memuat boolean per kategori `pesanan,percakapan,pembayaran,refund`. Baku aktif untuk langganan aktif. Tarif MVP tetap per toko. Tarif jarak menunggu implementasi terpisah.
 
+Jadwal terstruktur menerima `hari_buka` berupa angka unik 0 (Minggu) sampai 6 (Sabtu) serta `buka_pukul` dan `tutup_pukul` dalam format HH:mm. Kedua jam harus lengkap dan berurutan atau sama-sama null. Saat jadwal terstruktur diubah, server menyusun ulang `jam_buka` untuk formulir lama. Formulir lama tetap dapat menulis teks jam buka.
+
 ## Pesanan pelanggan
 
 | Rute | Perilaku |
 |---|---|
-| `GET /api/toko/[slug]` | Katalog publik toko aktif dengan profil, jam, jadwal, cara terima, ongkir, wilayah dan produk aktif. `stok` publik = jumlah tersedia. Sembunyikan kredensial, tujuan bayar, pembeli lain dan data internal. |
+| `GET /api/toko/[slug]` | Katalog publik toko aktif dengan profil, jam, jadwal, cara terima, ongkir, wilayah dan produk aktif menurut urutan lalu nama. Jika `ongkir=null`, daftar `cara_terima` hanya berisi `ambil`. Nilai nol berarti pengantaran gratis. `stok` publik = jumlah tersedia. Sembunyikan kredensial, tujuan bayar, pembeli lain dan data internal. |
 | `GET /api/toko/[slug]/chat`, `POST /api/toko/[slug]/chat` | POST `{pesan}` 1–1000 karakter setelah trim. Kembali `PesanPublik[]` sesi ini dengan `id,arah,isi,dibuat_pada`. Jika pekerjaan tertunda, gunakan 202 dengan bentuk yang sama lalu GET ulang. |
 | `POST /api/toko/[slug]/pesan` | `MasukanPesanan` terkonfirmasi dari katalog. Buat atau ajukan pesanan secara atomik, kembali `{diajukan:true,kode,versi,status:"menunggu"}`. Tampilkan ringkasan di chat tanpa instruksi pembayaran. |
 | `POST /api/toko/[slug]/chat/foto` | Multipart `foto`, `kode?`. Kaitkan hanya ke order sesi sendiri. Jika beberapa tagihan cocok, simpan bukti belum terikat dalam inbox privat, minta kode melalui chat. Kembali 202 `PesanPublik[]` setelah tersimpan. Nilai foto diproses di belakang layar. |

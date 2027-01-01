@@ -32,3 +32,15 @@ export async function simpanFotoPublik(folder: string, { isi, ekstensi, mime }: 
   if (error) throw new Error(`Mengunggah foto: ${error.message}`);
   return penyimpanan.getPublicUrl(jalur).data.publicUrl;
 }
+
+export async function periksaFotoToko(folder: string, url: string) {
+  const nama = url.split("/").pop() ?? "";
+  const penyimpanan = dbServer().storage.from(BUCKET_FOTO);
+  const jalur = `${folder}/${nama}`;
+  if (!/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(nama) || url !== penyimpanan.getPublicUrl(jalur).data.publicUrl) {
+    throw new GalatApi("masukan_tidak_valid", "Pilih foto yang diunggah untuk toko ini.");
+  }
+  const { data, error } = await penyimpanan.exists(jalur);
+  if (error) throw new GalatApi("layanan_tidak_tersedia");
+  if (!data) throw new GalatApi("masukan_tidak_valid", "Foto toko tidak ditemukan.");
+}

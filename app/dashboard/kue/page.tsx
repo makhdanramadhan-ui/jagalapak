@@ -4,10 +4,10 @@ import { AlertTriangle, CakeSlice, Check, ChevronDown, Minus, Pencil, Plus, Tras
 import { useEffect, useId, useRef, useState } from "react";
 import useSWR from "swr";
 import { FotoKue } from "@/components/ui/foto-kue";
+import { HargaKue } from "@/components/ui/harga-kue";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { TombolFoto } from "@/components/ui/tombol-foto";
-import { rupiah } from "@/lib/format";
 import { api, GalatPermintaan, kirim, pesanGalat } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { Produk } from "@/lib/tipe";
@@ -364,14 +364,17 @@ function BarisKue({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className={`font-serif text-2xl ${kue.aktif ? "" : "text-redup"}`}>{kue.nama}</h2>
-          <p className={`shrink-0 text-lg font-bold tabular-nums ${kue.aktif ? "text-beri" : "text-redup"}`}>
-            {rupiah(kue.harga)}
-          </p>
+          <HargaKue kue={kue} className={`shrink-0 text-lg font-bold ${kue.aktif ? "text-beri" : "text-redup"}`} />
         </div>
 
         {kue.aktif && kue.cara_jual === "siap" ? (
           <div className="mt-2 inline-flex items-center gap-3 rounded-full bg-lembut py-1.5 pr-1.5 pl-4">
-            <span className="text-sm font-medium text-tinta">Stok hari ini</span>
+            <span className="text-sm font-medium text-tinta">
+              Stok hari ini
+              {!!kue.stok_ditahan && (
+                <span className="block text-xs text-redup">{kue.stok_ditahan} ditahan · {kue.stok_tersedia} tersedia</span>
+              )}
+            </span>
             <button
               type="button"
               aria-label={`Kurangi stok ${kue.nama}`}

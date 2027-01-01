@@ -26,7 +26,7 @@ export type WaktuDanCaraTerima = Pick<
 export type DrafBaru = Pick<Pesanan, "toko_id" | "pelanggan_id" | "total" | "catatan"> & WaktuDanCaraTerima & {
   item: ItemBaru[];
 };
-export type IsiProduk = Pick<Produk, "nama" | "deskripsi" | "harga" | "cara_jual" | "stok" | "detail_wajib">;
+export type IsiProduk = Pick<Produk, "nama" | "deskripsi" | "harga" | "satuan" | "cara_jual" | "stok" | "detail_wajib">;
 export type PerubahanToko = Partial<Omit<Toko, "id" | "pemilik_id" | "status">>;
 export type JejakBaru = Omit<JejakAgen, "id" | "dibuat_pada">;
 export type PesanPendampingBaru = Omit<PesanPendamping, "id" | "dibuat_pada">;

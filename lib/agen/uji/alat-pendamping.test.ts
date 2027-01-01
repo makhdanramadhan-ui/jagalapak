@@ -81,10 +81,22 @@ describe("simpan_pembayaran", () => {
 describe("simpan_produk", () => {
   it("mengoreksi kue dengan nama sama tanpa menggandakan atau menghapus isinya", async () => {
     const lama = produkContoh({ stok: 7, detail_wajib: ["rasa"] });
-    const { isi, panggil } = siapkan({ produk: [lama] });
+    const { isi, panggil } = siapkan({ produk: [lama] }, ["sekotak 55rb"]);
     await panggil("simpan_produk", { nama: "brownies", harga: 55_000, cara_jual: "siap" });
+    await panggil("simpan_produk", { nama: "brownies", harga: 55_000, satuan: "kotak", cara_jual: "siap" });
+    await panggil("simpan_produk", { nama: "brownies", harga: 55_000, cara_jual: "siap" });
+    expect(isi.produk.find((p) => p.nama === "Brownies")?.satuan).toBe("kotak");
     expect(isi.produk).toHaveLength(1);
     expect(isi.produk[0]).toMatchObject({ harga: 55_000, stok: 7, detail_wajib: ["rasa"] });
+  });
+
+  it("tidak menyimpan satuan yang ditebak model", async () => {
+    const { isi, panggil } = siapkan({}, ["brownies seloyang 55rb", "bolu 65rb"]);
+    const hasil = await panggil("simpan_produk", { nama: "Bolu", harga: 65_000, satuan: "loyang", cara_jual: "siap" });
+    expect(isi.produk[0].satuan).toBe("");
+    expect(hasil).toMatchObject({ kurang: expect.stringContaining("Bolu") });
+    await panggil("simpan_produk", { nama: "Brownies", harga: 55_000, satuan: "loyang", cara_jual: "siap" });
+    expect(isi.produk[1].satuan).toBe("loyang");
   });
 
   it("mengenali id yang ditulis model dengan awalan", async () => {
