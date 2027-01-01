@@ -4,10 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { BagikanToko } from "@/components/bagikan-toko";
 import { Gagal, Memuat } from "@/components/ui/keadaan";
-import { Tombol } from "@/components/ui/tombol";
 import { api } from "@/lib/klien/api";
-import { supabaseBrowser } from "@/lib/klien/supabase";
-import { matikanNotifikasi } from "@/lib/klien/notifikasi";
+import { Keluar } from "../keluar";
 import type { Toko } from "@/lib/tipe";
 import { PengaturanPerangkat } from "../perangkat";
 import { DaftarAturan, DaftarLibur } from "./daftar-isian";
@@ -37,13 +35,6 @@ function Bagian({ judul, children }: { judul: string; children: ReactNode }) {
       {children}
     </section>
   );
-}
-
-async function keluar() {
-  await matikanNotifikasi().catch(() => {});
-  await supabaseBrowser().auth.signOut({ scope: "local" });
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  location.assign("/");
 }
 
 export default function HalamanToko() {
@@ -144,10 +135,8 @@ export default function HalamanToko() {
           <PengaturanPerangkat />
         </Bagian>
       )}
-      <div className="pt-2">
-        <Tombol ragam="garis" onClick={() => void keluar()}>
-          Keluar
-        </Tombol>
+      <div className="pt-2 md:hidden">
+        <Keluar />
       </div>
     </div>
   );

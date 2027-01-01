@@ -41,6 +41,37 @@ const berurutan = (...daftar: Balasan[]) => () => daftar.shift() ?? { teks: "hab
 const input = { pelangganId: "pelanggan-a", pesan: "ada brownies?" };
 
 describe("agen toko", () => {
+  it.each(["mau lihat menu dan harga", "Kak, boleh liat menunya?", "daftar harga", "ada kue apa aja?"])(
+    "menjawab katalog aktif tanpa model atau eskalasi: %s", async (pesan) => {
+      const isi = isiMemori({ produk: [
+        produkContoh({ stok: 0 }),
+        produkContoh({ nama: "Bolu", harga: 65000, cara_jual: "preorder", stok: 0 }),
+        produkContoh({ nama: "Rahasia", aktif: false }),
+      ] });
+      const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [] }, { ...input, pesan });
+      expect(hasil.balasan).toContain("Brownies: Rp50.000 (habis)");
+      expect(hasil.balasan).toContain("Bolu: Rp65.000 (preorder)");
+      expect(hasil.balasan).not.toContain("Rahasia");
+      expect(hasil.kejadian).toBeUndefined();
+      expect(isi.pelanggan[0].perlu_dibalas).toBe(false);
+    },
+  );
+
+  it("memperkenalkan AI di DM meski katalog kosong", async () => {
+    const isi = isiMemori({ pelanggan: [pelangganContoh({ kanal: "instagram" })] });
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [] }, { ...input, pesan: "menu" });
+    expect(hasil.balasan).toContain("asisten AI");
+    expect(hasil.balasan).toContain("Belum ada menu");
+  });
+
+  it("tidak mengabaikan pertanyaan alergi dalam rangkaian permintaan menu", async () => {
+    const pesan = "ada yang bebas kacang?";
+    const isi = isiMemori({ pesan: [pesanContoh({ isi: "lihat menu" }), pesanContoh({ isi: pesan })] });
+    naskah = berurutan({ teks: "Perlu konfirmasi bahan, Kak." });
+    await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, { ...input, pesan });
+    expect(permintaan[0].body.messages.at(-1)?.content).toBe("lihat menu\nada yang bebas kacang?");
+  });
+
   it("diam selama chat menunggu balasan penjual", async () => {
     naskah = berurutan({ teks: "halo" });
     const isi = isiMemori({ pelanggan: [pelangganContoh({ perlu_dibalas: true })] });

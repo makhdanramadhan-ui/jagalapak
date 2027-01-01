@@ -57,6 +57,28 @@ function gabung(balasan: string, tagihan?: string): string {
   return [balasan, tagihan].filter(Boolean).join("\n\n");
 }
 
+function mintaMenu(pesan: string): boolean {
+  const inti = pesan.toLowerCase()
+    .replace(/[.,!?&:]/g, " ")
+    .replace(/\b(halo|hai|kak|kakak|min|aku|saya|mau|boleh|bisa|tolong|minta|lihat|liat|cek|kirim|dong|ya|nih|dan|sama|beserta|lengkap|ada|apa|aja|saja|berapa)\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return /^(?:(?:daftar )?(?:menu|katalog|kue)(?:nya)?(?: harga(?:nya)?)?|daftar harga(?: kue)?|price ?list)$/.test(inti)
+    && (inti !== "kue" || /\bapa\b/i.test(pesan));
+}
+
+function daftarHarga(produk: Produk[]): string {
+  if (!produk.length) return "Belum ada menu yang ditampilkan, Kak.";
+  const daftar = produk.slice(0, BATAS_DAFTAR_KUE).map((p) => {
+    const keterangan = p.cara_jual === "preorder" ? " (preorder)" : p.stok === 0 ? " (habis)" : "";
+    return `• ${p.nama}: ${rupiah(p.harga)}${keterangan}`;
+  });
+  const penutup = produk.length > BATAS_DAFTAR_KUE
+    ? "Masih ada pilihan lain. Kak mau cari kue apa?"
+    : "Kak tertarik yang mana?";
+  return `Ini menu dan harganya, Kak:\n${daftar.join("\n")}\n\n${penutup}`;
+}
+
 function tulisKue(produk: Produk[]): string {
   if (produk.length === 0) return "- Belum ada";
   const baris = produk.slice(0, BATAS_DAFTAR_KUE).map((p) => {
@@ -193,18 +215,22 @@ export async function layaniPelanggan(
     return { balasan: PESAN_DITERUSKAN, kejadian: "perlu_dibalas" };
   }
 
+  const obrolan = pisahkanBelumDibalas(riwayat, input.pesan);
+  const menu = mintaMenu(obrolan.pesan);
   const [toko, produk, pengetahuan, pesanan] = await Promise.all([
     penyimpanan.ambilToko(pelanggan.toko_id),
     penyimpanan.produkAktif(pelanggan.toko_id),
-    penyimpanan.daftarPengetahuan(pelanggan.toko_id),
-    penyimpanan.pesananPelanggan(pelanggan.id, JUMLAH_PESANAN),
+    menu ? [] : penyimpanan.daftarPengetahuan(pelanggan.toko_id),
+    menu ? [] : penyimpanan.pesananPelanggan(pelanggan.id, JUMLAH_PESANAN),
   ]);
+  const pembuka = perkenalan(toko, pelanggan, riwayat);
+  if (menu) return { balasan: pembuka + daftarHarga(produk) };
   const hariIni = hariIniWib(sekarang);
   const jamSekarang = jamWib(sekarang);
   const { alat, samping } = buatAlatToko({ penyimpanan, toko, pelanggan, hariIni, jamSekarang });
 
   const hasil = await jalankanPutaran({
-    ...pisahkanBelumDibalas(riwayat, input.pesan),
+    ...obrolan,
     penyedia,
     sistem: instruksi(toko, produk, pengetahuan, pesanan, hariIni, jamSekarang),
     alat: produk.length > BATAS_DAFTAR_KUE ? alat : alat.filter((a) => a.nama !== "cari_produk"),
@@ -219,7 +245,6 @@ export async function layaniPelanggan(
       }),
   });
 
-  const pembuka = perkenalan(toko, pelanggan, riwayat);
   const dasar = { pesananId: samping.pesananId, fotoUrl: samping.tagihan && (toko.qris_url ?? undefined) };
   if (hasil.status === "selesai") {
     const pesananBaru = samping.diajukan;
