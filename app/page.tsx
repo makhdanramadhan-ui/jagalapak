@@ -10,33 +10,15 @@ import kueDepan from "@/public/kue-depan.jpg";
 import bolu from "@/supabase/contoh/foto/bolu-marmer.jpg";
 import brownies from "@/supabase/contoh/foto/brownies.jpg";
 import cupcakeCeri from "@/supabase/contoh/foto/cupcake-ceri.jpg";
-import cupcakeRasberi from "@/supabase/contoh/foto/cupcake-rasberi.jpg";
-import klepon from "@/supabase/contoh/foto/klepon.jpg";
+import kueUlangTahun from "@/supabase/contoh/foto/kue-ulang-tahun.jpg";
 import redVelvet from "@/supabase/contoh/foto/red-velvet.jpg";
 
-type Foto = { gambar: StaticImageData; alt: string; posisi?: string };
+type Foto = { gambar: StaticImageData; alt: string };
 
-const TOKO_CONTOH: { slug: string; nama: string; isi: string; warna: string; foto: Foto[] }[] = [
-  {
-    slug: "kue-bunda",
-    nama: "Kue Bunda",
-    isi: "Brownies, bolu marmer, dan kue ulang tahun",
-    warna: "cokelat",
-    foto: [
-      { gambar: brownies, alt: "Potongan brownies cokelat" },
-      { gambar: bolu, alt: "Bolu marmer pandan" },
-    ],
-  },
-  {
-    slug: "dapur-rani",
-    nama: "Dapur Rani",
-    isi: "Klepon, red velvet, dan cupcake rasberi",
-    warna: "hijau",
-    foto: [
-      { gambar: klepon, alt: "Klepon bertabur kelapa" },
-      { gambar: cupcakeRasberi, alt: "Cupcake dengan krim rasberi", posisi: "object-right" },
-    ],
-  },
+const FOTO_KUE_BUNDA: Foto[] = [
+  { gambar: brownies, alt: "Potongan brownies cokelat" },
+  { gambar: bolu, alt: "Bolu marmer pandan" },
+  { gambar: kueUlangTahun, alt: "Kue ulang tahun cokelat" },
 ];
 
 const PESANAN_CONTOH = [
@@ -69,7 +51,7 @@ export default function HalamanDepan() {
               Anda membuat kuenya, kami melayani pembelinya
             </h1>
             <p className="mt-6 max-w-[44ch] text-xl text-tinta max-lg:mx-auto">
-              Cukup mengobrol sebentar, toko kue Anda punya asisten AI yang melayani pembeli dan mencatat pesanan lewat chat.
+              Ceritakan toko Anda lewat chat. Hasilnya website katalog, dashboard pesanan, dan asisten AI yang membalas pembeli.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row max-lg:justify-center">
               <TautanTombol href="/daftar">Buat toko gratis</TautanTombol>
@@ -135,42 +117,36 @@ export default function HalamanDepan() {
 
         <section id="toko-contoh" className="scroll-mt-6 bg-lembut">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
-            <h2 className="font-serif text-4xl tracking-[-0.015em] text-beri sm:text-5xl">Coba jadi pembelinya</h2>
-            <p className="mt-4 max-w-[48ch] text-xl">Pilih satu toko, lalu pesan kuenya lewat chat.</p>
-            <ul className="mt-12 grid gap-8 md:grid-cols-2">
-              {TOKO_CONTOH.map(({ slug, nama, isi, warna, foto }) => (
-                <li key={slug} data-warna={warna}>
-                  <Link href={`/toko/${slug}`} className="group block overflow-hidden rounded-3xl bg-putih">
-                    <div className="relative">
-                      <Tenda className="absolute inset-x-0 top-0 z-10" />
-                      <div className="grid grid-cols-2 gap-1">
-                        {foto.map(({ gambar, alt, posisi = "" }) => (
-                          <div key={alt} className="relative aspect-[4/5] overflow-hidden">
-                            <Image
-                              src={gambar}
-                              alt={alt}
-                              fill
-                              sizes="(min-width: 768px) 280px, 50vw"
-                              placeholder="blur"
-                              className={`object-cover transition-transform duration-500 ease-out group-hover:scale-105 ${posisi}`}
-                            />
-                          </div>
-                        ))}
-                      </div>
+            <h2 className="font-serif text-4xl tracking-[-0.015em] text-beri sm:text-5xl">Contoh toko yang sudah jadi</h2>
+            <p className="mt-4 max-w-[48ch] text-xl">Lengkap dengan website dan asisten AI.</p>
+            <Link href="/toko/kue-bunda" data-warna="cokelat" className="group mt-12 block overflow-hidden rounded-3xl bg-putih">
+              <div className="relative">
+                <Tenda className="absolute inset-x-0 top-0 z-10" />
+                <div className="grid grid-cols-2 gap-1 sm:grid-cols-3">
+                  {FOTO_KUE_BUNDA.map(({ gambar, alt }) => (
+                    <div key={alt} className="relative aspect-[4/5] overflow-hidden last:max-sm:hidden lg:aspect-square">
+                      <Image
+                        src={gambar}
+                        alt={alt}
+                        fill
+                        sizes="(min-width: 1152px) 362px, (min-width: 640px) 33vw, 50vw"
+                        placeholder="blur"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+                      />
                     </div>
-                    <div className="flex items-center justify-between gap-4 px-6 py-6">
-                      <div>
-                        <h3 className="font-serif text-3xl text-toko">{nama}</h3>
-                        <p className="mt-1 text-redup">{isi}</p>
-                      </div>
-                      <span className="grid size-12 shrink-0 place-items-center rounded-full bg-toko text-white transition-transform duration-200 ease-out group-hover:translate-x-1">
-                        <ArrowRight aria-hidden />
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-4 px-6 py-6 sm:px-8">
+                <div>
+                  <h3 className="font-serif text-3xl text-toko">Kue Bunda</h3>
+                  <p className="mt-1 text-redup">Brownies, bolu marmer, dan kue ulang tahun</p>
+                </div>
+                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-toko text-white transition-transform duration-200 ease-out group-hover:translate-x-1">
+                  <ArrowRight aria-hidden />
+                </span>
+              </div>
+            </Link>
           </div>
         </section>
       </main>
@@ -264,7 +240,6 @@ export default function HalamanDepan() {
                 <ul className="mt-4 space-y-1">
                   {[
                     { href: "/toko/kue-bunda", teks: "Toko Kue Bunda" },
-                    { href: "/toko/dapur-rani", teks: "Toko Dapur Rani" },
                     { href: "/privasi", teks: "Kebijakan privasi" },
                   ].map(({ href, teks }) => (
                     <li key={href}>
