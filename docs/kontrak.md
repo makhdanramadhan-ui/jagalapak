@@ -394,7 +394,6 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/toko/[slug]` | | `Katalog` |
 | `GET /api/toko/[slug]/chat` | | `Pesan[]` sesi ini |
 | `POST /api/toko/[slug]/chat` | `{ pesan }` | `Pesan[]` sesi ini setelah agen membalas |
-| `DELETE /api/toko/[slug]/chat` | | `{ selesai: true }`, percobaan penjual berikutnya mulai dari kosong |
 | `POST /api/toko/[slug]/pesan` | `{ item: [{ produk_id, jumlah, detail: [{ nama, isi }] }], tanggal_ambil, catatan? }` | `{ diajukan: true }`, pesanan langsung `menunggu` dan kabarnya muncul di chat sesi ini |
 | `GET /api/whatsapp/webhook` | | Verifikasi dari Meta |
 | `POST /api/whatsapp/webhook` | Payload Meta | `200` tanpa menunggu agen |

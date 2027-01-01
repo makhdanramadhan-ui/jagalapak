@@ -13,7 +13,7 @@ export default async function HalamanChat({ params, searchParams }: PageProps<"/
     if (galat instanceof GalatApi && galat.code === "tidak_ditemukan") notFound();
     throw galat;
   });
-  const { toko, milikSendiri } = kunjungan;
+  const { toko } = kunjungan;
   const { produk } = await katalog(toko);
   const dipilih = produk.find((p) => p.id === kue);
   return (
@@ -21,8 +21,7 @@ export default async function HalamanChat({ params, searchParams }: PageProps<"/
       slug={slug}
       nama={toko.nama ?? ""}
       warna={toko.warna}
-      milikSendiri={milikSendiri}
-      setelahMencoba={toko.status === "aktif" ? `/toko/${slug}` : "/mulai"}
+      kembali={toko.status === "aktif" ? `/toko/${slug}` : "/mulai"}
       terimaFoto={toko.cara_bayar === "di_muka"}
       saran={saranChat(produk)}
       awal={dipilih ? `Halo, saya mau pesan ${dipilih.nama}` : ""}
