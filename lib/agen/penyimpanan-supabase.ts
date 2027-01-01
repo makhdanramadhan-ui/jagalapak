@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import { untukAgen } from "@/lib/db/galat";
+import { buatProduk, ubahProduk } from "@/lib/db/produk";
 import type { Pelanggan, Pembayaran, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
@@ -280,11 +282,8 @@ export function penyimpananSupabase(): Penyimpanan {
       );
     },
 
-    async simpanProduk(tokoId, produkId, isi) {
-      const tulis = produkId
-        ? db.from("produk").update(isi).eq("id", produkId).eq("toko_id", tokoId)
-        : db.from("produk").insert({ ...isi, toko_id: tokoId, aktif: true });
-      return wajib(await tulis.select("*").single<Produk>(), "Menyimpan produk");
+    simpanProduk(tokoId, produkId, isi) {
+      return untukAgen(produkId ? ubahProduk(tokoId, produkId, isi) : buatProduk(tokoId, { ...isi, aktif: true }));
     },
 
     async nonaktifkanProduk(tokoId, produkId) {

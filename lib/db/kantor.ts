@@ -1,8 +1,7 @@
 import "server-only";
-import { GalatAlat, type KodeGalat } from "@/lib/agen/galat";
 import type { Kantor, PesananToko } from "@/lib/agen/kantor";
 import type { Toko } from "@/lib/tipe";
-import { GalatApi, hasilWajib } from "./galat";
+import { hasilWajib, untukAgen } from "./galat";
 import { dbServer } from "./klien";
 import { daftarPercakapan } from "./percakapan";
 import { selesaikanPesanan, setujuiPesanan, siapkanPesanan, tolakPesanan } from "./pesanan";
@@ -20,14 +19,6 @@ import {
 
 const BATAS_AKTIF = 200;
 const BATAS_LEWAT = 15;
-
-async function untukAgen<T>(kerja: Promise<T>): Promise<T> {
-  try {
-    return await kerja;
-  } catch (galat) {
-    throw galat instanceof GalatApi ? new GalatAlat(galat.code as KodeGalat, galat.message) : galat;
-  }
-}
 
 async function pesananTerkini(tokoId: string): Promise<PesananToko[]> {
   const kueri = () =>

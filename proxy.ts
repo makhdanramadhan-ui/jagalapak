@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { tujuanSah } from "@/lib/db/masuk";
 
 export async function proxy(request: NextRequest) {
   let respons = NextResponse.next({ request });
@@ -17,8 +18,22 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  await klien.auth.getUser();
+  if (request.nextUrl.pathname === "/masuk") {
+    const { data } = await klien.auth.getUser();
+    if (data.user) {
+      const tujuan = tujuanSah(request.nextUrl.searchParams.get("lanjut"));
+      const alihkan = NextResponse.redirect(new URL(tujuan, request.url));
+      for (const kue of respons.cookies.getAll()) alihkan.cookies.set(kue);
+      alihkan.headers.set("Cache-Control", "private, no-store");
+      return alihkan;
+    }
+  } else if (request.nextUrl.pathname.startsWith("/toko/")) {
+    await klien.auth.getUser();
+  } else {
+    await klien.auth.getSession();
+  }
+  if (respons.cookies.getAll().length) respons.headers.set("Cache-Control", "private, no-store");
   return respons;
 }
 
-export const config = { matcher: ["/toko/:path*"] };
+export const config = { matcher: ["/toko/:path*", "/masuk", "/dashboard/:path*", "/mulai/:path*"] };

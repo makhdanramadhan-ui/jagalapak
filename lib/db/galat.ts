@@ -1,3 +1,5 @@
+import { GalatAlat, type KodeGalat } from "@/lib/agen/galat";
+
 const GALAT = {
   masukan_tidak_valid: { status: 400, message: "Isiannya belum lengkap atau belum benar. Coba periksa lagi." },
   versi_wajib: { status: 400, message: "Sertakan versi pesanan yang sedang dilihat." },
@@ -42,6 +44,14 @@ export class GalatApi extends Error {
     super(message);
     this.name = "GalatApi";
     this.status = GALAT[code].status;
+  }
+}
+
+export async function untukAgen<T>(kerja: Promise<T>): Promise<T> {
+  try {
+    return await kerja;
+  } catch (galat) {
+    throw galat instanceof GalatApi ? new GalatAlat(galat.code as KodeGalat, galat.message) : galat;
   }
 }
 
