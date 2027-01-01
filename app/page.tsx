@@ -1,4 +1,4 @@
-import { ArrowRight, Bell, Check, ChefHat, ChevronDown, Clock } from "lucide-react";
+import { ArrowRight, Bell, Bot, Check, ChefHat, ChevronDown, Clock, LayoutDashboard, Store } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import logo from "@/app/icon.svg";
@@ -6,6 +6,9 @@ import { HeaderBeranda } from "@/components/beranda/header-beranda";
 import { Gelembung } from "@/components/chat/gelembung";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
+import agenKueBunda from "@/public/beranda/agen-kue-bunda.webp";
+import dashboardKueBunda from "@/public/beranda/dashboard-kue-bunda.webp";
+import katalogKueBunda from "@/public/beranda/katalog-kue-bunda.webp";
 import kueDepan from "@/public/kue-depan.jpg";
 import bolu from "@/supabase/contoh/foto/bolu-marmer.jpg";
 import brownies from "@/supabase/contoh/foto/brownies.jpg";
@@ -20,6 +23,36 @@ const FOTO_KUE_BUNDA: Foto[] = [
   { gambar: bolu, alt: "Bolu marmer pandan" },
   { gambar: kueUlangTahun, alt: "Kue ulang tahun cokelat" },
 ];
+
+const HASIL_BUILDER = [
+  {
+    nomor: "01",
+    judul: "Website katalog pembeli",
+    ringkas: "Tampilkan foto kue, harga, dan sisa stok agar pembeli bisa langsung melihat menu dan memesan.",
+    gambar: katalogKueBunda,
+    alt: "Tampilan kartu Brownies Panggang Rp55.000 di katalog pembeli Kue Bunda",
+    Ikon: Store,
+    wadah: "bg-lembut text-beri",
+  },
+  {
+    nomor: "02",
+    judul: "Dashboard admin penjual",
+    ringkas: "Pantau stok, jadwal pesanan, keputusan terima atau tolak, dan ringkasan penjualan dalam satu tempat.",
+    gambar: dashboardKueBunda,
+    alt: "Ringkasan halaman Pesanan di dashboard admin penjual Kue Bunda",
+    Ikon: LayoutDashboard,
+    wadah: "bg-kunyit-muda text-kunyit",
+  },
+  {
+    nomor: "03",
+    judul: "Agen AI toko",
+    ringkas: "Layani chat web pembeli, cek stok dan jadwal dari data toko Anda, lalu susun rincian pesanan.",
+    gambar: agenKueBunda,
+    alt: "Jawaban agen AI Kue Bunda di chat web saat pembeli menanyakan menu dan harga",
+    Ikon: Bot,
+    wadah: "bg-pandan-muda text-pandan",
+  },
+] as const;
 
 const PESANAN_CONTOH = [
   { kue: "Kue ulang tahun cokelat", rincian: "Tulisan: Selamat Ulang Tahun Dita", harga: "Rp185.000" },
@@ -77,7 +110,7 @@ const FAQ_BERANDA = [
   {
     tanya: "Apakah saya perlu paham teknologi untuk menyiapkan toko?",
     jawab:
-      "Tidak perlu. Saat pertama masuk, Anda cukup mengobrol santai dengan asisten pendamping — jawab pertanyaan soal nama toko, daftar kue, dan jadwal buka, lalu toko langsung siap dibuka.",
+      "Tidak perlu membuat kode atau mengatur hal teknis. AI Builder mewawancarai Anda soal nama toko, menu, harga, jadwal, dan aturan, lalu mengisi website katalog, dashboard admin, serta agen AI toko dari data yang sama. Anda tinggal memeriksa lalu membuka toko.",
   },
 ] as const;
 
@@ -100,10 +133,10 @@ export default function HalamanDepan() {
         <section className="mx-auto grid max-w-6xl items-center gap-10 px-5 pt-6 pb-16 sm:px-8 sm:pt-8 sm:pb-20 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:pt-8 lg:pb-24">
           <div className="max-lg:text-center">
             <h1 className="font-serif text-[2.5rem] leading-[1.08] tracking-[-0.02em] text-beri sm:text-6xl lg:text-[4.25rem]">
-              Anda membuat kuenya, kami melayani pembelinya
+              Ceritakan usaha kue Anda. AI siapkan toko online Anda.
             </h1>
-            <p className="mt-5 max-w-[44ch] text-lg text-tinta sm:mt-6 sm:text-xl max-lg:mx-auto">
-              Ceritakan toko Anda lewat chat. Hasilnya website katalog, dashboard pesanan, dan asisten AI yang membalas pembeli.
+            <p className="mt-5 max-w-[48ch] text-lg text-tinta sm:mt-6 sm:text-xl max-lg:mx-auto">
+              AI Builder bertanya menu, harga, jadwal, dan aturan toko Anda lewat percakapan, lalu menyiapkan website katalog, dashboard admin, dan agen AI toko dari satu data yang sama. Anda periksa dulu, lalu buka toko.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row max-lg:justify-center">
               <TautanTombol href="/daftar">Buat toko gratis</TautanTombol>
@@ -132,14 +165,63 @@ export default function HalamanDepan() {
 
       <main>
         <section id="cara-kerja" className="mx-auto max-w-6xl scroll-mt-24 px-5 py-20 sm:px-8 sm:py-28">
-          <h2 className="mx-auto max-w-[18ch] text-center font-serif text-4xl leading-tight tracking-[-0.015em] text-beri sm:text-5xl">
-            Chat pembeli langsung jadi pesanan
-          </h2>
-          <p className="mx-auto mt-4 max-w-[54ch] text-center text-base leading-relaxed text-redup sm:text-lg">
-            Asisten AI langsung menjawab pertanyaan, mengecek stok serta jadwal toko, lalu merangkum pesanannya rapi di dashboard Anda.
-          </p>
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-xs font-bold tracking-[0.08em] text-beri uppercase">AI Builder toko kue</p>
+            <h2 className="mt-3 font-serif text-4xl leading-tight tracking-[-0.015em] text-beri sm:text-5xl">
+              Satu percakapan, tiga hasil
+            </h2>
+            <p className="mt-4 text-base leading-relaxed text-redup sm:text-lg">
+              Bukan membuat kode atau melatih model baru. Agen pendamping mencatat jawaban Anda tentang menu, harga, jadwal, dan
+              aturan ke satu data toko, lalu menyiapkan ketiga bagian ini sekaligus agar siap Anda periksa dan buka.
+            </p>
+          </div>
 
-          <div className="mt-12 grid items-center gap-12 lg:mt-14 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
+          <div className="mt-10 rounded-3xl border border-garis bg-putih px-5 py-4 text-center text-sm leading-relaxed text-tinta sm:px-8 sm:text-base">
+            Contoh nyata: sebutkan <span className="font-semibold text-beri">“Brownies Panggang Rp55.000”</span> saat
+            mengobrol. Harga itu langsung tampil di katalog pembeli, bisa Anda ubah kapan saja di dashboard, dan otomatis dipakai
+            agen AI saat menjawab pembeli.
+          </div>
+
+          <ol className="mt-8 grid gap-6 lg:grid-cols-3">
+            {HASIL_BUILDER.map(({ nomor, judul, ringkas, gambar, alt, Ikon, wadah }) => (
+              <li
+                key={nomor}
+                className="flex flex-col overflow-hidden rounded-3xl border border-garis bg-putih shadow-[0_14px_32px_-24px_rgb(59_23_32/0.25)]"
+              >
+                <div className="relative aspect-[4/5] overflow-hidden border-b border-garis bg-kertas">
+                  <Image
+                    src={gambar}
+                    alt={alt}
+                    fill
+                    sizes="(min-width: 1024px) 340px, (min-width: 640px) 80vw, 100vw"
+                    className="object-cover object-top"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col p-6">
+                  <div className="flex items-center gap-3">
+                    <span className={`inline-flex size-10 shrink-0 items-center justify-center rounded-2xl ${wadah}`}>
+                      <Ikon aria-hidden className="size-5" />
+                    </span>
+                    <span className="text-xs font-bold tracking-[0.08em] text-redup uppercase">Hasil {nomor}</span>
+                  </div>
+                  <h3 className="mt-4 font-serif text-2xl leading-snug text-tinta">{judul}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-redup sm:text-[15px]">{ringkas}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <div className="mt-20 border-t border-garis pt-16 sm:mt-24 sm:pt-20">
+            <h3 className="mx-auto max-w-[20ch] text-center font-serif text-3xl leading-tight tracking-[-0.015em] text-beri sm:text-4xl">
+              Chat pembeli langsung jadi pesanan
+            </h3>
+            <p className="mx-auto mt-3 max-w-[54ch] text-center text-base leading-relaxed text-redup sm:text-lg">
+              Saat toko sudah dibuka, agen AI melayani chat web pembeli, mengecek stok serta jadwal toko, lalu merangkum
+              pesanannya di dashboard agar Anda tetap memegang keputusan akhir.
+            </p>
+          </div>
+
+          <div className="mt-10 grid items-center gap-12 lg:mt-12 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
             <div className="space-y-3 rounded-3xl bg-lembut p-5 sm:p-8">
               <Gelembung milikSaya={false}>Kak mau kue ultah cokelat buat Sabtu, sama brownies 2</Gelembung>
               <p className="pt-1 text-right text-sm font-semibold text-beri">Dijawab AI</p>
@@ -175,7 +257,7 @@ export default function HalamanDepan() {
                   </span>
                 </div>
                 <p className="mt-3 text-center text-xs font-semibold text-pandan">
-                  Stok terpotong &amp; nota terkirim otomatis
+                  Keputusan tetap di tangan Anda sebelum pesanan diproses
                 </p>
               </div>
             </div>
@@ -199,7 +281,10 @@ export default function HalamanDepan() {
         <section id="toko-contoh" className="scroll-mt-24 bg-lembut">
           <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8 sm:py-28">
             <h2 className="font-serif text-4xl tracking-[-0.015em] text-beri sm:text-5xl">Contoh toko yang sudah jadi</h2>
-            <p className="mt-4 max-w-[48ch] text-xl">Lengkap dengan website dan asisten AI.</p>
+            <p className="mt-4 max-w-[54ch] text-lg text-tinta sm:text-xl">
+              Website katalog, dashboard admin, dan chat web aktif dari satu data toko. Khusus akun uji Kue Bunda (@kue.bunda20),
+              agen juga dicoba melayani DM Instagram.
+            </p>
             <Link href="/toko/kue-bunda" data-warna="cokelat" className="group mt-12 block overflow-hidden rounded-3xl bg-putih">
               <div className="relative">
                 <Tenda className="absolute inset-x-0 top-0 z-10" />
@@ -308,8 +393,8 @@ export default function HalamanDepan() {
                 Buka toko kue Anda hari ini
               </h2>
               <p className="mt-4 max-w-[46ch] text-base leading-relaxed text-kertas/85 sm:text-lg">
-                Cukup mengobrol sebentar, asisten AI siap membantu melayani pembeli, mengecek stok dan tanggal, serta mencatat
-                pesanan Anda.
+                Ceritakan menu, harga, dan jadwal usaha kue Anda lewat percakapan. Website katalog, dashboard admin, dan agen AI
+                toko langsung siap Anda periksa dan buka.
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link

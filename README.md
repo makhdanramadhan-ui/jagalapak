@@ -5,46 +5,55 @@
 <h1 align="center">Kuelola</h1>
 
 <p align="center">
-  Asisten AI yang melayani pembeli toko kue rumahan.<br>
+  Ceritakan usaha kue Anda lewat percakapan, lalu AI menyiapkan toko online Anda.<br>
   <a href="https://kuelola.vercel.app">kuelola.vercel.app</a>
 </p>
 
-Penjual kue rumahan biasanya menerima pesanan lewat chat sambil memanggang. Kuelola mengambil alih bagian chat-nya: menjawab pertanyaan, mengecek stok dan tanggal, mencatat pesanan, lalu mencocokkan bukti bayar. Penjual tinggal menerima atau menolak.
+Kuelola membantu penjual kue rumahan membuka toko online lewat percakapan, bukan sekadar chatbot. AI Builder (agen pendamping) menanyakan menu, harga, jadwal, dan aturan toko, lalu mengisi satu data bersama untuk tiga hasil sekaligus: **website katalog pembeli**, **dashboard admin penjual**, dan **agen AI toko**. Penjual memeriksa hasilnya dulu sebelum membuka toko—tanpa membuat kode atau melatih model baru.
 
 Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang Software Development.
 
-| Menyiapkan toko | Memesan kue | Memutuskan pesanan |
+| Website katalog pembeli | Dashboard admin penjual | Agen AI toko |
 | :---: | :---: | :---: |
-| <img src="docs/gambar/wawancara.png" width="240" alt="Penjual menyiapkan toko lewat chat"> | <img src="docs/gambar/pesan.png" width="240" alt="Pembeli memesan kue lewat chat"> | <img src="docs/gambar/detail.png" width="240" alt="Penjual melihat detail pesanan"> |
+| <img src="public/beranda/katalog-kue-bunda.webp" width="240" alt="Kartu Brownies Panggang Rp55.000 di katalog pembeli Kue Bunda"> | <img src="public/beranda/dashboard-kue-bunda.webp" width="240" alt="Ringkasan Pesanan di dashboard admin penjual Kue Bunda"> | <img src="public/beranda/agen-kue-bunda.webp" width="240" alt="Jawaban agen AI Kue Bunda di chat web"> |
 
 ## Fitur
 
-- Setup toko lewat chat. Penjual cukup menulis "brownies 50rb" dan kuenya masuk katalog.
-- Pesanan lewat DM Instagram atau chat web, dilayani agen yang sama.
-- Pesan langsung dari katalog untuk pembeli yang tidak mau mengobrol.
-- Kue siap ambil dan pre-order, lengkap dengan hari tutup dan batas pesanan per hari.
-- Kalender jadwal: siapa yang mengambil, kapan, dan pesan apa.
-- Pembayaran QRIS atau transfer. Agen mengecek nominal, penerima, dan tanggal di foto bukti.
-- Asisten AI di dashboard. Penjual menulis "naikin harga brownies 5rb" atau "Selasa libur", tokonya langsung berubah.
-- Notifikasi pesanan di HP dan laptop. Aplikasinya bisa dipasang dari browser.
-- Nota otomatis, grafik penjualan, dan daftar kue terlaris.
+- **Satu percakapan, tiga hasil.** Penjual menjawab pertanyaan AI Builder (misalnya "Brownies Panggang Rp55.000"), lalu data yang sama muncul di katalog pembeli, bisa diubah di dashboard admin, dan dipakai agen AI toko.
+- **Website katalog & pesan langsung.** Pembeli bisa melihat menu, harga, sisa stok, memesan lewat formulir katalog, atau mengobrol dengan agen AI di chat web tanpa membuat akun.
+- **DM Instagram (akun uji).** Agen toko juga mendukung DM Instagram khusus untuk akun uji Kue Bunda (`@kue.bunda20`) dan belum otomatis tersedia untuk semua toko.
+- **Kue siap ambil dan pre-order,** lengkap dengan hari buka, hari tutup mingguan, tanggal libur, jam ambil/antar, ongkir, dan batas pesanan per hari.
+- **Kalender jadwal:** siapa yang mengambil atau diantar, jam berapa, dan kue apa saja.
+- **Pembayaran QRIS atau transfer.** Setelah penjual menerima pesanan, stok ditahan dan tagihan dikirim (batas 3 jam sejak tagihan dikirim). Agen membantu mencocokkan nominal, penerima, dan waktu di foto bukti bayar.
+- **Asisten AI di dashboard.** Penjual menulis "naikin harga brownies 5rb" atau "Selasa libur", data toko langsung berubah.
+- **Notifikasi pesanan di HP dan laptop.** Aplikasi bisa dipasang dari browser (PWA).
+- **Nota otomatis, grafik penjualan, dan daftar kue terlaris.**
 
 ## Cara kerja
 
-![Alur pesanan: pembeli memesan lewat DM Instagram atau chat web, agen menyusun pesanan dan mencocokkan bukti bayar, penjual memutuskan, stok berkurang dan nota terkirim](docs/gambar/alur.png)
+### 1. Menyiapkan toko lewat AI Builder
+1. Penjual mendaftar dan mengobrol dengan **agen pendamping** di `/mulai` soal nama toko, daftar kue, harga, stok, jadwal, pengantaran, dan cara bayar.
+2. Agen menyimpan jawaban ke database toko yang sama untuk katalog, dashboard, dan agen toko.
+3. Penjual memeriksa data dan menekan tombol buka toko (agen tidak pernah membuka toko sendiri).
 
-Kalau penjual menolak, pembeli dikabari beserta alasannya. Toko yang dibayar saat kue diambil tidak melewati langkah 5.
+### 2. Alur pesanan (v2)
+1. **Pembeli** melihat katalog atau memesan lewat chat web (atau DM Instagram pada akun uji `@kue.bunda20`).
+2. **Agen toko** mengecek menu, stok, dan jadwal, lalu menyusun rincian pesanan untuk disetujui pembeli.
+3. **Penjual** menerima atau menolak pesanan di dashboard (keputusan akhir selalu di tangan penjual).
+4. **Jika diterima (bayar di muka):** sistem menahan stok dan mengirim tagihan QRIS/rekening toko dengan batas pembayaran **3 jam sejak tagihan dikirim**. Pembeli mengunggah bukti transfer, agen mencocokkan nominal, penerima, serta waktu transaksi, lalu pesanan diproses hingga selesai dan nota dikirim. (Untuk bayar saat ambil, setelah diterima pesanan langsung diproses tanpa menunggu bukti transfer.)
 
-Ada dua agen. **Agen pendamping** mewawancarai penjual sampai tokonya siap, lalu menjadi asisten di dashboard. **Agen toko** melayani pembeli.
+Kalau penjual menolak, pembeli dikabari beserta alasannya.
+
+Ada dua peran agen. **Agen pendamping** mewawancarai penjual untuk menyiapkan toko, lalu mendampingi di dashboard. **Agen toko** melayani pembeli di chat web (dan DM Instagram akun uji).
 
 | | Agen | Penjual |
 | --- | --- | --- |
-| Data toko | Mengisi dari jawaban penjual | Memeriksa, lalu membuka toko |
-| Pesanan | Mencatat dan mengajukan | Menerima atau menolak |
-| Pembayaran | Mengirim tagihan, mengecek bukti | Memastikan uangnya masuk |
-| Stok | Mengecek sebelum pesanan diajukan | Mengisi stok awal |
+| Data toko | Mengisi katalog, dashboard, dan profil dari jawaban penjual | Memeriksa, mengubah kapan saja, lalu membuka toko |
+| Pesanan | Mengecek stok & jadwal, menyusun draf, mengajukan ke dashboard | Menerima atau menolak pesanan |
+| Pembayaran | Mengirim tagihan setelah diterima, mencocokkan foto bukti | Memastikan uang masuk, menyelesaikan pesanan |
+| Stok | Mengecek sebelum mengajukan pesanan | Mengisi stok awal; sistem menahan stok saat pesanan diterima |
 
-Stok berkurang otomatis begitu pesanan diterima. Agen toko tidak punya tool untuk menerima pesanan. Asisten di dashboard hanya memproses pesanan kalau penjual sendiri menulis atau menekan "Terima JL-0042", dan syarat itu diperiksa kode. Prompt injection dari chat pembeli tidak bisa melewati penjual.
+Agen toko tidak punya tool untuk menerima pesanan atau membuka toko. Asisten di dashboard hanya memproses pesanan kalau penjual sendiri menulis atau menekan "Terima JL-0042", dan syarat itu diperiksa kode. Prompt injection dari chat pembeli tidak bisa melewati penjual.
 
 ## Arsitektur
 
@@ -105,8 +114,7 @@ Perintah pertama mengisi dua toko contoh. Aplikasinya terbuka di http://localhos
 | `GROQ_API_KEY`, `GROQ_MODEL` | Model fallback |
 | `APP_URL` | URL aplikasi. Harus HTTPS supaya notifikasi terkirim |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push. Buat dengan `npx web-push generate-vapid-keys` |
-| `IG_ACCESS_TOKEN` | DM Instagram, opsional |
-| `WA_ACCESS_TOKEN`, `WA_APP_SECRET`, `WA_VERIFY_TOKEN` | WhatsApp Cloud API, opsional |
+| `IG_ACCESS_TOKEN` | DM Instagram untuk akun uji (`@kue.bunda20`), opsional |
 
 ### Login Google (opsional)
 
@@ -116,9 +124,9 @@ Perintah pertama mengisi dua toko contoh. Aplikasinya terbuka di http://localhos
 
 Tombol Google muncul sendiri di halaman masuk dan daftar paling lama satu menit setelah dinyalakan.
 
-### DM Instagram (opsional)
+### DM Instagram (opsional, khusus akun uji)
 
-Isi `IG_ACCESS_TOKEN` dengan token yang punya izin `instagram_basic` dan `instagram_manage_messages`, lalu isi `ig_account_id` di baris toko dengan ID akun profesionalnya. DM diperiksa setiap 6 detik selama dashboard penjual terbuka.
+Integrasi DM Instagram saat ini hanya dipakai pada akun uji Kue Bunda (`@kue.bunda20`) dan tidak otomatis tersedia untuk semua toko. Isi `IG_ACCESS_TOKEN` dengan token yang punya izin `instagram_basic` dan `instagram_manage_messages`, lalu isi `ig_account_id` di baris toko dengan ID akun profesionalnya. DM diperiksa setiap 6 detik selama dashboard penjual terbuka.
 
 ### Testing
 
