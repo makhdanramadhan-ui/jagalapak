@@ -1,4 +1,4 @@
-import { Clock, MapPin, MessageCircle } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, MessageCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -8,13 +8,15 @@ import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
 import { GalatApi } from "@/lib/db/galat";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
+import { saranChat } from "@/lib/saran-chat";
 import { tulisJumlah } from "@/lib/satuan";
 import type { Katalog, Produk } from "@/lib/tipe";
+import { ChatMelayang } from "./chat/chat-melayang";
 
 const bacaKatalog = cache(async (slug: string) => {
   try {
     const { toko, milikSendiri } = await tokoUntukPengunjung(slug);
-    return { ...(await katalog(toko)), milikSendiri, aktif: toko.status === "aktif" };
+    return { ...(await katalog(toko)), milikSendiri, aktif: toko.status === "aktif", terimaFoto: toko.cara_bayar === "di_muka" };
   } catch (galat) {
     if (galat instanceof GalatApi && galat.code === "tidak_ditemukan") return null;
     throw galat;
@@ -26,10 +28,8 @@ export async function generateMetadata({ params }: PageProps<"/toko/[slug]">): P
   return isi ? { title: isi.toko.nama, description: isi.toko.deskripsi || `Pesan kue dari ${isi.toko.nama}` } : {};
 }
 
-function alamatChat({ slug, nomor_whatsapp }: Katalog["toko"]): string {
-  return nomor_whatsapp
-    ? `https://wa.me/${nomor_whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent("Halo, saya mau pesan kue")}`
-    : `/toko/${slug}/chat`;
+function alamatWhatsapp(nomor: string): string {
+  return `https://wa.me/${nomor.replace(/\D/g, "")}?text=${encodeURIComponent("Halo, saya mau pesan kue")}`;
 }
 
 function KartuKue({ kue, toko }: { kue: Produk; toko: Katalog["toko"] }) {
@@ -76,23 +76,41 @@ function Etalase({ judul, kue, toko }: { judul: string; kue: Produk[]; toko: Kat
 }
 
 export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]">) {
-  const isi = await bacaKatalog((await params).slug);
+  const { slug } = await params;
+  const isi = await bacaKatalog(slug);
   if (!isi) notFound();
-  const { toko, produk, milikSendiri, aktif } = isi;
+  const { toko, produk, milikSendiri, aktif, terimaFoto } = isi;
 
   return (
     <div
       data-warna={toko.warna}
       className="min-h-dvh bg-toko-muda pb-32"
     >
-      {milikSendiri && (
-        <div className="flex flex-wrap items-center justify-center gap-x-4 bg-putih px-4 text-center">
-          <span>{aktif ? "Ini website katalog untuk pembeli" : "Toko Anda belum dibuka"}</span>
-          <TautanTombol ragam="polos" href={aktif ? "/dashboard" : "/mulai"}>
-            {aktif ? "Masuk ke dashboard admin" : "Lanjut siapkan"}
+      <div className="bg-putih">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5">
+          <TautanTombol ragam="polos" href="/">
+            <ArrowLeft aria-hidden className="size-5" />
+            <span>
+              Halaman utama<span className="max-sm:hidden"> Kuelola</span>
+            </span>
           </TautanTombol>
+          {milikSendiri && (
+            <div className="contents items-center gap-x-4 sm:flex">
+              <span className="max-sm:order-last max-sm:w-full max-sm:pb-3">{aktif ? "Ini website katalog untuk pembeli" : "Toko Anda belum dibuka"}</span>
+              <TautanTombol ragam="polos" href={aktif ? "/dashboard" : "/mulai"}>
+                {aktif ? (
+                  <span>
+                    <span className="max-sm:hidden">Masuk ke dashboard</span>
+                    <span className="sm:hidden">Dashboard</span> admin
+                  </span>
+                ) : (
+                  "Lanjut siapkan"
+                )}
+              </TautanTombol>
+            </div>
+          )}
         </div>
-      )}
+      </div>
       <Tenda />
       <header className="mx-auto max-w-3xl px-5 pt-10 text-center sm:pt-14">
         <h1 className="font-serif text-5xl leading-tight tracking-[-0.02em] text-toko sm:text-7xl">{toko.nama}</h1>
@@ -119,16 +137,24 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
         <Etalase judul="Dibuat setelah dipesan" kue={produk.filter((k) => k.cara_jual === "preorder")} toko={toko} />
       </main>
 
-      <div className="fixed inset-x-0 bottom-0 flex justify-center px-5 pb-5">
+      {toko.nomor_whatsapp ? (
         <TautanTombol
           ragam="toko"
-          href={alamatChat(toko)}
-          className="min-h-14 w-full shadow-[0_10px_24px_-8px_rgb(59_23_32/0.5)] sm:w-auto sm:px-8"
+          href={alamatWhatsapp(toko.nomor_whatsapp)}
+          className="fixed inset-x-5 bottom-5 z-10 min-h-14 shadow-[0_10px_24px_-8px_rgb(59_23_32/0.5)] md:right-6 md:bottom-6 md:left-auto md:px-8"
         >
           <MessageCircle aria-hidden className="size-5" />
           Tanya AI / pesan lewat chat
         </TautanTombol>
-      </div>
+      ) : (
+        <ChatMelayang
+          slug={slug}
+          nama={toko.nama ?? ""}
+          milikSendiri={milikSendiri}
+          terimaFoto={terimaFoto}
+          saran={saranChat(produk)}
+        />
+      )}
     </div>
   );
 }
