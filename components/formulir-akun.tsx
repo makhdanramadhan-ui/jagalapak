@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type SubmitEvent } from "react";
@@ -53,6 +53,13 @@ export function FormulirAkun({ daftar, lanjut, google, galatAwal }: Props) {
         <Tenda className="absolute inset-x-0 top-0" />
       </div>
       <main className="mx-auto flex w-full max-w-md flex-col justify-center px-6 py-8">
+        <Link
+          href="/"
+          className="mb-4 inline-flex min-h-12 items-center gap-2 self-start font-semibold text-beri hover:underline hover:underline-offset-4"
+        >
+          <ArrowLeft aria-hidden className="size-5" />
+          Kembali ke halaman utama
+        </Link>
         <Merek />
         <h1 className="mt-6 font-serif text-4xl tracking-[-0.015em]">{daftar ? "Buat toko Anda" : "Masuk ke toko Anda"}</h1>
         {google && (
