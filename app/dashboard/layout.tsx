@@ -3,6 +3,7 @@ import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
 import { Asisten } from "./asisten";
 import { KabarToko } from "./kabar-toko";
+import { Keluar } from "./keluar";
 import { Navigasi } from "./navigasi";
 import { KabarPerangkat } from "./perangkat";
 
@@ -11,12 +12,17 @@ export const metadata: Metadata = { title: "Toko saya" };
 export default function TataLetakDashboard({ children }: LayoutProps<"/dashboard">) {
   return (
     <div className="min-h-dvh bg-lembut md:grid md:grid-cols-[15rem_1fr]">
-      <div className="bg-putih md:sticky md:top-0 md:h-dvh">
+      <div className="bg-putih md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto">
         <Tenda className="hidden md:block" />
         <div className="px-5 py-1 md:pt-6">
           <Merek />
         </div>
         <Navigasi />
+        <div className="mt-auto hidden px-3 pt-6 pb-4 md:block">
+          <div className="border-t border-garis pt-3">
+            <Keluar />
+          </div>
+        </div>
       </div>
       <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-28 md:px-10 md:pt-10 md:pb-16">
         <KabarToko />
