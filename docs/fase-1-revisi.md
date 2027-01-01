@@ -99,3 +99,40 @@ Uji SQL mencakup izin, isolasi toko, aturan pesanan, draf, stok, kuota, jadwal, 
 - [ ] Uji RPC, UI dan pekerja bersama pada lingkungan terisolasi dengan PostgREST dan layanan lokal. Verifikasi satu konsumen Cron melalui pemicu tiruan. Tinjau kontrol akses, tampilan dan laporan sebelum peralihan. Susun handoff setelah kontrak aktual terbukti.
 
 **Keputusan** · Pekerjaan Phase 2 dapat dimulai secara lokal. Rilis masih tertahan sampai skema, kontrak dan alur transaksi telah selaras serta pengujian integrasi lengkap lulus.
+
+## Pengujian lanjutan dengan Supabase lokal
+
+Pada 1 Januari 2027 Docker Desktop sudah aktif. Pengujian ini melengkapi pemeriksaan PostgreSQL sementara di atas. PostgREST berjalan di Docker sehingga tidak perlu memasang executable PostgREST di Windows. Database yang diuji selalu dimulai dari rantai migrasi masing-masing. Pengujian ini tidak menguji upgrade langsung dari main ke pembayaran.
+
+### Hasil aktual
+
+| Pemeriksaan | Main 7132469 | Pembayaran 67ef329 |
+|---|---|---|
+| Verifikasi SQL di PostgreSQL Supabase 17 | 7/7 | 7/7 |
+| Auth, pendaftaran dan login dua akun, trigger satu toko per akun | Lulus | Lulus |
+| PostgREST dan RLS, anonim ditolak, produk terpisah, perubahan toko lain ditolak | Lulus | Lulus |
+| Storage, unggah langsung pemilik ditolak, unggah server berhasil, foto publik HTTP 200 dan isi cocok | Lulus | Lulus |
+| Storage bukti, unduhan publik dan toko lain ditolak, server berhasil membaca | Bucket belum ada | Lulus |
+| Realtime, masing-masing pemilik menerima satu pelanggan dan satu pesanan sendiri | Lulus saat diulang | Lulus setelah sinkronisasi awal |
+| Relasi pelanggan dan item, RPC dibatasi untuk server, persetujuan dan stok 5 menjadi 3 | Lulus, Rp30.000 | Lulus, Rp35.000 termasuk ongkir Rp5.000 |
+
+Pada percobaan awal, status SUBSCRIBED belum menjamin perubahan PostgreSQL pertama sudah diterima. Uji main lulus saat diulang pada layanan yang sudah siap. Pada kandidat, percobaan awal mencatat nol event untuk kedua pemilik. Skrip akhir mengirim penanda pelanggan fiktif sampai setiap pemilik menerima penandanya sendiri, baru menjalankan pengukuran. Penanda toko lain tetap dihitung sebagai pelanggaran. Eksekusi kandidat dari awal hingga pembersihan selesai dengan kode 0. Uji main dijalankan bertahap sebelum penanda ditambahkan.
+
+Pemeriksaan Docker terakhir tidak menemukan container, network atau volume proyek uji. Image Docker tetap tersimpan untuk pemakaian berikutnya. Folder sementara awal `%TEMP%\kuelola-p1-a66bc75` tersisa karena pembersihan folder diblokir. Isinya konfigurasi lokal dan salinan berkas repo, tanpa volume database atau file env.
+
+**Batas hasil** · Pengujian ini menggunakan SDK Supabase dan dua rantai SQL lama. Kesiapan awal Realtime tetap perlu ditangani klien aplikasi, misalnya dengan memuat ulang data ketika tersambung kembali. Belum ada pengujian antarmuka dari ujung ke ujung, pembayaran nyata, pengiriman eksternal, atau migrasi v2. Keputusan sebelumnya tetap berlaku. Lanjutkan Phase 2 lokal sebelum mempertimbangkan rilis.
+
+### Mengulang uji
+
+Gunakan Node 24, Git, tar, Docker lokal, Supabase CLI 3.8.0 dan dependensi repo termasuk `@supabase/supabase-js`. Jalankan satu per satu dari root ZTECH. Port API 57421 dan PostgreSQL 57422 harus kosong. Jika CLI belum ada di PATH, atur `$env:SUPABASE_BIN` ke lokasi executable Supabase CLI 3.8.0.
+
+```powershell
+node scripts/fase-1/stack.mjs main
+node scripts/fase-1/stack.mjs kandidat
+```
+
+`stack.mjs` membuat proyek sementara dengan ID acak di direktori temp, mengambil hanya migrasi dan SQL verifikasi dari commit sumber yang dipatok, lalu menjalankan database, Kong, Auth, PostgREST, Storage dan Realtime. Pengunduhan image pertama membutuhkan sekitar 1,2 GB transfer. Docker dapat menggunakan kembali image di pengujian berikutnya.
+
+Pada komputer ini batas waktu pemeriksaan awal CLI terlewati saat Storage dan Realtime masih melakukan inisialisasi. Skrip memakai `--ignore-health-check` agar CLI tidak menghentikan container terlalu cepat. Setelah itu skrip memeriksa sendiri kesehatan lima container, status proses PostgREST dan respons API. Pemeriksaan SQL dan permintaan nyata harus lulus. Status proses saja belum cukup.
+
+`supabase-lokal.mjs` menerima hasil status CLI melalui stdin, mengharuskan URL loopback, dan membuat dua akun fiktif dengan sandi acak. Tidak perlu mengisi file env atau membuka dashboard. Setelah pengujian, skrip menghentikan proyek sementara dan menghapus hanya volume proyek uji tersebut. Tidak ada perubahan pada konfigurasi Supabase repo. Jika proses terputus paksa, periksa ID acak yang dicetak saat mulai sebelum membersihkan hanya proyek tersebut.
