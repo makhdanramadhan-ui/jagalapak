@@ -354,10 +354,10 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
-| `GET /api/toko-saya` | | `Toko` |
-| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian` | `Toko` |
-| `POST /api/toko-saya/logo` | `multipart/form-data`, field `foto` | `Toko` |
-| `POST /api/toko-saya/buka` | | `Toko` |
+| `GET /api/toko-saya` | | `TokoPenjual` |
+| `PATCH /api/toko-saya` | Profil dan pengaturan parsial sesuai [kontrak v2](kontrak-backend-v2.md) | `TokoPenjual` |
+| `POST /api/toko-saya/logo`, `POST /api/toko-saya/sampul` | `multipart/form-data`, field `foto` | `TokoPenjual` |
+| `POST /api/toko-saya/buka` | | `TokoPenjual` |
 | `GET /api/pendamping` | | `Pendampingan` |
 | `POST /api/pendamping` | `{ pesan }` | `Pendampingan` |
 | `GET /api/pengetahuan` | | `Pengetahuan[]` |
@@ -366,7 +366,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/produk` | | `Produk[]`, termasuk yang nonaktif |
 | `POST /api/produk` | Kolom `produk` tanpa `id`, `toko_id`, dan `foto_url` | `Produk` |
 | `PATCH /api/produk/[id]` | Sebagian kolom yang sama | `Produk` |
-| `DELETE /api/produk/[id]` | | `Produk` |
+| `DELETE /api/produk/[id]` | Sembunyikan secara baku. Gunakan `?permanen=true` hanya untuk produk tanpa transaksi atau reservasi | `Produk` atau `{terhapus:true,id}` |
 | `POST /api/produk/[id]/foto` | `multipart/form-data` dengan `foto` | `Produk` |
 | `GET /api/pesanan?status=&tanggal=` | | `PesananRingkas[]`, tanpa `draf` |
 | `GET /api/pesanan/jadwal?dari=&sampai=` | | `PesananTerjadwal[]`, tanpa pesanan percobaan |
@@ -424,10 +424,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 ```ts
 type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
 
-type Katalog = {
-  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp">;
-  produk: Produk[];
-};
+type Katalog = import("@/lib/tipe").Katalog; // Stok tersedia dan kolom publik saja
 
 type PesananRingkas = Pesanan & {
   pelanggan: { id: string; nama: string | null; kanal: "whatsapp" | "instagram" | "web" | "uji" };

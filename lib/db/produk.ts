@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { stokPenjual, type StokDitahan } from "@/lib/agen/stok";
 import { skemaSatuan } from "@/lib/satuan";
 import type { Produk } from "@/lib/tipe";
 import { GalatApi, hasilWajib } from "./galat";
@@ -16,6 +17,7 @@ const kolom = {
   stok: z.number().int().min(0).max(100_000),
   detail_wajib: z.array(z.string().trim().min(1).max(40)).max(6),
   aktif: z.boolean(),
+  urutan: z.number().int().min(0).max(2147483647),
 };
 
 export const skemaProdukBaru = z.object({
@@ -25,30 +27,42 @@ export const skemaProdukBaru = z.object({
   stok: kolom.stok.default(0),
   detail_wajib: kolom.detail_wajib.default([]),
   aktif: kolom.aktif.default(true),
+  urutan: kolom.urutan.optional(),
 });
 export const skemaProduk = z
   .object(kolom)
   .partial()
   .refine((isi) => Object.keys(isi).length > 0);
 
+async function bacaReservasi(tokoId: string): Promise<StokDitahan> {
+  return hasilWajib<StokDitahan>(
+    await dbServer().rpc("stok_ditahan", { p_toko_id: tokoId }),
+    "Membaca stok yang ditahan",
+  );
+}
+
 export async function daftarProduk(tokoId: string): Promise<Produk[]> {
-  return hasilWajib(
-    await dbServer()
+  const [produk, ditahan] = await Promise.all([
+    dbServer()
       .from("produk")
       .select("*")
       .eq("toko_id", tokoId)
       .order("aktif", { ascending: false })
-      .order("nama"),
-    "Membaca kue",
-  );
+      .order("urutan")
+      .order("nama")
+      .returns<Produk[]>(),
+    bacaReservasi(tokoId),
+  ]);
+  return stokPenjual(hasilWajib(produk, "Membaca kue"), ditahan);
 }
 
 export async function buatProduk(tokoId: string, isi: z.output<typeof skemaProdukBaru>): Promise<Produk> {
   await periksaMenu(tokoId, isi);
-  return hasilWajib(
+  const produk = hasilWajib(
     await dbServer().from("produk").insert({ ...isi, toko_id: tokoId }).select("*").single<Produk>(),
     "Menambah kue",
   );
+  return stokPenjual([produk], [])[0];
 }
 
 export async function ubahProduk(
@@ -70,11 +84,12 @@ export async function ubahProduk(
       await periksaMenu(tokoId, { nama, deskripsi });
     }
   }
+  const ditahan = await bacaReservasi(tokoId);
   const tulis = db.from("produk").update(isi).eq("toko_id", tokoId).eq("id", id);
   if (lama) tulis.match(lama);
   const hasil = await tulis.select("*").maybeSingle<Produk>();
   if (lama && !hasil.error && !hasil.data) throw new GalatApi("versi_berubah", "Menu berubah. Muat ulang lalu coba lagi.");
-  return hasilWajib(hasil, "Mengubah kue");
+  return stokPenjual([hasilWajib(hasil, "Mengubah kue")], ditahan)[0];
 }
 
 export async function simpanFoto(tokoId: string, produkId: string, foto: unknown): Promise<Produk> {

@@ -5,6 +5,7 @@ import { buatProduk, ubahProduk } from "@/lib/db/produk";
 import type { Pelanggan, Pembayaran, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
+import { jadwalDariTeks } from "./jadwal";
 import { stokTersedia, type StokDitahan } from "./stok";
 
 const PESANAN_BERISI = "*, item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(status)";
@@ -89,7 +90,7 @@ export function penyimpananSupabase(): Penyimpanan {
 
     async produkAktif(tokoId) {
       const [produk, ditahan] = await Promise.all([
-        db.from("produk").select("*").eq("toko_id", tokoId).eq("aktif", true).order("nama").returns<Produk[]>(),
+        db.from("produk").select("*").eq("toko_id", tokoId).eq("aktif", true).order("urutan").order("nama").returns<Produk[]>(),
         db.rpc("stok_ditahan", { p_toko_id: tokoId }),
       ]);
       return stokTersedia(wajib(produk, "Membaca produk"), wajib<StokDitahan>(ditahan, "Membaca stok yang ditahan"));
@@ -276,8 +277,9 @@ export function penyimpananSupabase(): Penyimpanan {
     },
 
     async ubahToko(tokoId, perubahan) {
+      const jadwal = perubahan.jam_buka === undefined ? {} : jadwalDariTeks(perubahan.jam_buka);
       return wajib(
-        await db.from("toko").update(perubahan).eq("id", tokoId).select("*").single<Toko>(),
+        await db.from("toko").update({ ...perubahan, ...jadwal }).eq("id", tokoId).select("*").single<Toko>(),
         "Mengubah toko",
       );
     },

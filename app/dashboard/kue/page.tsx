@@ -369,7 +369,12 @@ function BarisKue({
 
         {kue.aktif && kue.cara_jual === "siap" ? (
           <div className="mt-2 inline-flex items-center gap-3 rounded-full bg-lembut py-1.5 pr-1.5 pl-4">
-            <span className="text-sm font-medium text-tinta">Stok hari ini</span>
+            <span className="text-sm font-medium text-tinta">
+              Stok hari ini
+              {!!kue.stok_ditahan && (
+                <span className="block text-xs text-redup">{kue.stok_ditahan} ditahan · {kue.stok_tersedia} tersedia</span>
+              )}
+            </span>
             <button
               type="button"
               aria-label={`Kurangi stok ${kue.nama}`}

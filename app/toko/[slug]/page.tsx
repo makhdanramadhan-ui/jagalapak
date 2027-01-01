@@ -11,7 +11,7 @@ import { GalatApi } from "@/lib/db/galat";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
 import { saranChat } from "@/lib/saran-chat";
 import { tulisJumlah } from "@/lib/satuan";
-import type { Katalog, Produk } from "@/lib/tipe";
+import type { Katalog, ProdukPublik as Produk } from "@/lib/tipe";
 import { gayaWarna } from "@/lib/warna";
 import { ChatMelayang } from "./chat/chat-melayang";
 

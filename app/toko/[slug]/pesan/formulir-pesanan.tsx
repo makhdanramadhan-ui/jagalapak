@@ -15,7 +15,7 @@ import { rupiah, tanggalPanjang, tulisJam } from "@/lib/format";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import { tulisJumlah } from "@/lib/satuan";
-import type { CaraTerima, Produk } from "@/lib/tipe";
+import type { CaraTerima, ProdukPublik as Produk } from "@/lib/tipe";
 
 const BATAS_JUMLAH = 1000;
 

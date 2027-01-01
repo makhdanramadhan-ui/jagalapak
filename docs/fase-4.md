@@ -1,45 +1,22 @@
-# Phase 4 — Core Backend API
+# Phase 4 — API toko, produk dan katalog
 
-Branch `backend/fase-4` mulai dari `61ff3f9`. Pekerjaan di bawah ini masih berupa perubahan working tree dan belum di-commit.
-
-## Cakupan
-
-Phase 4 menyediakan endpoint inti yang dipakai halaman penjual dan katalog:
-
-| Area | Endpoint |
-| --- | --- |
-| Toko | `GET/PATCH /api/toko-saya`, `POST /api/toko-saya/buka`, `POST /api/toko-saya/logo`, `POST /api/toko-saya/qris` |
-| Produk | `GET/POST /api/produk`, `PATCH/DELETE /api/produk/[id]`, `POST /api/produk/[id]/foto` |
-| Katalog | `GET /api/toko/[slug]` |
-| Pengetahuan | `GET/PUT /api/pengetahuan`, `DELETE /api/pengetahuan/[id]` |
-
-Endpoint tersebut sudah tersedia sejak phase sebelumnya. Phase 4 melanjutkan dengan mengintegrasikan kolom `satuan` dari pekerjaan rekan dan memeriksa ulang validasi, hak akses, serta dokumentasi kontraknya.
+Branch `backend/fase-4` mengikuti hasil merge PR #47 di `main` (`cb74bba`). Isi file hasil merge sama dengan revisi Phase 3 `e3f4275`. Kontrak API ada di [kontrak backend v2](kontrak-backend-v2.md).
 
 ## Perubahan
 
-- Menggabungkan perubahan `satuan` dari `origin/satuan-harga` ke working tree `backend/fase-4`: tipe `Produk.satuan`, skema Zod, `lib/satuan.ts`, komponen `HargaKue`, formulir kue penjual, tampilan katalog/pesanan, alat agen, dan tes alat agen.
-- Menambahkan berkas yang belum ikut terbawa: migrasi `20270107000000_satuan_produk.sql`, pembaruan contoh data `supabase/contoh/isi.mjs`, dan pembaruan kontrak di `docs/kontrak.md`.
-- Menambahkan baris kolom `satuan` pada tabel `produk` di kontrak.
-- Menyelesaikan konflik pada prompt `lib/agen/agen-pendamping.ts` dengan mempertahankan aturan jenis kue, aturan satuan, dan aturan koreksi harga/nama/stok.
-- Menambahkan `lib/satuan.test.ts` untuk normalisasi awalan `per`/garis miring, batas 20 karakter, format harga, dan format jumlah.
-- Audit endpoint memastikan rute penjual memakai `untukPenjual` (pemeriksaan sesi, Origin, dan kepemilikan toko), input memakai skema ketat, galat dipetakan lewat `GalatApi`, dan katalog hanya mengembalikan produk aktif.
-- `GET /api/toko/[slug]` mengembalikan `Produk[]` melalui `select("*")`, sehingga `satuan` otomatis tersedia bagi frontend tanpa perubahan bentuk respons.
+- Harga per satuan dari pekerjaan rekan dipakai pada formulir, katalog, pesanan, alat agen dan contoh data. Batas satuan 20 karakter.
+- Dashboard mempertahankan kontrol aktif dan nonaktif. Hapus permanen memerlukan permintaan eksplisit dan produk tanpa riwayat pesanan atau reservasi.
+- Produk penjual menampilkan stok fisik, ditahan dan tersedia. Katalog hanya meminta kolom publik untuk produk aktif, mengurangi reservasi dari stok dan mengurutkan berdasarkan urutan lalu nama.
+- Profil penjual memuat kemajuan persiapan dan tetap mendukung warna khusus serta preferensi notifikasi per kategori. Logo dan sampul merujuk ke penyimpanan toko yang bersangkutan.
+- Jadwal terstruktur dan teks jam buka dipakai bersama oleh formulir dan pendamping. Katalog menampilkan pilihan ambil atau antar, ongkir dan wilayah yang relevan.
 
-## Pemeriksaan yang dijalankan
+## Pemeriksaan lokal
 
-| Pemeriksaan | Hasil |
-| --- | --- |
-| `npm.cmd run typecheck` | Lulus setelah penyelesaian konflik prompt. |
-| `npm.cmd run lint` | Lulus tanpa error. |
-| `npm.cmd test` | 232/232 tes lulus dalam 26 berkas. |
-| `node scripts/fase-2/migrasi.mjs` | Lulus matriks migrasi v2: kosong, dasar, dasar_instagram, pembayaran, pembayaran_tampilan; skema target setara. |
-| `node scripts/fase-2/perilaku.mjs` | 14/14 kelompok perilaku RPC lulus. |
-| `npm.cmd run build` | Lulus dengan `NEXT_FONT_GOOGLE_MOCKED_RESPONSES=scripts/fase-1/font.cjs`; `BUILD_EXIT=0`. |
-| `git diff --check` | Tidak ada galat spasi atau penanda konflik. |
+- TypeScript dan lint lulus. Sebanyak 253 tes unit dalam 30 berkas lulus, termasuk 5 tes tambahan untuk kontrak Phase 4.
+- Kelima jalur migrasi PostgreSQL sementara menghasilkan skema yang setara. Seluruh 14 kelompok uji perilaku RPC lulus.
+- Build Next.js lulus dengan respons font lokal dari `scripts/fase-1/font.cjs`.
+- Uji integrasi Docker tidak diulang sesuai permintaan. Tidak ada pengujian model nyata atau perubahan database cloud.
 
-## Keterbatasan
+## Sebelum rilis
 
-- Uji integrasi Docker (`stack.mjs transaksi`) tidak dijalankan ulang pada kelanjutan Phase 4 karena pengguna meminta tidak mengulang percobaan yang sebelumnya timeout. Perubahan `satuan` baru diverifikasi lewat unit test, matriks migrasi PostgreSQL sementara, uji perilaku RPC, typecheck, lint, dan build.
-- Migrasi `20270107000000_satuan_produk.sql` belum diterapkan ke Supabase production.
-- Perubahan Phase 4 belum di-commit atau di-push; deployment Vercel PR #47 masih menunggu penyebab kegagalan dari log teman.
-- Langkah model (`test:model`) tidak dijalankan sesuai aturan proyek, sehingga perilaku agen dengan model nyata belum diuji ulang.
+Pastikan riwayat migrasi target sesuai hingga `20270114000000_hapus_toko_v2.sql`. Verifikasi kolom `produk.satuan` dan migrasi `20270115000000_satuan_produk.sql` sebelum mengaktifkan Phase 4. Nomor migrasi satuan lokal dipindahkan dari 07 ke 15 agar menyusul perubahan Phase 3 dan main. Jika kolom telah dibuat manual, periksa juga nilai bawaan, batas panjang dan aturan NOT NULL karena ADD COLUMN IF NOT EXISTS melewati kolom yang sudah ada.

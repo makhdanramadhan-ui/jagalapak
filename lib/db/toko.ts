@@ -1,10 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { alamatToko, hitungKemajuan } from "@/lib/agen";
+import { NAMA_HARI, tulisHariBuka } from "@/lib/agen/hari-buka";
+import { jadwalDariTeks } from "@/lib/agen/jadwal";
 import type { Pengetahuan, TanggalTutup, Toko, TokoPenjual } from "@/lib/tipe";
 import { normalisasiWarna } from "@/lib/warna";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
-import { simpanFotoPublik, type Gambar } from "./gambar";
+import { periksaFotoToko, simpanFotoPublik, type Gambar } from "./gambar";
 import { dbServer } from "./klien";
 
 export const skemaPreferensiPush = z
@@ -16,12 +18,21 @@ export const skemaPreferensiPush = z
   })
   .partial();
 
+const pukul = z.string().regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)(?::00)?$/).transform((jam) => jam.slice(0, 5)).nullable();
+const fotoToko = z.string().max(2048).url().nullable();
+
 export const skemaToko = z
   .object({
     nama: z.string().trim().min(1).max(80),
     deskripsi: z.string().trim().max(500),
     alamat: z.string().trim().max(300),
     jam_buka: z.string().trim().max(120),
+    buka_pukul: pukul,
+    tutup_pukul: pukul,
+    hari_buka: z.array(z.number().int().min(0).max(6)).min(1).max(7).refine((hari) => new Set(hari).size === hari.length),
+    gaya: z.enum(["klasik", "galeri", "ringkas"]),
+    logo_url: fotoToko,
+    foto_sampul: fotoToko,
     gaya_bahasa: z.enum(["santai", "sopan"]),
     warna: z
       .string()
@@ -51,19 +62,43 @@ export const skemaTanggalTutup = z.object({
   alasan: z.string().trim().max(120).nullish(),
 });
 
-export function tokoPenjual(toko: Toko): TokoPenjual {
-  const { pemilik_id: _pemilik, wa_phone_number_id: _wa, nomor_whatsapp: _nomor, ig_account_id: _ig, ...aman } = toko;
-  void _pemilik;
-  void _wa;
-  void _nomor;
-  void _ig;
-  return { ...aman, instagram_terhubung: Boolean(toko.ig_account_id) };
+export async function tokoPenjual(toko: Toko): Promise<TokoPenjual> {
+  const {
+    id, nama, slug, deskripsi, alamat, jam_buka, gaya_bahasa, gaya,
+    warna, minimal_hari_pesan, kapasitas_harian, status, langkah_dilewati, cara_bayar, qris_url, rekening,
+    nama_penerima, ongkir, wilayah_antar, logo_url, foto_sampul, preferensi_push,
+  } = toko;
+  const { buka_pukul, tutup_pukul, hari_buka } = toko.buka_pukul ? toko : jadwalDariTeks(jam_buka);
+  return {
+    id, nama, slug, deskripsi, alamat, jam_buka, buka_pukul, tutup_pukul, hari_buka, gaya_bahasa, gaya,
+    warna, minimal_hari_pesan, kapasitas_harian, status, langkah_dilewati, cara_bayar, qris_url, rekening,
+    nama_penerima, ongkir, wilayah_antar, logo_url, foto_sampul, preferensi_push,
+    instagram_terhubung: Boolean(toko.ig_account_id),
+    kemajuan: await hitungKemajuan(toko.id),
+  };
+}
+
+function ubahJadwal(toko: Toko, isi: z.output<typeof skemaToko>) {
+  if (isi.hari_buka === undefined && isi.buka_pukul === undefined && isi.tutup_pukul === undefined) {
+    return isi.jam_buka === undefined || isi.jam_buka === toko.jam_buka ? {} : jadwalDariTeks(isi.jam_buka);
+  }
+  const lama = toko.buka_pukul ? toko : jadwalDariTeks(toko.jam_buka);
+  const buka = isi.buka_pukul === undefined ? lama.buka_pukul?.slice(0, 5) ?? null : isi.buka_pukul;
+  const tutup = isi.tutup_pukul === undefined ? lama.tutup_pukul?.slice(0, 5) ?? null : isi.tutup_pukul;
+  if ((buka === null) !== (tutup === null) || (buka && tutup && buka >= tutup)) {
+    throw new GalatApi("masukan_tidak_valid", "Isi kedua jam. Jam tutup harus setelah jam buka.");
+  }
+  const hari_buka = isi.hari_buka ?? lama.hari_buka ?? toko.hari_buka ?? [0, 1, 2, 3, 4, 5, 6];
+  const hari = tulisHariBuka(NAMA_HARI.filter((_, i) => hari_buka.includes(i)));
+  const jam_buka = buka ? hari + ", " + buka + "-" + tutup : hari;
+  return { hari_buka, buka_pukul: buka, tutup_pukul: tutup, jam_buka };
 }
 
 export async function ubahToko(toko: Toko, isi: z.output<typeof skemaToko>): Promise<Toko> {
-  const gabungan = isi.preferensi_push
-    ? { ...isi, preferensi_push: { ...toko.preferensi_push, ...isi.preferensi_push } }
-    : isi;
+  const gabungan = { ...isi, ...ubahJadwal(toko, isi) };
+  if (isi.preferensi_push) gabungan.preferensi_push = { ...toko.preferensi_push, ...isi.preferensi_push };
+  if (isi.logo_url) await periksaFotoToko(toko.id + "/logo", isi.logo_url);
+  if (isi.foto_sampul) await periksaFotoToko(toko.id + "/sampul", isi.foto_sampul);
   const berikutnya = { ...toko, ...gabungan };
   if (berikutnya.cara_bayar === "di_muka" && !berikutnya.qris_url && !berikutnya.rekening) {
     throw new GalatApi("masukan_tidak_valid", "Pasang foto QRIS atau isi nomor rekening dulu.");
@@ -81,6 +116,14 @@ export async function pasangLogo(tokoId: string, gambar: Gambar): Promise<Toko> 
   return hasilWajib(
     await dbServer().from("toko").update({ logo_url }).eq("id", tokoId).select("*").single<Toko>(),
     "Memasang logo",
+  );
+}
+
+export async function pasangSampul(tokoId: string, gambar: Gambar): Promise<Toko> {
+  const foto_sampul = await simpanFotoPublik(tokoId + "/sampul", gambar);
+  return hasilWajib(
+    await dbServer().from("toko").update({ foto_sampul }).eq("id", tokoId).select("*").single<Toko>(),
+    "Memasang sampul",
   );
 }
 

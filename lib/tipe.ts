@@ -90,6 +90,7 @@ export type Produk = {
 
 export type TokoPenjual = Omit<Toko, "pemilik_id" | "wa_phone_number_id" | "nomor_whatsapp" | "ig_account_id"> & {
   instagram_terhubung: boolean;
+  kemajuan: Kemajuan;
 };
 
 export type Pelanggan = {
@@ -312,9 +313,16 @@ export type HasilPendamping = { balasan: string; pilihan: string[]; tersimpan: s
 
 export type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
 
+export type ProdukPublik = Pick<
+  Produk, "id" | "nama" | "deskripsi" | "harga" | "satuan" | "cara_jual" | "stok" | "detail_wajib" | "foto_url" | "urutan"
+>;
+
 export type Katalog = {
-  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp" | "logo_url">;
-  produk: Produk[];
+  toko: Pick<Toko,
+    "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp" | "logo_url" |
+    "foto_sampul" | "gaya" | "buka_pukul" | "tutup_pukul" | "hari_buka" | "minimal_hari_pesan" | "ongkir" | "wilayah_antar"
+  > & { cara_terima: CaraTerima[] };
+  produk: ProdukPublik[];
 };
 
 export type PesananRingkas = Pesanan & {

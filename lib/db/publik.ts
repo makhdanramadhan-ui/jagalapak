@@ -1,5 +1,6 @@
 import "server-only";
-import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, Produk, Toko } from "@/lib/tipe";
+import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, ProdukPublik, Toko } from "@/lib/tipe";
+import { jadwalDariTeks } from "@/lib/agen/jadwal";
 import { stokTersedia, type StokDitahan } from "@/lib/agen/stok";
 import { ambilTokoSaya } from ".";
 import { GalatApi, hasilWajib } from "./galat";
@@ -29,15 +30,31 @@ export async function tokoUntukPengunjung(slug: string): Promise<{ toko: Toko; m
 
 export async function katalog(toko: Toko): Promise<Katalog> {
   const [semua, ditahan] = await Promise.all([
-    dbServer().from("produk").select("*").eq("toko_id", toko.id).eq("aktif", true).order("nama"),
+    dbServer()
+      .from("produk")
+      .select("id,nama,deskripsi,harga,satuan,cara_jual,stok,detail_wajib,foto_url,urutan")
+      .eq("toko_id", toko.id)
+      .eq("aktif", true)
+      .order("urutan")
+      .order("nama"),
     dbServer().rpc("stok_ditahan", { p_toko_id: toko.id }),
   ]);
   const produk = stokTersedia(
-    hasilWajib<Produk[]>(semua, "Membaca kue"),
+    hasilWajib<ProdukPublik[]>(semua, "Membaca kue"),
     hasilWajib<StokDitahan>(ditahan, "Membaca stok yang ditahan"),
   );
   const { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp, logo_url } = toko;
-  return { toko: { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp, logo_url }, produk };
+  const { foto_sampul, gaya, minimal_hari_pesan, ongkir } = toko;
+  const { buka_pukul, tutup_pukul, hari_buka } = toko.buka_pukul ? toko : jadwalDariTeks(jam_buka);
+  return {
+    toko: {
+      nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp, logo_url,
+      foto_sampul, gaya, buka_pukul, tutup_pukul, hari_buka, minimal_hari_pesan, ongkir,
+      wilayah_antar: ongkir === null ? "" : toko.wilayah_antar,
+      cara_terima: ongkir === null ? ["ambil"] : ["ambil", "antar"],
+    },
+    produk,
+  };
 }
 
 export async function pelangganDari(
