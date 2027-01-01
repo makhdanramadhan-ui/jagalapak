@@ -157,6 +157,28 @@ describe("agen toko", () => {
     expect(permintaan).toHaveLength(3);
   });
 
+  it("menjalankan ulang perintah yang hanya ditulis model sebagai teks", async () => {
+    const mentah = "Saya teruskan ya Kak.vcall:default_api:teruskan_ke_pemilik{alasan:alergi}";
+    naskah = berurutan(
+      { teks: mentah },
+      { teks: mentah },
+      { alat: ["teruskan_ke_pemilik", { alasan: "alergi" }] },
+      { teks: "Saya teruskan ke owner ya Kak." },
+    );
+    const isi = isiMemori();
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
+    expect(hasil).toMatchObject({ balasan: "Saya teruskan ke owner ya Kak.", kejadian: "perlu_dibalas" });
+    expect(isi.pelanggan[0].perlu_dibalas).toBe(true);
+  });
+
+  it("menyambungkan ke owner kalau model terus menulis perintah sebagai teks", async () => {
+    naskah = () => ({ teks: "default_api:teruskan_ke_pemilik{alasan:alergi}" });
+    const isi = isiMemori();
+    const hasil = await layaniPelanggan({ jedaMs: 0, penyimpanan: penyimpananMemori(isi), penyedia: [gemini] }, input);
+    expect(hasil.balasan).not.toContain("default_api");
+    expect(isi.pelanggan[0].perlu_dibalas).toBe(true);
+  });
+
   it("mencoba lagi sebelum menyerah kalau semua model sedang penuh", async () => {
     naskah = berurutan(503, 429, { teks: "Ada, Kak." });
     const isi = isiMemori();
