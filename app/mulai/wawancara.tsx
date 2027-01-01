@@ -1,5 +1,6 @@
 "use client";
 
+import { Bot, LayoutDashboard, Store } from "lucide-react";
 import useSWR from "swr";
 import { Gelembung, SedangMengetik } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
@@ -61,6 +62,51 @@ function Langkah({ kemajuan }: { kemajuan: Kemajuan }) {
   );
 }
 
+const HASIL_SISTEM = [
+  {
+    judul: "Website katalog",
+    ringkas: "Etalase menu & harga untuk pembeli",
+    Ikon: Store,
+    wadah: "bg-lembut text-beri",
+  },
+  {
+    judul: "Dashboard admin",
+    ringkas: "Kelola stok, jadwal & pesanan",
+    Ikon: LayoutDashboard,
+    wadah: "bg-kunyit-muda text-kunyit",
+  },
+  {
+    judul: "Agen AI toko",
+    ringkas: "Chat web & DM Instagram (akun uji)",
+    Ikon: Bot,
+    wadah: "bg-pandan-muda text-pandan",
+  },
+] as const;
+
+function KartuBuilder() {
+  return (
+    <section aria-label="Yang disiapkan AI Builder" className="rounded-3xl border border-garis bg-putih p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-bold tracking-[0.08em] text-beri uppercase">AI Builder Kuelola</p>
+        <p className="text-xs text-redup">Satu obrolan, tiga hasil siap pakai</p>
+      </div>
+      <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+        {HASIL_SISTEM.map(({ judul, ringkas, Ikon, wadah }) => (
+          <li key={judul} className="flex items-start gap-2.5 rounded-2xl bg-kertas p-3">
+            <span className={`inline-flex size-8 shrink-0 items-center justify-center rounded-xl ${wadah}`}>
+              <Ikon aria-hidden className="size-4" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-tinta">{judul}</p>
+              <p className="text-xs leading-snug text-redup">{ringkas}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function Wawancara() {
   const { data, error, mutate, terkirim, sibuk, galat, kirimPesan } = useObrolan();
   const toko = useSWR("/api/toko-saya", api<Toko>);
@@ -86,7 +132,10 @@ export function Wawancara() {
       <header className="bg-putih">
         <div className="mx-auto max-w-2xl">
           <div className="flex items-center justify-between px-4 py-2">
-            <Merek />
+            <div className="flex items-center gap-2.5">
+              <Merek />
+              <span className="rounded-full bg-lembut px-2.5 py-0.5 text-xs font-semibold text-beri">AI Builder</span>
+            </div>
             <TautanTombol ragam="polos" href={menu.alamat}>
               {menu.teks}
             </TautanTombol>
@@ -97,6 +146,7 @@ export function Wawancara() {
 
       <div ref={daftar} aria-live="polite" className="flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto max-w-2xl space-y-3">
+          {!sudahBuka && <KartuBuilder />}
           {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
           {!error && !data && <Memuat />}
           {data?.pesan.map((p) => (
