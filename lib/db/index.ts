@@ -6,10 +6,10 @@ import type { Toko } from "@/lib/tipe";
 import { GalatApi } from "./galat";
 
 export async function klienPenjual() {
+  const kue = await cookies();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const kunci = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !kunci) throw new Error("NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY belum diisi");
-  const kue = await cookies();
   return createServerClient(url, kunci, {
     cookies: {
       getAll: () => kue.getAll(),
