@@ -1,14 +1,14 @@
 // Jalankan dari root ZTECH. Hanya untuk Docker lokal dan Supabase CLI 3.8.0.
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as jeda } from "node:timers/promises";
 
 const mode = process.argv[2];
-const versi = { main: "7132469afb48263eaadb9bd19c1fe7f9c71752cf", kandidat: "67ef329d39a7c222c3fc8d0552a6beb4c27c9bbc" };
+const versi = { transaksi: "fase-2.1", main: "7132469afb48263eaadb9bd19c1fe7f9c71752cf", kandidat: "67ef329d39a7c222c3fc8d0552a6beb4c27c9bbc" };
 if (!Object.hasOwn(versi, mode) || process.env.VERCEL || process.env.VERCEL_ENV || process.env.NODE_ENV === "production") {
-  throw new Error("Pilih main atau kandidat di komputer lokal.");
+  throw new Error("Pilih main, kandidat atau transaksi di komputer lokal.");
 }
 const cli = process.env.SUPABASE_BIN || "supabase";
 const env = { SUPABASE_TELEMETRY_DISABLED: "true" };
@@ -46,9 +46,13 @@ try {
     throw new Error("Format konfigurasi lokal berubah.");
   }
   writeFileSync(path, config);
-  const arsip = join(folder, "uji.tar");
-  jalankan("git", ["archive", "-o", arsip, versi[mode], "supabase/migrations", "supabase/verifikasi.sql"], process.cwd());
-  jalankan("tar", ["-xf", arsip], folder);
+  if (mode === "transaksi") {
+    cpSync(join(process.cwd(), "supabase", "migrations"), join(folder, "supabase", "migrations"), { recursive: true });
+  } else {
+    const arsip = join(folder, "uji.tar");
+    jalankan("git", ["archive", "-o", arsip, versi[mode], "supabase/migrations", "supabase/verifikasi.sql"], process.cwd());
+    jalankan("tar", ["-xf", arsip], folder);
+  }
   console.log("Memulai", id, mode, versi[mode]);
   mulai = true;
   // Biarkan proses boot lambat selesai. Jangan uji satu pun layanan sebelum statusnya sehat.
@@ -64,13 +68,23 @@ try {
     if (Date.now() > batas) throw new Error("Layanan Supabase belum sehat setelah waktu tunggu tambahan.");
     await jeda(5000);
   }
-  const sql = readFileSync(join(folder, "supabase", "verifikasi.sql"), "utf8");
-  const cek = jalankan("docker", ["exec", "-i", "supabase_db_" + id, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
-    "-U", "postgres", "-d", "postgres"], folder, sql);
-  if (cek !== "t|t|t|t|t|t|t") throw new Error("Verifikasi SQL lokal belum lulus.");
-  console.log("Verifikasi SQL 7/7");
-  jalankan(process.execPath, [join(import.meta.dirname, "supabase-lokal.mjs"), mode], folder,
-    lokal("status", "-o", "json"), true);
+  if (mode === "transaksi") {
+    const status = JSON.parse(lokal("status", "-o", "json"));
+    if (status.API_URL !== "http://127.0.0.1:57421" || !status.SERVICE_ROLE_KEY) throw new Error("Target uji salah");
+    env.NEXT_PUBLIC_SUPABASE_URL = status.API_URL;
+    env.SUPABASE_SERVICE_ROLE_KEY = status.SERVICE_ROLE_KEY;
+    env.APP_URL = "http://localhost:3000";
+    env.PROYEK_UJI = id;
+    jalankan(process.execPath, ["node_modules/vitest/vitest.mjs", "run", "--mode", "transaksi"], process.cwd(), undefined, true);
+  } else {
+    const sql = readFileSync(join(folder, "supabase", "verifikasi.sql"), "utf8");
+    const cek = jalankan("docker", ["exec", "-i", "supabase_db_" + id, "psql", "-XqAt", "-v", "ON_ERROR_STOP=1",
+      "-U", "postgres", "-d", "postgres"], folder, sql);
+    if (cek !== "t|t|t|t|t|t|t") throw new Error("Verifikasi SQL lokal belum lulus.");
+    console.log("Verifikasi SQL 7/7");
+    jalankan(process.execPath, [join(import.meta.dirname, "supabase-lokal.mjs"), mode], folder,
+      lokal("status", "-o", "json"), true);
+  }
 } finally {
   if (mulai) lokal("stop", "--project-id", id, "--no-backup");
   rmSync(folder, { recursive: true, force: true, maxRetries: 3 });

@@ -38,7 +38,6 @@ function psql(db, input, { bolehGagal = false } = {}) {
 const sql = (db, teks) => psql(db, teks);
 const file = (db, path) => psql(db, readFileSync(path, "utf8"));
 const gitShow = (path) => execFileSync("git", ["-C", akar, "show", path], { ...opsi, stdio: "pipe" });
-const daftar = (nama) => readdirSync(folderMigrasi).filter((n) => n.startsWith(nama)).sort().map((n) => join(folderMigrasi, n));
 
 const lingkungan = readFileSync(join(akar, "supabase/uji/lingkungan.sql"), "utf8");
 const lingkunganTanpaRole = lingkungan.replace(/^create role .*;$/gm, "");

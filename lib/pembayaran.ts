@@ -9,6 +9,7 @@ import { bacaRekening, penerimaSah } from "@/lib/agen/rekening";
 import { hariIniWib } from "@/lib/agen/tanggal";
 import { GalatApi, hasilWajib } from "@/lib/db/galat";
 import type { Gambar } from "@/lib/db/gambar";
+import type { SumberPesan } from "@/lib/db/publik";
 import { dbServer } from "@/lib/db/klien";
 import { aktorPelanggan, kunciBaru, rpcV2 } from "@/lib/db/v2";
 import { rupiah } from "@/lib/format";
@@ -22,9 +23,7 @@ const TANPA_TAGIHAN = "Fotonya sudah masuk, Kak, tapi belum ada pesanan yang men
 const SEDANG_DIPERIKSA = "Bukti pembayarannya sudah saya terima, Kak. Owner sedang memeriksa uang masuknya, nanti saya kabari di sini.";
 const TIDAK_TERBACA =
   "Terima kasih, Kak. Saya belum bisa membaca fotonya, jadi saya teruskan ke owner untuk diperiksa langsung.";
-const TERLALU_BANYAK = "Maaf Kak, buktinya beberapa kali belum cocok. Saya sambungkan ke owner supaya diperiksa langsung.";
 const SUDAH_DIPAKAI = "Bukti ini sudah pernah dipakai untuk pesanan lain.";
-const COBA_LAGI = "Pesanan sedang diperbarui. Coba kirim ulang fotonya sebentar lagi ya, Kak.";
 
 type PelangganBertoko = Pelanggan & { toko: Toko };
 type PesananDitagih = {
@@ -34,7 +33,7 @@ type PesananDitagih = {
   versi: number;
   total: number;
   dibuat_pada: string;
-  pembayaran: { status: string; kedaluwarsa_pada: string | null; instruksi_terkirim_pada: string | null } | null;
+  pembayaran: { status: string; tujuan_snapshot: Pick<Toko, "nama_penerima" | "rekening" | "qris_url">; kedaluwarsa_pada: string | null; instruksi_terkirim_pada: string | null } | null;
 };
 
 async function bacaBukti(gambar: Gambar): Promise<Bacaan | null> {
@@ -70,17 +69,17 @@ async function pesananDitagih(pelangganId: string, tokoId: string): Promise<Pesa
       .eq("toko_id", tokoId)
       .eq("pelanggan_id", pelangganId)
       .in("status", ["disetujui", "dibatalkan"])
-      .gte("dibuat_pada", new Date(Date.now() - BATAS_TRANSFER_TELAT_MS).toISOString())
+      .eq("perlu_rekonsiliasi", false)
       .order("dibuat_pada", { ascending: false }),
     "Membaca pesanan",
   );
   if (pesanan.length === 0) return [];
   const bayar = hasilWajib<
-    { pesanan_id: string; status: string; kedaluwarsa_pada: string | null; instruksi_terkirim_pada: string | null }[]
+    { pesanan_id: string; status: string; tujuan_snapshot: Pick<Toko, "nama_penerima" | "rekening" | "qris_url">; kedaluwarsa_pada: string | null; instruksi_terkirim_pada: string | null }[]
   >(
     await db
       .from("pembayaran")
-      .select("pesanan_id, status, kedaluwarsa_pada, instruksi_terkirim_pada")
+      .select("pesanan_id, status, tujuan_snapshot, kedaluwarsa_pada, instruksi_terkirim_pada")
       .eq("toko_id", tokoId)
       .in(
         "pesanan_id",
@@ -125,37 +124,48 @@ async function nilaiBuktiRpc(
   }
 }
 
-export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<HasilAgen> {
+export async function laporkanFoto(
+  toko: string, sumber: SumberPesan, kandidat: string[], foto: string | null, alasan: string,
+) {
+  await rpcV2("tinjau_foto_v2", {
+    p_toko: toko, p_pesan: sumber.id, p_kandidat: kandidat, p_foto: foto, p_alasan: alasan,
+  }, "Meneruskan foto ke penjual");
+}
+
+export async function terimaBukti(pelangganId: string, gambar: Gambar, sumber: SumberPesan): Promise<HasilAgen> {
   const db = dbServer();
   const { toko } = hasilWajib<PelangganBertoko>(
-    await db.from("pelanggan").select("*, toko!inner(*)").eq("id", pelangganId).maybeSingle<PelangganBertoko>(),
+    await db.from("pelanggan").select("*, toko!inner(*)").eq("id", pelangganId).single<PelangganBertoko>(),
     "Membaca pelanggan",
   );
-  if (toko.cara_bayar !== "di_muka") return { balasan: TANPA_TAGIHAN };
-
   const daftar = await pesananDitagih(pelangganId, toko.id);
-  const siapDitagih = daftar.filter(
-    (p) =>
-      p.status === "disetujui" &&
-      p.pembayaran !== null &&
-      p.pembayaran.instruksi_terkirim_pada !== null &&
-      ["menunggu_bayar", "memeriksa", "perlu_cek"].includes(p.pembayaran.status),
-  );
-  const pesanan = siapDitagih.find((p) => p.pembayaran?.status !== "perlu_cek") ?? siapDitagih[0];
-  if (!pesanan) {
-    const adaYangDiperiksa = daftar.some(
-      (p) => p.pembayaran !== null && ["memeriksa", "perlu_cek", "bukti_cocok"].includes(p.pembayaran.status),
-    );
-    return { balasan: adaYangDiperiksa ? SEDANG_DIPERIKSA : TANPA_TAGIHAN };
-  }
-
+  const waktu = Date.parse(sumber.waktu);
+  const mungkin = daftar.filter(({ status, pembayaran: b }) => b && b.instruksi_terkirim_pada &&
+    Date.parse(b.instruksi_terkirim_pada) <= waktu &&
+    (status === "disetujui" || (b.kedaluwarsa_pada && waktu <= Date.parse(b.kedaluwarsa_pada) + BATAS_TRANSFER_TELAT_MS)));
+  const tepat = mungkin.filter((p) => waktu <= Date.parse(p.pembayaran!.kedaluwarsa_pada!));
+  const kandidat = tepat.length ? tepat : mungkin;
+  const pesanan = kandidat.length === 1 ? kandidat[0] : null;
   const sidik = createHash("sha256").update(gambar.isi).digest("hex");
-  const [foto, bacaan] = await Promise.all([unggah(BUCKET_BUKTI, `${toko.id}/${pesanan.id}`, gambar), bacaBukti(gambar)]);
+  const ids = kandidat.map((p) => p.id);
+  if (!pesanan && !ids.length && !daftar.some((p) => p.pembayaran?.status === "belum_ditagih")) {
+    return { balasan: TANPA_TAGIHAN };
+  }
+  const foto = await unggah(BUCKET_BUKTI, `${toko.id}/${pesanan?.id ?? sumber.id}`, gambar).catch(() => null);
+  const tinjau = async (alasan: string, balasan = SEDANG_DIPERIKSA): Promise<HasilAgen> => {
+    await laporkanFoto(toko.id, sumber, ids, foto, alasan);
+    return { balasan, pesananId: pesanan?.id, kejadian: "perlu_dibalas" };
+  };
+  if (!foto) return tinjau("unggah_gagal", TIDAK_TERBACA);
+  if (!pesanan) return tinjau("bukti_ambigu", "Boleh sebutkan kode pesanan untuk foto ini, Kak? Saya teruskan ke penjual.");
+  if (["perlu_cek", "memeriksa"].includes(pesanan.pembayaran!.status)) return tinjau("periksa_bukti");
+  const telat = waktu > Date.parse(pesanan.pembayaran!.kedaluwarsa_pada!);
+  const bacaan = telat ? null : await bacaBukti(gambar).catch(() => null);
+  if (!bacaan && !telat) return tinjau("model_gagal", TIDAK_TERBACA);
   const nomorReferensi = bacaan?.nomor_referensi?.trim() || null;
-
   let diterima;
   try {
-    diterima = await rpcV2<{ bukti_id: string; versi: number; percobaan: number; tepat_waktu: boolean }>(
+    diterima = await rpcV2<{ bukti_id: string; versi: number; duplikat: boolean; manual: boolean; dipulihkan: boolean }>(
       "terima_bukti_v2",
       {
         p_toko_id: toko.id,
@@ -165,9 +175,9 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
         p_versi: pesanan.versi,
         p_sidik: sidik,
         p_foto: foto,
-        p_pesan_id: null,
+        p_pesan_id: sumber.id,
         p_nomor_referensi: nomorReferensi,
-        p_dikirim_pada: new Date().toISOString(),
+        p_dikirim_pada: sumber.waktu,
       },
       "Menerima bukti pembayaran",
     );
@@ -175,27 +185,22 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
     if (galat instanceof GalatApi && galat.code === "bukti_sudah_dipakai") {
       return { balasan: SUDAH_DIPAKAI, pesananId: pesanan.id };
     }
-    if (galat instanceof GalatApi && galat.code === "status_tidak_sesuai") {
-      return { balasan: COBA_LAGI, pesananId: pesanan.id };
+    if (galat instanceof GalatApi && ["versi_berubah", "status_tidak_sesuai"].includes(galat.code)) {
+      return tinjau("periksa_bukti");
     }
     throw galat;
   }
-
-  if (!bacaan) {
-    await tandaiPerluDibalas(pelangganId);
-    return { balasan: TIDAK_TERBACA, pesananId: pesanan.id, kejadian: "bukti_masuk" };
+  if (diterima.duplikat) return { balasan: "" };
+  if (diterima.manual || !bacaan) {
+    return { balasan: SEDANG_DIPERIKSA, pesananId: pesanan.id, kejadian: "perlu_dibalas" };
   }
-
-  const pesananPenuh = hasilWajib<{ dibuat_pada: string; diajukan_pada: string | null }>(
-    await db.from("pesanan").select("dibuat_pada, diajukan_pada").eq("id", pesanan.id).single(),
-    "Membaca pesanan",
-  );
-  const acuanWaktu = pesananPenuh.diajukan_pada ?? pesananPenuh.dibuat_pada;
+  const tujuan = pesanan.pembayaran!.tujuan_snapshot;
+  const acuanWaktu = pesanan.pembayaran!.instruksi_terkirim_pada!;
   const tagihan = {
     total: pesanan.total,
-    penerimaSah: penerimaSah(toko),
-    rekening: bacaRekening(toko),
-    namaQris: toko.qris_url ? toko.nama_penerima : null,
+    penerimaSah: penerimaSah(tujuan),
+    rekening: bacaRekening(tujuan),
+    namaQris: tujuan.qris_url ? tujuan.nama_penerima : null,
     dipesanPada: hariIniWib(new Date(acuanWaktu)),
     jamPesan: jamWib(new Date(acuanWaktu)),
     hariIni: hariIniWib(new Date()),
@@ -209,13 +214,14 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
     diterima.versi,
     nilai.cocok ? "cocok" : "tidak_cocok",
     temuan,
-  );
-  if (!hasil) return { balasan: COBA_LAGI, pesananId: pesanan.id };
+  ).catch(() => null);
+  if (!hasil) return tinjau("periksa_bukti");
 
+  if (nilai.cocok && hasil.pesanan_status !== "diproses") return tinjau("periksa_bukti");
   if (nilai.cocok) {
     return {
       balasan:
-        hasil.pesanan_status === "dibatalkan"
+        diterima.dipulihkan
           ? `Bukti pembayaran ${rupiah(pesanan.total)} untuk ${pesanan.kode} cocok. Pesanan yang sempat batal saya pulihkan, owner akan lanjutkan ya, Kak.`
           : `Terima kasih, Kak. Bukti pembayaran ${rupiah(pesanan.total)} untuk ${pesanan.kode} cocok. Pesanan mulai diproses ya.`,
       pesananId: pesanan.id,
@@ -225,7 +231,7 @@ export async function terimaBukti(pelangganId: string, gambar: Gambar): Promise<
 
   if (hasil.pembayaran_status === "perlu_cek") {
     await tandaiPerluDibalas(pelangganId);
-    return { balasan: TERLALU_BANYAK, pesananId: pesanan.id, kejadian: "perlu_dibalas" };
+    return { balasan: SEDANG_DIPERIKSA, pesananId: pesanan.id, kejadian: "perlu_dibalas" };
   }
   const alasan = nilai.alasan ?? SUDAH_DIPAKAI;
   return {

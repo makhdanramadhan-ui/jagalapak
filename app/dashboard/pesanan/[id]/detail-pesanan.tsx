@@ -22,7 +22,7 @@ import { BuktiPembayaran } from "./bukti-pembayaran";
 const JEDA_PERIKSA_MS = 10_000;
 const ALASAN_CEPAT = ["Tanggalnya sudah penuh", "Bahannya sedang habis", "Toko sedang libur"];
 
-type Aksi = "setujui" | "tolak" | "siap" | "selesai" | "kirim-nota";
+type Aksi = "setujui" | "tolak" | "siap" | "selesai" | "kirim-nota" | "tangani-kiriman";
 
 function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: (isi: PesananDetail) => Promise<unknown> }) {
   const [menolak, setMenolak] = useState(false);
@@ -30,14 +30,37 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
   const { sibuk, galat, jalankan } = useAksi();
   const lakukan = (aksi: Aksi, isi?: object) =>
     void jalankan(async () => {
-      const body = aksi === "kirim-nota" ? undefined : { versi: pesanan.versi ?? 1, ...isi };
+      const body = { versi: pesanan.versi ?? 1, ...(aksi === "kirim-nota" && { terbit_ulang: false }), ...isi };
       await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/${aksi}`, body));
     });
-  const diterima = ["disetujui", "diproses", "siap_diambil", "siap_dikirim", "selesai"].includes(pesanan.status);
+  const adaNota = pesanan.status === "selesai" && pesanan.pembayaran?.status === "lunas" && pesanan.pelanggan.kanal !== "uji";
 
   return (
     <div className="space-y-4">
       <PesanGalat>{galat}</PesanGalat>
+      {pesanan.gangguan_kiriman && (
+        <div className="space-y-3 rounded-xl border p-4">
+          <p>Periksa percakapan pelanggan. Pengiriman {adaNota ? "nota" : "instruksi pembayaran"} belum terkonfirmasi.</p>
+          {!pesanan.kasus?.some((k) => k.jenis === "jadwal" && k.status === "terbuka") && (
+            <Tombol ragam="garis" disabled={sibuk} className="w-full" onClick={() => {
+              if (window.confirm("Sudah diperiksa dan pesan memang belum diterima?")) {
+                lakukan("tangani-kiriman", { aksi: "konfirmasi_tidak_terkirim" });
+              }
+            }}>
+              Konfirmasi gagal dan kirim lagi
+            </Tombol>
+          )}
+          {!adaNota && (
+            <Tombol ragam="bahaya" disabled={sibuk} className="w-full" onClick={() => {
+              if (window.confirm("Batalkan pesanan dan lepaskan stok? Periksa juga dana masuk.")) {
+                lakukan("tangani-kiriman", { aksi: "batalkan" });
+              }
+            }}>
+              Batalkan pesanan
+            </Tombol>
+          )}
+        </div>
+      )}
       {pesanan.status === "menunggu" && !menolak && (
         <div className="grid grid-cols-[1fr_2fr] gap-3">
           <Tombol ragam="bahaya" disabled={sibuk} onClick={() => setMenolak(true)}>
@@ -90,12 +113,12 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
           {pesanan.cara_terima === "antar" ? "Sudah diantar" : "Sudah diambil"}
         </Tombol>
       )}
-      {pesanan.status === "selesai" && (
+      {adaNota && !pesanan.gangguan_kiriman && (
         <Tombol ragam="garis" disabled={sibuk} onClick={() => lakukan("kirim-nota")} className="w-full">
           Kirim ulang nota
         </Tombol>
       )}
-      {diterima && (
+      {adaNota && (
         <TautanTombol ragam="garis" href={`/nota/${pesanan.token_nota}`} className="w-full">
           Lihat nota
         </TautanTombol>

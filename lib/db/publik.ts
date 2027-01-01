@@ -87,29 +87,40 @@ export async function percakapanSesi(tokoId: string, kanal: Pelanggan["kanal"], 
 
 const GANDA = "23505";
 
-export async function simpanPesanMasuk(pelangganId: string, isi: string, waMessageId?: string): Promise<boolean> {
-  const { error } = await dbServer()
-    .from("pesan")
-    .insert({
-      pelanggan_id: pelangganId,
-      arah: "masuk",
-      isi,
-      wa_message_id: waMessageId ?? null,
-      status_kirim: "diterima",
-    });
-  if (error?.code === GANDA) return false;
+export type SumberPesan = { id: string; waktu: string };
+export async function simpanPesanMasuk(
+  pelangganId: string, isi: string, sumber?: { id: string; waktu?: string; akun: string }, fotoMasuk = false,
+): Promise<SumberPesan | null> {
+  const db = dbServer();
+  const pelanggan = hasilWajib(await db.from("pelanggan").select("toko_id").eq("id", pelangganId)
+    .single<{ toko_id: string }>(), "Membaca toko pelanggan");
+  // Versi sebelumnya memakai wa_message_id untuk kedua kanal. Jangan balas ulang saat polling pertama.
+  if (sumber) {
+    const lama = await db.from("pesan").select("id")
+      .match({ toko_id: pelanggan.toko_id, pelanggan_id: pelangganId, arah: "masuk", wa_message_id: sumber.id })
+      .maybeSingle();
+    if (lama.error) throw new Error("Pemeriksaan pesan lama gagal");
+    if (lama.data) return null;
+  }
+  const { data, error } = await db.from("pesan").insert({
+    toko_id: pelanggan.toko_id, pelanggan_id: pelangganId, arah: "masuk", isi,
+    id_pesan_kanal: sumber?.id, waktu_kanal: sumber?.waktu, akun_kanal: sumber?.akun,
+    status_kirim: "diterima", foto_masuk: fotoMasuk,
+  }).select("id,waktu_kanal,diterima_pada").single<{ id: string; waktu_kanal: string | null; diterima_pada: string }>();
+  if (error?.code === GANDA) return null;
   if (error) throw new Error(`Menyimpan pesan: ${error.message}`);
-  return true;
+  return { id: data.id, waktu: data.waktu_kanal ?? data.diterima_pada };
 }
 
 export type Nota = Pesanan & { item: PesananItem[]; toko: Pick<Toko, "nama" | "slug" | "alamat" | "jam_buka" | "warna"> };
 
 export async function bacaNota(token: string): Promise<Nota | null> {
+  if (!hasilWajib<boolean>(await dbServer().rpc("nota_sah_v2", { p_token: token }), "Memeriksa nota")) return null;
   const { data, error } = await dbServer()
     .from("pesanan")
     .select("*, item:pesanan_item!pesanan_item_pesanan_id_fkey(*), toko!inner(nama, slug, alamat, jam_buka, warna)")
     .eq("token_nota", token)
-    .in("status", ["disetujui", "selesai"])
+    .eq("status", "selesai")
     .maybeSingle<Nota>();
   if (error) throw new Error(`Membaca nota: ${error.message}`);
   return data;

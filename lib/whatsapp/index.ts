@@ -3,7 +3,7 @@ import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
 import { kirimInstagram } from "@/lib/instagram";
 import type { Pelanggan, Toko } from "@/lib/tipe";
-import { tulisKedaluwarsa, tulisNota, tulisPenolakan, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan";
+import { tulisKedaluwarsa, tulisPenolakan, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan";
 
 const ALAMAT_API = "https://graph.facebook.com/v27.0";
 const BATAS_WAKTU_MS = 10_000;
@@ -31,7 +31,7 @@ async function kirimWhatsApp({ id_kanal, toko }: PelangganBertoko, isi: string, 
   return hasil.messages[0].id;
 }
 
-function kirimKeKanal(pelanggan: PelangganBertoko, isi: string, fotoUrl?: string): Promise<string | null> {
+export function kirimKeKanal(pelanggan: PelangganBertoko, isi: string, fotoUrl?: string): Promise<string | null> {
   if (pelanggan.kanal === "whatsapp") return kirimWhatsApp(pelanggan, isi, fotoUrl);
   if (pelanggan.kanal !== "instagram") return Promise.resolve(null);
   if (!pelanggan.toko.ig_account_id) throw new Error("Instagram toko ini belum disambungkan");
@@ -49,7 +49,7 @@ export async function kirimPesan({ pelangganId, isi, fotoUrl }: PesanKeluar): Pr
   const catat = async (status_kirim: "terkirim" | "gagal", wa_message_id: string | null) => {
     const { error } = await db
       .from("pesan")
-      .insert({ pelanggan_id: pelangganId, arah: "keluar", isi, status_kirim, wa_message_id, foto_url: fotoUrl ?? null });
+      .insert({ toko_id: pelanggan.toko_id, pelanggan_id: pelangganId, arah: "keluar", isi, status_kirim, wa_message_id, foto_url: fotoUrl ?? null });
     if (error) throw new Error(`Menyimpan pesan keluar: ${error.message}`);
   };
   let idPesanKanal: string | null;
@@ -71,15 +71,6 @@ async function bacaPesanan(pesananId: string): Promise<PesananUntukPesan> {
       .maybeSingle<PesananUntukPesan>(),
     "Membaca pesanan",
   );
-}
-
-export async function kirimNota(pesananId: string): Promise<void> {
-  const appUrl = process.env.APP_URL?.trim().replace(/\/$/, "");
-  if (!appUrl) throw new Error("APP_URL belum diisi");
-  const pesanan = await bacaPesanan(pesananId);
-  await kirimPesan({ pelangganId: pesanan.pelanggan_id, isi: tulisNota(pesanan, appUrl) });
-  const { error } = await dbServer().from("pesanan").update({ nota_terkirim: true }).eq("id", pesananId);
-  if (error) throw new Error(`Menandai nota: ${error.message}`);
 }
 
 export async function kirimPenolakan(pesananId: string): Promise<void> {

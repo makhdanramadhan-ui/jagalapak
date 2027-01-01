@@ -329,6 +329,7 @@ export type PesananTerjadwal = Pick<
 };
 
 export type PesananDetail = Pesanan & {
+  gangguan_kiriman?: string;
   pelanggan: Pelanggan;
   item: PesananItem[];
   bukti: (Pick<BuktiBayar, "id" | "status" | "temuan" | "dibuat_pada"> & {

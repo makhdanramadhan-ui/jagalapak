@@ -9,7 +9,7 @@ export async function catatPesanInstagram(toko: Toko, akunToko: string): Promise
   const pesan = await ambilPesanInstagram(akunToko, new Date(Date.now() - JENDELA_BALAS_MS));
   const balasan: LanjutkanBalasan[] = [];
   for (const p of pesan) {
-    const lanjutkan = await catatPesanMasuk(toko.id, "instagram", p);
+    const lanjutkan = await catatPesanMasuk(toko.id, "instagram", p, akunToko);
     if (lanjutkan) balasan.push(lanjutkan);
   }
   return balasan;

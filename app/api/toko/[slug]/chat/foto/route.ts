@@ -11,8 +11,8 @@ export function POST(request: Request, { params }: RouteContext<"/api/toko/[slug
     const isian = await request.formData().catch(() => null);
     const gambar = await bacaGambarMasuk(isian?.get("foto"));
     const { id, toko_id, kanal, id_kanal } = await mulaiChat((await params).slug, request);
-    await simpanPesanMasuk(id, PESAN_FOTO);
-    await jawabFoto(id, gambar);
+    const sumber = await simpanPesanMasuk(id, PESAN_FOTO, undefined, true);
+    if (sumber) await jawabFoto(id, gambar, sumber);
     return percakapanSesi(toko_id, kanal, id_kanal);
   });
 }

@@ -11,5 +11,5 @@ export async function catatPesanWhatsApp(pesan: PesanWhatsApp): Promise<Lanjutka
     .eq("status", "aktif")
     .maybeSingle<{ id: string }>();
   if (error) throw new Error(`Mencari toko WhatsApp: ${error.message}`);
-  return toko && catatPesanMasuk(toko.id, "whatsapp", pesan);
+  return toko && catatPesanMasuk(toko.id, "whatsapp", pesan, pesan.phoneNumberId);
 }

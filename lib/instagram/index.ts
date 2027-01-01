@@ -24,16 +24,23 @@ export async function ambilPesanInstagram(akunToko: string, sejak: Date): Promis
 }
 
 export async function kirimInstagram(akunToko: string, penerima: string, isi: string, fotoUrl?: string): Promise<string> {
+  let sebagian = false;
   if (fotoUrl) {
     const attachment = { type: "image", payload: { url: fotoUrl } };
     await panggil(`${akunToko}/messages`, { recipient: { id: penerima }, message: { attachment } });
+    sebagian = true;
   }
   let id = "";
   for (const text of potongPesan(isi)) {
-    const hasil = (await panggil(`${akunToko}/messages`, { recipient: { id: penerima }, message: { text } })) as {
-      message_id: string;
-    };
-    id = hasil.message_id;
+    try {
+      const hasil = await panggil(`${akunToko}/messages`, { recipient: { id: penerima }, message: { text } });
+      id = (hasil as { message_id: string }).message_id;
+      if (!id) throw new Error("Konfirmasi Instagram tidak lengkap");
+      sebagian = true;
+    } catch (galat) {
+      if (sebagian) throw new Error("Pesan Instagram baru terkirim sebagian");
+      throw galat;
+    }
   }
   return id;
 }
