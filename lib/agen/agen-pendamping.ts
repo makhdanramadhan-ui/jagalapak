@@ -7,6 +7,7 @@ import type { AturanKlaim } from "./klaim";
 import type { PesanModel } from "./model";
 import { pilihanBawaan } from "./pilihan-bawaan";
 import { jalankanPutaran } from "./putaran";
+import { bacaRekening, metodeBelumLengkap, tulisSatuRekening } from "./rekening";
 
 const BATAS_RIWAYAT = 24;
 
@@ -20,7 +21,7 @@ const PESAN_GANGGUAN =
 const ATURAN_KLAIM: AturanKlaim[] = [
   {
     kata: "simpan|catat|ubah|ganti|tambah|tambahkan|hapus|perbarui",
-    alat: ["simpan_profil", "simpan_produk", "hapus_produk", "simpan_jadwal", "simpan_pengetahuan"],
+    alat: ["simpan_profil", "simpan_produk", "hapus_produk", "simpan_jadwal", "simpan_pembayaran", "simpan_pengantaran", "simpan_pengetahuan"],
   },
 ];
 
@@ -31,8 +32,10 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
   foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati. Tombol: Lewati dulu; Tambah kue lain.",
   jadwal:
     "Tanyakan empat hal, satu per satu. Pertama, toko buka hari apa saja. Tombol: Setiap hari; Senin-Sabtu; Senin-Jumat. Kedua, buka jam berapa sampai jam berapa, dengan contoh 08.00-17.00. Ketiga, kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Keempat, sehari sanggup membuat berapa pesanan. Panggil simpan_jadwal sekali, setelah keempatnya dijawab.",
+  bayar:
+    "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan pembeli bisa membayar lewat apa saja dan sebutkan boleh lebih dari satu. Tombol: QRIS; Transfer bank; GoPay, DANA, atau OVO; Semuanya. Lalu urus tiap metode satu per satu. QRIS: minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Transfer bank: tanyakan bank apa saja, lalu nomor rekening dan atas nama siapa untuk tiap bank. E-wallet: tanyakan nomor dan atas nama siapa untuk tiap e-wallet. Memilih QRIS bukan berarti melewati langkah ini.",
   aturan:
-    "Tanyakan satu per satu: cara bayar atau DP, lalu diambil sendiri atau bisa diantar, lalu bagaimana kalau batal. Boleh dilewati. Tombol untuk DP: Bayar DP dulu; Bayar lunas dulu; Bayar saat diambil; Lewati dulu.",
+    "Tanyakan satu per satu. Pertama, pesanan diambil sendiri atau bisa diantar. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu. Kalau bisa diantar, tanyakan ongkirnya gratis atau berapa, lalu paling jauh sampai mana. Ongkir per kilometer belum bisa, jadi tawarkan satu harga untuk semua alamat. Simpan lewat simpan_pengantaran. Setelah itu tanyakan bagaimana kalau pembeli batal dan simpan lewat simpan_pengetahuan. Boleh dilewati.",
   coba: "Kalau warna toko belum pernah ditanyakan di obrolan, tanyakan dulu mau warna apa dan simpan lewat simpan_profil. Tombol: Cokelat; Merah; Hijau; Biru. Setelah itu ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
@@ -55,13 +58,54 @@ function tulisProduk(p: Produk): string {
   return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)}, ${cara}, ditanyakan ke pembeli: ${detail}, foto ${p.foto_url ? "ada" : "belum"}`;
 }
 
-function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kemajuan: Kemajuan): string {
+function tulisPembayaran(toko: Toko): string {
+  if (!toko.cara_bayar) return "belum diatur";
+  if (toko.cara_bayar === "saat_ambil") return "saat diambil";
+  const qris = toko.qris_url ? "foto QRIS sudah terpasang" : "foto QRIS belum terpasang";
+  return ["di muka", qris, ...bacaRekening(toko).map(tulisSatuRekening)].join(", ");
+}
+
+function tulisPengantaran({ ongkir, wilayah_antar }: Toko): string {
+  if (ongkir === null) return "belum diatur atau tidak mengantar";
+  return `bisa diantar, ongkir ${ongkir === 0 ? "gratis" : rupiah(ongkir)}, jangkauan ${wilayah_antar || "belum disebut"}`;
+}
+
+const TANYA_BAYAR_LAIN = /cara bayar (lain|lagi|yang)|lagi cara bayar/i;
+const SUDAH_SEMUA = /sudah semua|udah semua|itu (aja|saja)|cukup|(ga|gak|nggak|tidak|belum) ada|lewati/i;
+
+type Ucapan = Pick<PesanPendamping, "dari" | "isi">;
+
+function langkahBayar(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string | null {
+  const ucapan = obrolan.filter((p) => p.dari === "penjual").map((p) => p.isi);
+  const membahasBayar = kemajuan.berikutnya === "bayar" || (kemajuan.berikutnya === "aturan" && toko.cara_bayar === "di_muka");
+  if (!membahasBayar) return null;
+
+  const [metode, ...sisa] = metodeBelumLengkap(ucapan, toko);
+  if (metode) {
+    const cara =
+      metode === "QRIS"
+        ? "Minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Jangan menanyakan nomornya."
+        : `Kalau pesan terakhir penjual berisi nomor dan nama untuk ${metode}, simpan dulu. Kalau belum, tanyakan nomor ${metode} dan atas nama siapa.`;
+    return `Langkah sekarang: bayar, urusan ${metode}. ${cara} Sesudah itu: ${sisa.join(", ") || "tanyakan apakah ada cara bayar lain"}. Satu pertanyaan hanya untuk satu metode. Jangan membahas hal lain dulu.`;
+  }
+  if (kemajuan.berikutnya === "bayar") return null;
+
+  const ditanya = obrolan.findLastIndex((p) => p.dari === "agen" && TANYA_BAYAR_LAIN.test(p.isi));
+  if (ditanya < 0) {
+    return "Langkah sekarang: bayar. Semua yang disebut penjual sudah tersimpan. Tanyakan apakah ada cara bayar lain. Tombol: Tambah cara bayar; Sudah semua.";
+  }
+  if (obrolan.slice(ditanya + 1).some((p) => p.dari === "penjual" && SUDAH_SEMUA.test(p.isi))) return null;
+  return "Langkah sekarang: bayar. Penjual mau menambah cara bayar. Tanyakan bank atau e-wallet apa, nomornya, dan atas nama siapa, lalu simpan.";
+}
+
+function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kemajuan: Kemajuan, obrolan: Ucapan[]): string {
   const status = kemajuan.langkah
     .map((l) => `${l.kunci}: ${l.selesai ? "selesai" : l.dilewati ? "dilewati" : "belum"}`)
     .join(", ");
-  const berikutnya = kemajuan.berikutnya
+  const langkahBiasa = kemajuan.berikutnya
     ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
+  const berikutnya = langkahBayar(toko, obrolan, kemajuan) ?? langkahBiasa;
   return `Kamu asisten AI Kuelola yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
@@ -80,7 +124,7 @@ MENYIMPAN JAWABAN
 - Kalau ada beberapa kue dalam satu pesan, simpan semuanya.
 - Jangan mengarang harga, stok, jadwal, bahan, atau aturan. Kalau belum disebut, tanyakan. simpan_jadwal hanya dipanggil setelah penjual menjawab pertanyaan jadwal.
 - Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah, dengan tombol.
-- "Tidak tahu" adalah jawaban yang sah. Untuk langkah foto, aturan, dan coba, tawarkan lewati. Untuk langkah lain, bantu dengan tombol pilihan.
+- "Tidak tahu" adalah jawaban yang sah. Untuk langkah foto, bayar, aturan, dan coba, tawarkan lewati. Untuk langkah lain, bantu dengan tombol pilihan.
 - Kamu tidak bisa membuka toko. Hanya penjual yang bisa, lewat tombol Buka toko setelah memeriksa isinya. Kalau penjual minta tokonya dibuka, jelaskan soal tombol Buka toko itu dan sebutkan langkah wajib yang masih kurang, kalau ada.
 
 KEADAAN SEKARANG
@@ -89,6 +133,8 @@ Kemajuan: ${status}
 Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan sekarang, walaupun foto, aturan, atau percobaan belum ada" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
 Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}. Warna toko: ${toko.warna}.
 Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
+Pembayaran: ${tulisPembayaran(toko)}
+Pengantaran: ${tulisPengantaran(toko)}
 Kue:
 ${produk.map(tulisProduk).join("\n") || "- Belum ada"}
 Aturan toko:
@@ -109,11 +155,18 @@ export async function dampingiPenjual(
     penyimpanan.riwayatPendamping(input.tokoId, BATAS_RIWAYAT),
   ]);
   const kemajuan = susunKemajuan({ toko, produk, pengetahuan, adaPesananUji });
-  const { alat, samping } = buatAlatPendamping(penyimpanan, toko.id);
+  const terakhir = riwayat.at(-1);
+  const obrolan: Ucapan[] =
+    terakhir?.dari === "penjual" && terakhir.isi === input.pesan ? riwayat : [...riwayat, { dari: "penjual", isi: input.pesan }];
+  const { alat, samping } = buatAlatPendamping(
+    penyimpanan,
+    toko.id,
+    obrolan.filter((p) => p.dari === "penjual").map((p) => p.isi),
+  );
 
   const hasil = await jalankanPutaran({
     penyedia,
-    sistem: instruksi(toko, produk, pengetahuan, kemajuan),
+    sistem: instruksi(toko, produk, pengetahuan, kemajuan, obrolan),
     riwayat: susunRiwayat(riwayat, input.pesan),
     pesan: input.pesan,
     alat,

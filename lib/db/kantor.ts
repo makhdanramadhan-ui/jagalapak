@@ -5,7 +5,7 @@ import type { Toko } from "@/lib/tipe";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
 import { daftarPercakapan } from "./percakapan";
-import { selesaikanPesanan, setujuiPesanan, tolakPesanan } from "./pesanan";
+import { selesaikanPesanan, setujuiPesanan, tandaiUangBelumMasuk, tolakPesanan } from "./pesanan";
 import { ringkasanPenjualan } from "./penjualan";
 import { buatProduk, daftarProduk, ubahProduk } from "./produk";
 import {
@@ -18,7 +18,8 @@ import {
   ubahToko,
 } from "./toko";
 
-const BATAS_PESANAN = 40;
+const BATAS_AKTIF = 200;
+const BATAS_LEWAT = 15;
 
 async function untukAgen<T>(kerja: Promise<T>): Promise<T> {
   try {
@@ -29,18 +30,28 @@ async function untukAgen<T>(kerja: Promise<T>): Promise<T> {
 }
 
 async function pesananTerkini(tokoId: string): Promise<PesananToko[]> {
-  return hasilWajib<PesananToko[]>(
-    await dbServer()
+  const kueri = () =>
+    dbServer()
       .from("pesanan")
-      .select("*, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail)")
+      .select("*, pelanggan!inner(nama), item:pesanan_item(nama_produk, jumlah, detail), bukti:bukti_bayar(status, temuan)")
       .eq("toko_id", tokoId)
-      .neq("status", "draf")
-      .neq("pelanggan.kanal", "uji")
-      .order("dibuat_pada", { ascending: false })
-      .limit(BATAS_PESANAN)
+      .neq("pelanggan.kanal", "uji");
+  const [aktif, lewat] = await Promise.all([
+    kueri()
+      .in("status", ["menunggu", "disetujui"])
+      .order("tanggal_ambil")
+      .limit(BATAS_AKTIF)
       .overrideTypes<PesananToko[], { merge: false }>(),
-    "Membaca pesanan toko",
-  );
+    kueri()
+      .in("status", ["selesai", "ditolak", "dibatalkan"])
+      .order("dibuat_pada", { ascending: false })
+      .limit(BATAS_LEWAT)
+      .overrideTypes<PesananToko[], { merge: false }>(),
+  ]);
+  return [
+    ...hasilWajib<PesananToko[]>(aktif, "Membaca pesanan aktif"),
+    ...hasilWajib<PesananToko[]>(lewat, "Membaca pesanan lama"),
+  ];
 }
 
 async function tokoTerbaru(id: string): Promise<Toko> {
@@ -66,6 +77,7 @@ export function kantorToko(tokoId: string): Kantor {
     bukaTanggal: (tanggal) => untukAgen(hapusTanggalTutup(tokoId, tanggal)),
     terima: (id) => untukAgen(setujuiPesanan(tokoId, id)),
     tolak: (id, alasan) => untukAgen(tolakPesanan(tokoId, id, alasan)),
+    uangBelumMasuk: (id) => untukAgen(tandaiUangBelumMasuk(tokoId, id)),
     selesaikan: (id) => untukAgen(selesaikanPesanan(tokoId, id)),
   };
 }

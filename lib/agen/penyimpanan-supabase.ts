@@ -3,8 +3,9 @@ import { createClient } from "@supabase/supabase-js";
 import type { Pelanggan, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
+import { stokTersedia, type StokDitahan } from "./stok";
 
-const PESANAN_BERISI = "*, item:pesanan_item(*)";
+const PESANAN_BERISI = "*, item:pesanan_item(*), bukti:bukti_bayar(status)";
 
 type Jawaban<T> = { data: T | null; error: { message: string } | null };
 
@@ -55,10 +56,11 @@ export function penyimpananSupabase(): Penyimpanan {
     },
 
     async produkAktif(tokoId) {
-      return wajib(
-        await db.from("produk").select("*").eq("toko_id", tokoId).eq("aktif", true).order("nama").returns<Produk[]>(),
-        "Membaca produk",
-      );
+      const [produk, ditahan] = await Promise.all([
+        db.from("produk").select("*").eq("toko_id", tokoId).eq("aktif", true).order("nama").returns<Produk[]>(),
+        db.rpc("stok_ditahan", { p_toko_id: tokoId }),
+      ]);
+      return stokTersedia(wajib(produk, "Membaca produk"), wajib<StokDitahan>(ditahan, "Membaca stok yang ditahan"));
     },
 
     async daftarPengetahuan(tokoId) {

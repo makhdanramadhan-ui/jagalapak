@@ -1,7 +1,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 
 const KOTAK =
-  "w-full rounded-xl border border-garis-tegas bg-putih px-4 text-base text-tinta placeholder:text-redup focus:border-beri focus:outline-2 focus:outline-offset-0 focus:outline-beri";
+  "w-full rounded-xl border border-garis-tegas bg-putih px-4 text-base text-tinta placeholder:text-redup focus:border-toko focus:outline-2 focus:outline-offset-0 focus:outline-toko";
 
 type Berlabel = { label: string; akhir?: ReactNode };
 
@@ -32,6 +32,18 @@ export function IsianPanjang({ label, className = "", ...sisa }: ComponentProps<
   );
 }
 
+export function IsianPilih({ label, className = "", ...sisa }: ComponentProps<"select"> & Berlabel) {
+  const id = useId();
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-2 block font-medium">
+        {label}
+      </label>
+      <select id={id} className={`${KOTAK} min-h-12`} {...sisa} />
+    </div>
+  );
+}
+
 type Opsi<T extends string> = { nilai: T; teks: string };
 
 export function PilihSatu<T extends string>({
@@ -54,7 +66,7 @@ export function PilihSatu<T extends string>({
         {opsi.map((o) => (
           <label
             key={o.nilai}
-            className="flex min-h-12 cursor-pointer items-center rounded-full border border-garis-tegas bg-putih px-5 has-checked:border-beri has-checked:bg-beri has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-beri"
+            className="flex min-h-12 cursor-pointer items-center rounded-full border border-garis-tegas bg-putih px-5 has-checked:border-toko has-checked:bg-toko has-checked:font-semibold has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-toko"
           >
             <input
               type="radio"

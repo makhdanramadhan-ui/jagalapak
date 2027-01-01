@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { ajukanLangsung, GalatAlat } from "@/lib/agen";
+import { jamSah } from "@/lib/agen/jam";
 import { GalatApi } from "@/lib/db/galat";
 import { simpanPesanMasuk } from "@/lib/db/publik";
 import { bacaBody, jawab } from "@/lib/db/respons";
 import { mulaiChat } from "@/lib/db/sesi-chat";
-import { kirimPesan } from "@/lib/whatsapp";
+import { sampaikan } from "@/lib/pesan-masuk";
 
 const teks = z.string().trim().min(1).max(200);
 const skema = z.object({
@@ -19,10 +20,13 @@ const skema = z.object({
     .min(1)
     .max(30),
   tanggal_ambil: z.iso.date(),
+  jam_ambil: z.string().refine(jamSah),
+  cara_terima: z.enum(["ambil", "antar"]),
+  alamat_antar: z.string().trim().min(1).max(300).optional(),
   catatan: z.string().trim().max(500).optional(),
 });
 
-const JELAS_UNTUK_PEMBELI = ["stok_kurang", "tanggal_terlalu_dekat", "tanggal_tutup", "tanggal_penuh"];
+const JELAS_UNTUK_PEMBELI = ["stok_kurang", "tanggal_terlalu_dekat", "tanggal_tutup", "tanggal_penuh", "jam_tidak_bisa"];
 
 function galatUntukPembeli(galat: unknown): unknown {
   if (!(galat instanceof GalatAlat)) return galat;
@@ -34,11 +38,11 @@ export function POST(request: Request, { params }: RouteContext<"/api/toko/[slug
   return jawab(async () => {
     const masukan = await bacaBody(request, skema);
     const { id: pelangganId } = await mulaiChat((await params).slug, request);
-    const { ringkasan, balasan } = await ajukanLangsung({ ...masukan, pelangganId }).catch((galat: unknown) => {
+    const { ringkasan, ...hasil } = await ajukanLangsung({ ...masukan, pelangganId }).catch((galat: unknown) => {
       throw galatUntukPembeli(galat);
     });
     await simpanPesanMasuk(pelangganId, ringkasan);
-    if (balasan) await kirimPesan({ pelangganId, isi: balasan });
+    await sampaikan(pelangganId, hasil);
     return { diajukan: true };
   });
 }

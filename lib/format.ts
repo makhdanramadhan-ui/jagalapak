@@ -23,6 +23,14 @@ export function tanggalPendek(tanggal: string): string {
   });
 }
 
+export function tulisJam(jam: string): string {
+  return `${jam.slice(0, 5).replace(":", ".")} WIB`;
+}
+
+export function waktuTerima({ tanggal_ambil, jam_ambil }: { tanggal_ambil: string; jam_ambil: string | null }): string {
+  return [tanggalPanjang(tanggal_ambil), ...(jam_ambil ? [tulisJam(jam_ambil)] : [])].join(", ");
+}
+
 export function jam(waktu: string): string {
   return new Date(waktu).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: WIB });
 }

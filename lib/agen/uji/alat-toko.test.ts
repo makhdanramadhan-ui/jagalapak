@@ -4,6 +4,7 @@ import { hariDari } from "../hari-buka";
 import { isiMemori, pelangganContoh, penyimpananMemori, pesananContoh, produkContoh, tokoContoh, type IsiMemori } from "./penyimpanan-memori";
 
 const HARI_INI = "2027-01-04";
+const TERIMA = { jam_ambil: "10:00", cara_terima: "ambil" };
 const brownies = produkContoh({ id: "brownies" });
 const ultah = produkContoh({
   id: "ultah",
@@ -27,6 +28,7 @@ function siapkan(ubah: Partial<IsiMemori> = {}) {
       toko: isi.toko,
       pelanggan: isi.pelanggan[0],
       hariIni: HARI_INI,
+      jamSekarang: "09:00",
     });
     const panggil = (nama: string, masukan: Record<string, unknown>) => {
       const hari = Object.fromEntries(
@@ -34,7 +36,7 @@ function siapkan(ubah: Partial<IsiMemori> = {}) {
           .filter(([kunci]) => typeof masukan[kunci] === "string")
           .map(([kunci, nama]) => [nama, hariDari(String(masukan[kunci]))]),
       );
-      return alat.find((a) => a.nama === nama)!.jalankan({ ...hari, ...masukan });
+      return alat.find((a) => a.nama === nama)!.jalankan({ ...hari, ...(nama === "simpan_draf" && TERIMA), ...masukan });
     };
     return { panggil, samping, nama: alat.map((a) => a.nama) };
   };
@@ -97,6 +99,49 @@ describe("simpan_draf", () => {
     await expect(
       sesi().panggil("simpan_draf", { item: [{ produk_id: "brownies", jumlah }], tanggal_ambil: HARI_INI }),
     ).rejects.toThrow();
+  });
+});
+
+describe("jam dan pengantaran", () => {
+  const draf = { item: [{ produk_id: "brownies", jumlah: 1 }], tanggal_ambil: HARI_INI };
+  const alamat = { cara_terima: "antar", alamat_antar: "Jalan Mawar 3" };
+
+  it.each([
+    ["sebelum buka", { jam_ambil: "07:30" }],
+    ["setelah tutup", { jam_ambil: "17:01" }],
+    ["sudah lewat hari ini", { jam_ambil: "09:00" }],
+  ])("menolak jam %s", async (_, jam) => {
+    const { isi, sesi } = siapkan();
+    await expect(sesi().panggil("simpan_draf", { ...draf, ...jam })).rejects.toMatchObject({ code: "jam_tidak_bisa" });
+    expect(isi.pesanan).toHaveLength(0);
+  });
+
+  it("menambahkan ongkir toko ke total dan menyimpan alamatnya", async () => {
+    const { isi, sesi } = siapkan({ toko: tokoContoh({ ongkir: 10_000 }) });
+    await sesi().panggil("simpan_draf", { ...draf, ...alamat, jam_ambil: "17:00" });
+    expect(isi.pesanan[0]).toMatchObject({ total: 60_000, ongkir: 10_000, jam_ambil: "17:00", alamat_antar: "Jalan Mawar 3" });
+  });
+
+  it("menolak antar tanpa alamat atau dari toko yang tidak mengantar", async () => {
+    await expect(siapkan().sesi().panggil("simpan_draf", { ...draf, ...alamat })).rejects.toThrow("tidak mengantar");
+    const { sesi } = siapkan({ toko: tokoContoh({ ongkir: 0 }) });
+    await expect(sesi().panggil("simpan_draf", { ...draf, cara_terima: "antar" })).rejects.toThrow("alamat");
+  });
+
+  it("meminta persetujuan lagi setelah jamnya diganti", async () => {
+    const { isi, sesi } = siapkan();
+    await sesi().panggil("simpan_draf", draf);
+    const ganti = sesi();
+    await ganti.panggil("simpan_draf", { ...draf, jam_ambil: "13:00" });
+    await expect(ganti.panggil("ajukan_pesanan", { pesanan_id: isi.pesanan[0].id })).rejects.toMatchObject({
+      code: "status_tidak_sesuai",
+    });
+  });
+
+  it("tidak mengajukan draf lama yang belum punya jam", async () => {
+    const lama = pesananContoh({ jam_ambil: null, item: [] });
+    const { sesi } = siapkan({ pesanan: [lama] });
+    await expect(sesi().panggil("ajukan_pesanan", { pesanan_id: lama.id })).rejects.toThrow("jamnya");
   });
 });
 
@@ -201,6 +246,7 @@ it("hanya menyediakan alat yang ada di kontrak", () => {
     "cek_tanggal",
     "simpan_draf",
     "ajukan_pesanan",
+    "kirim_tagihan",
     "batalkan_pesanan",
     "teruskan_ke_pemilik",
   ]);

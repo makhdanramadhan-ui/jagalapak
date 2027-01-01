@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { pesanLangsung } from "../pesan-langsung";
-import { isiMemori, penyimpananMemori, produkContoh } from "./penyimpanan-memori";
+import { isiMemori, penyimpananMemori, produkContoh, tokoContoh } from "./penyimpanan-memori";
 
 const SEKARANG = new Date("2027-01-04T10:00:00+07:00");
 
-function siapkan() {
+function siapkan(toko = tokoContoh()) {
   const isi = isiMemori({
+    toko,
     produk: [
       produkContoh({ id: "brownies", nama: "Brownies", harga: 55_000, stok: 3 }),
       produkContoh({ id: "ultah", nama: "Kue Ulang Tahun", harga: 150_000, cara_jual: "preorder", detail_wajib: ["rasa"] }),
@@ -18,6 +19,8 @@ function siapkan() {
         pelangganId: isi.pelanggan[0].id,
         item: item.map((i) => ({ detail: [], ...i })),
         tanggal_ambil: "2027-01-12",
+        jam_ambil: "13:00",
+        cara_terima: "ambil",
       },
     );
   return { isi, pesan };
@@ -33,7 +36,16 @@ describe("pesanLangsung", () => {
     expect(isi.pesanan).toHaveLength(1);
     expect(isi.pesanan[0]).toMatchObject({ status: "menunggu", total: 260_000 });
     expect(hasil.balasan).toContain("Rp260.000");
+    expect(hasil.ringkasan).toContain("Diambil: Selasa, 12 Januari 2027, 13.00 WIB");
     expect(hasil.ringkasan).toContain("1x Kue Ulang Tahun (rasa: cokelat)");
+  });
+
+  it("mengirim QRIS dan total kalau toko meminta bayar di muka, tanpa mengabari owner dulu", async () => {
+    const { pesan } = siapkan(tokoContoh({ cara_bayar: "di_muka", qris_url: "https://uji/qris.png", nama_penerima: "Rani" }));
+    const hasil = await pesan([{ produk_id: "brownies", jumlah: 1 }]);
+    expect(hasil).toMatchObject({ fotoUrl: "https://uji/qris.png" });
+    expect(hasil.kejadian).toBeUndefined();
+    expect(hasil.balasan).toContain("Rp55.000");
   });
 
   it("menolak stok kurang dan detail kosong tanpa mengajukan pesanan", async () => {

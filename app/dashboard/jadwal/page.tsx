@@ -4,12 +4,13 @@ import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
-import { LabelStatus } from "@/components/label-status";
+import { LabelStatus, LabelTerima } from "@/components/label-status";
+import { SaringTerima, saringTerima, type SaringanTerima } from "@/components/saring-terima";
 import { Gagal, Kosong, PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { tutupMingguan } from "@/lib/agen/hari-buka";
 import { hariIniWib, tambahHari } from "@/lib/agen/tanggal";
-import { tanggalPanjang } from "@/lib/format";
+import { tanggalPanjang, tulisJam } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
@@ -80,6 +81,13 @@ function KartuPesanan({ pesanan }: { pesanan: PesananTerjadwal }) {
         href={`/dashboard/pesanan/${pesanan.id}`}
         className="block space-y-2 rounded-3xl bg-putih p-5 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]"
       >
+        <p className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-serif text-2xl text-beri lining-nums tabular-nums">
+            {pesanan.jam_ambil ? tulisJam(pesanan.jam_ambil) : "Tanpa jam"}
+          </span>
+          <LabelTerima cara={pesanan.cara_terima} />
+        </p>
+        {pesanan.alamat_antar && <p>{pesanan.alamat_antar}</p>}
         <p className="flex flex-wrap items-center gap-2">
           <span className="text-lg font-semibold">
             {pesanan.pelanggan.nama ? `${pesanan.pelanggan.nama} · ${pesanan.kode}` : pesanan.kode}
@@ -109,6 +117,7 @@ export default function HalamanJadwal() {
   const [dipilih, setDipilih] = useState(hariIni);
   const [bulan, setBulan] = useState(hariIni.slice(0, 7));
   const { sibuk, galat, jalankan } = useAksi();
+  const [cara, setCara] = useState<SaringanTerima>("semua");
   const hari = hariDalamBulan(bulan);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const tutup = useSWR("/api/tanggal-tutup", api<TanggalTutup[]>);
@@ -131,7 +140,9 @@ export default function HalamanJadwal() {
   }
 
   const kolomAwal = (new Date(hari[0]).getUTCDay() + 6) % 7;
-  const pesananHariItu = data?.filter((p) => p.tanggal_ambil === dipilih) ?? [];
+  const pesanan = saringTerima(data ?? [], cara);
+  const semuaHariItu = data?.filter((p) => p.tanggal_ambil === dipilih) ?? [];
+  const pesananHariItu = saringTerima(semuaHariItu, cara);
   const liburKhusus = (tanggal: string) => tutup.data?.some((t) => t.tanggal === tanggal) ?? false;
   const liburRutin = (tanggal: string) => tutupMingguan(tanggal, toko.data?.jam_buka ?? "");
   const tutupPada = (tanggal: string) => liburKhusus(tanggal) || liburRutin(tanggal);
@@ -169,6 +180,9 @@ export default function HalamanJadwal() {
         </div>
       </div>
 
+      <div className="mt-6">
+        <SaringTerima nilai={cara} onPilih={setCara} />
+      </div>
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[3fr_2fr]">
         <section aria-label="Kalender" className="rounded-3xl bg-putih p-3 sm:p-5">
           <div className="flex items-center justify-between">
@@ -192,7 +206,7 @@ export default function HalamanJadwal() {
               <li key={tanggal} style={i === 0 ? { gridColumnStart: kolomAwal + 1 } : undefined}>
                 <Hari
                   tanggal={tanggal}
-                  jumlah={data?.filter((p) => p.tanggal_ambil === tanggal).length ?? 0}
+                  jumlah={pesanan.filter((p) => p.tanggal_ambil === tanggal).length}
                   tutup={tutupPada(tanggal)}
                   hariIni={tanggal === hariIni}
                   dipilih={tanggal === dipilih}
@@ -222,7 +236,7 @@ export default function HalamanJadwal() {
             <h2 className="font-serif text-2xl">{tanggalPanjang(dipilih)}</h2>
             {kapasitas && !tutupPada(dipilih) && (
               <p className="mt-1 text-sm font-medium text-pandan">
-                Terisi {pesananHariItu.length} dari batas {kapasitas} pesanan harian
+                Terisi {semuaHariItu.length} dari batas {kapasitas} pesanan harian
               </p>
             )}
           </div>

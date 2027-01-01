@@ -7,8 +7,12 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [/sudah jadi.*(dibuat|dipesan)|(dibuat|dipesan).*sudah jadi/, ["Sudah jadi", "Dibuat setelah dipesan"]],
   [/warna/, ["Cokelat", "Merah", "Hijau", "Biru"]],
   [/kue (lain|lagi)/, ["Tambah kue lain", "Sudah semua"]],
+  [/(cara|metode) (bayar|pembayaran) (lain|lagi)/, ["Tambah cara bayar", "Sudah semua"]],
+  [/(cara|metode) (bayar|pembayaran) apa/, ["GoPay", "DANA", "OVO", "Sudah semua"]],
+  [/qris.*transfer|transfer.*qris|bayar.*lewat apa/, ["QRIS", "Transfer bank", "GoPay, DANA, atau OVO", "Semuanya"]],
+  [/ongkir|ongkos/, ["Gratis", "Rp10.000", "Rp15.000"]],
+  [/bayar/, ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"]],
   [/diantar|dikirim|diambil sendiri/, ["Diambil sendiri", "Bisa diantar", "Lewati dulu"]],
-  [/\b(dp|uang muka)\b/, ["Bayar DP dulu", "Bayar lunas dulu", "Bayar saat diambil", "Lewati dulu"]],
 ];
 
 export function pilihanBawaan(balasan: string): string[] {

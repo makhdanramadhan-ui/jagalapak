@@ -4,12 +4,13 @@ import { CalendarDays, ChevronDown, ClipboardList, MessageCircle, Search, X } fr
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
-import { LabelPercobaan, LabelStatus } from "@/components/label-status";
+import { LabelBayar, LabelPercobaan, LabelStatus, LabelTerima } from "@/components/label-status";
+import { SaringTerima, saringTerima, type SaringanTerima } from "@/components/saring-terima";
 import { Isian } from "@/components/ui/isian";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { hariIniWib, tambahHari } from "@/lib/agen/tanggal";
-import { rupiah, tanggalPanjang, waktuRingkas } from "@/lib/format";
+import { rupiah, tanggalPanjang, tulisJam, waktuRingkas } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
@@ -38,7 +39,7 @@ function LembarTanggal({ tanggal }: { tanggal: string }) {
   return (
     <time
       dateTime={tanggal}
-      aria-label={`Diambil ${tanggalPanjang(tanggal)}`}
+      aria-label={tanggalPanjang(tanggal)}
       className="w-16 shrink-0 overflow-hidden rounded-2xl bg-lembut text-center"
     >
       <span className="block bg-beri py-0.5 text-sm font-semibold text-white">{bagian({ month: "short" })}</span>
@@ -54,7 +55,15 @@ function LabelKanal({ kanal }: { kanal: Kanal }) {
   return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${gaya}`}>{teks}</span>;
 }
 
-function BarisPesanan({ pesanan, onTerima }: { pesanan: PesananRingkas; onTerima: () => Promise<unknown> }) {
+function BarisPesanan({
+  pesanan,
+  caraBayar,
+  onTerima,
+}: {
+  pesanan: PesananRingkas;
+  caraBayar: Toko["cara_bayar"] | undefined;
+  onTerima: () => Promise<unknown>;
+}) {
   const { sibuk, galat, jalankan } = useAksi();
   return (
     <li className="rounded-3xl bg-putih p-4 transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.45)]">
@@ -67,7 +76,12 @@ function BarisPesanan({ pesanan, onTerima }: { pesanan: PesananRingkas; onTerima
                 {pesanan.pelanggan.nama ? `${pesanan.pelanggan.nama} · ${pesanan.kode}` : pesanan.kode}
               </span>
               <LabelStatus status={pesanan.status} />
+              {caraBayar === "di_muka" && pesanan.status === "menunggu" && <LabelBayar bukti={pesanan.bukti} />}
               <LabelKanal kanal={pesanan.pelanggan.kanal} />
+            </p>
+            <p className="flex flex-wrap items-center gap-x-3">
+              <LabelTerima cara={pesanan.cara_terima} />
+              {pesanan.jam_ambil && <span className="tabular-nums">{tulisJam(pesanan.jam_ambil)}</span>}
             </p>
             <p className="text-redup">
               {pesanan.jumlah_item} kue, masuk {waktuRingkas(pesanan.dibuat_pada)}
@@ -75,7 +89,7 @@ function BarisPesanan({ pesanan, onTerima }: { pesanan: PesananRingkas; onTerima
             <p className="text-lg font-bold text-beri tabular-nums">{rupiah(pesanan.total)}</p>
           </div>
         </Link>
-        {pesanan.status === "menunggu" && (
+        {pesanan.status === "menunggu" && caraBayar === "saat_ambil" && !pesanan.bukti.length && (
           <div className="flex shrink-0 gap-2 sm:pl-2">
             <TautanTombol ragam="garis" href={`/dashboard/pesanan/${pesanan.id}`} className="flex-1 sm:flex-none">
               Detail
@@ -110,6 +124,7 @@ export default function HalamanPesanan() {
   const [pilihan, setPilihan] = useState(0);
   const [saringTanggal, setSaringTanggal] = useState<SaringTanggal>("semua");
   const [tanggal, setTanggal] = useState("");
+  const [cara, setCara] = useState<SaringanTerima>("semua");
   const [cari, setCari] = useState("");
 
   const toko = useSWR("/api/toko-saya", api<Toko>);
@@ -143,7 +158,7 @@ export default function HalamanPesanan() {
   const jumlahChat = chatPerlu.data?.length ?? 0;
 
   const kelompok = KELOMPOK[pilihan];
-  const cocokSemua = semua.filter(cocokFilter);
+  const cocokSemua = saringTerima(semua.filter(cocokFilter), cara);
   const tampil = cocokSemua.filter((p) => kelompok.status.includes(p.status));
 
   const chipTanggal: { kunci: SaringTanggal; teks: string }[] = [
@@ -182,6 +197,7 @@ export default function HalamanPesanan() {
             type="button"
             onClick={() => {
               setPilihan(0);
+              setCara("semua");
               setSaringTanggal("semua");
             }}
             className="flex items-center gap-4 rounded-3xl bg-putih p-4 text-left transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.4)]"
@@ -202,6 +218,7 @@ export default function HalamanPesanan() {
             type="button"
             onClick={() => {
               setPilihan(1);
+              setCara("semua");
               setSaringTanggal("hari_ini");
             }}
             className="flex items-center gap-4 rounded-3xl bg-putih p-4 text-left transition-shadow duration-200 hover:shadow-[0_10px_24px_-14px_rgb(59_23_32/0.4)]"
@@ -210,10 +227,10 @@ export default function HalamanPesanan() {
               <CalendarDays aria-hidden className="size-5" />
             </span>
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-redup">Diambil hari ini</span>
+              <span className="block text-sm font-medium text-redup">Jadwal hari ini</span>
               <span className="block text-2xl font-bold tabular-nums">{ambilHariIni.length} pesanan</span>
               <span className="block truncate text-sm text-redup">
-                {kueHariIni > 0 ? `Total ${kueHariIni} kue` : "Belum ada pengambilan"}
+                {kueHariIni > 0 ? `Total ${kueHariIni} kue` : "Belum ada pesanan"}
               </span>
             </span>
           </button>
@@ -237,6 +254,7 @@ export default function HalamanPesanan() {
       )}
 
       <div className="mt-6 space-y-3">
+        <SaringTerima nilai={cara} onPilih={setCara} />
         <div role="group" aria-label="Status pesanan" className="grid grid-cols-4 gap-1 rounded-full bg-putih p-1">
           {KELOMPOK.map(({ nama, status }, i) => {
             const jumlah = cocokSemua.filter((p) => status.includes(p.status)).length;
@@ -297,7 +315,7 @@ export default function HalamanPesanan() {
               }`}
             />
             <select
-              aria-label="Saring tanggal ambil"
+              aria-label="Saring tanggal"
               value={saringTanggal}
               onChange={(e) => {
                 const nilai = e.target.value as SaringTanggal;
@@ -325,7 +343,7 @@ export default function HalamanPesanan() {
 
         {saringTanggal === "pilih" && (
           <div className="flex items-end gap-3 pt-1">
-            <Isian label="Pilih tanggal ambil" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+            <Isian label="Pilih tanggal" type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
             {tanggal && (
               <Tombol
                 ragam="polos"
@@ -345,12 +363,12 @@ export default function HalamanPesanan() {
         {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
         {!error && !data && <Memuat />}
         {data && tampil.length === 0 && (
-          <Kosong>{kataKunci || saringTanggal !== "semua" ? "Tidak ada pesanan yang cocok" : kelompok.kosong}</Kosong>
+          <Kosong>{kataKunci || cara !== "semua" || saringTanggal !== "semua" ? "Tidak ada pesanan yang cocok" : kelompok.kosong}</Kosong>
         )}
         {tampil.length > 0 && (
           <ul className="space-y-3">
             {tampil.map((p) => (
-              <BarisPesanan key={p.id} pesanan={p} onTerima={() => mutate()} />
+              <BarisPesanan key={p.id} pesanan={p} caraBayar={toko.data?.cara_bayar} onTerima={() => mutate()} />
             ))}
           </ul>
         )}

@@ -1,15 +1,16 @@
-import type { Pengetahuan, Percakapan, Pesanan, PesananItem, Produk, Ringkasan, TanggalTutup, Toko } from "@/lib/tipe";
+import type { BuktiBayar, Pengetahuan, Percakapan, Pesanan, PesananItem, Produk, Ringkasan, TanggalTutup, Toko } from "@/lib/tipe";
 import type { IsiProduk } from "./penyimpanan";
 
 export type PesananToko = Pesanan & {
   pelanggan: { nama: string | null };
   item: Pick<PesananItem, "nama_produk" | "jumlah" | "detail">[];
+  bukti: Pick<BuktiBayar, "status" | "temuan">[];
 };
 
 export type PerubahanProfil = Partial<
   Pick<
     Toko,
-    "deskripsi" | "alamat" | "jam_buka" | "gaya_bahasa" | "warna" | "kapasitas_harian"
+    "deskripsi" | "alamat" | "jam_buka" | "gaya_bahasa" | "warna" | "kapasitas_harian" | "ongkir" | "wilayah_antar"
   > & { nama: string; minimal_hari_pesan: number }
 >;
 
@@ -31,5 +32,6 @@ export interface Kantor {
   bukaTanggal(tanggal: string): Promise<unknown>;
   terima(pesananId: string): Promise<unknown>;
   tolak(pesananId: string, alasan: string): Promise<unknown>;
+  uangBelumMasuk(pesananId: string): Promise<unknown>;
   selesaikan(pesananId: string): Promise<unknown>;
 }

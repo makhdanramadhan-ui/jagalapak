@@ -6,6 +6,7 @@ const GALAT = {
   tanggal_terlalu_dekat: { status: 409, message: "Tanggal ambilnya terlalu dekat atau sudah lewat." },
   tanggal_tutup: { status: 409, message: "Toko tutup di tanggal itu." },
   tanggal_penuh: { status: 409, message: "Pesanan di tanggal itu sudah penuh." },
+  jam_tidak_bisa: { status: 409, message: "Jam itu tidak bisa. Pilih jam lain." },
   status_tidak_sesuai: { status: 409, message: "Pesanan ini sudah diproses. Muat ulang halamannya." },
   persiapan_belum_lengkap: { status: 409, message: "Nama toko, kue, dan jadwal harus diisi dulu sebelum toko dibuka." },
   toko_sudah_aktif: { status: 409, message: "Toko sudah buka." },

@@ -8,6 +8,7 @@ import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
+import { bacaRekening, tulisSatuRekening } from "@/lib/agen/rekening";
 import { rupiah } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
@@ -34,6 +35,18 @@ function tulisJadwal({ minimal_hari_pesan, kapasitas_harian }: Toko): string {
       ? "Bisa dipesan untuk hari itu juga"
       : `Dipesan paling lambat ${minimal_hari_pesan} hari sebelumnya`;
   return kapasitas_harian ? `${jarak}, paling banyak ${kapasitas_harian} pesanan sehari` : jarak;
+}
+
+function barisBayar(toko: Toko): string[] {
+  if (!toko.cara_bayar) return ["Belum diisi"];
+  if (toko.cara_bayar === "saat_ambil") return ["Dibayar saat kue diambil"];
+  const qris = toko.qris_url ? [`QRIS${toko.nama_penerima ? ` a.n. ${toko.nama_penerima}` : ""}`] : [];
+  return ["Dibayar sebelum kue dibuat", ...qris, ...bacaRekening(toko).map(tulisSatuRekening)];
+}
+
+function tulisAntar({ ongkir, wilayah_antar }: Toko): string {
+  if (ongkir === null) return "Pesanan diambil sendiri";
+  return [ongkir === 0 ? "Bisa diantar, gratis" : `Bisa diantar, ongkir ${rupiah(ongkir)}`, wilayah_antar].filter(Boolean).join(", ");
 }
 
 export function PeriksaToko() {
@@ -112,6 +125,14 @@ export function PeriksaToko() {
         </Bagian>
         <Bagian judul="Jadwal" ubah="/dashboard/toko#jadwal">
           <p>{tulisJadwal(isi)}</p>
+        </Bagian>
+        <Bagian judul="Pembayaran" ubah="/dashboard/toko#bayar">
+          {barisBayar(isi).map((baris) => (
+            <p key={baris}>{baris}</p>
+          ))}
+        </Bagian>
+        <Bagian judul="Pengantaran" ubah="/dashboard/toko#antar">
+          <p>{tulisAntar(isi)}</p>
         </Bagian>
         <Bagian judul="Aturan" ubah="/dashboard/toko#aturan">
           {aturan.data.length === 0 && <p>Belum ada aturan</p>}

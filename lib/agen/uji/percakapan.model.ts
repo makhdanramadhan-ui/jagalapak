@@ -59,6 +59,7 @@ function tokoBuka(ubah: Partial<IsiMemori> = {}) {
       wa_message_id: null,
       status_kirim: "terkirim",
       dibuat_pada: "",
+      foto_url: null,
     });
 
   async function chat(...beruntun: string[]) {
