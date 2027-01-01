@@ -1,6 +1,7 @@
 "use client";
 
 import { ChefHat, X } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import useSWR from "swr";
 import { Gelembung, SedangMengetik } from "@/components/chat/gelembung";
@@ -68,8 +69,10 @@ function Obrolan({ onTutup }: { onTutup: () => void }) {
 export function Asisten() {
   const { data: toko } = useSWR("/api/toko-saya", api<Toko>);
   const [terbuka, setTerbuka] = useState(false);
+  const jalur = usePathname();
   if (toko?.status !== "aktif") return null;
   if (terbuka) return <Obrolan onTutup={() => setTerbuka(false)} />;
+  if (jalur === "/dashboard/chat") return null;
   return (
     <Tombol
       onClick={() => setTerbuka(true)}
