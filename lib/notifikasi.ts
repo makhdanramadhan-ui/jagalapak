@@ -6,6 +6,7 @@ import { rupiah } from "@/lib/format";
 import type { Kejadian } from "@/lib/tipe";
 
 const RINCIAN_PENTING = /^(Waktu transfer|Pengirim|Cek uang di|Perhatikan):/;
+const PANJANG_KUTIPAN = 160;
 const SUDAH_MATI = [404, 410];
 const LAYANAN_PUSH = /^https:\/\/([\w-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)\//;
 
@@ -54,22 +55,36 @@ async function kirimKeToko(tokoId: string, isi: { judul: string; teks: string; a
 type Sumber = {
   toko_id: string;
   nama: string | null;
+  pesan: { isi: string }[];
   pesanan: { id: string; kode: string; total: number; bukti: { temuan: string[]; dibuat_pada: string }[] }[];
 };
 
+function kutip(isi: string): string {
+  return isi.length > PANJANG_KUTIPAN ? `${isi.slice(0, PANJANG_KUTIPAN - 1).trimEnd()}…` : isi;
+}
+
 export async function kabariPenjual(pelangganId: string, kejadian: Kejadian, pesananId?: string): Promise<void> {
   try {
-    const { toko_id, nama, pesanan } = hasilWajib<Sumber>(
+    const { toko_id, nama, pesan, pesanan } = hasilWajib<Sumber>(
       await dbServer()
         .from("pelanggan")
-        .select("toko_id, nama, pesanan(id, kode, total, bukti:bukti_bayar(temuan, dibuat_pada))")
+        .select(
+          "toko_id, nama, pesan!pesan_pelanggan_id_fkey(isi), pesanan(id, kode, total, bukti:bukti_bayar(temuan, dibuat_pada))",
+        )
         .eq("id", pelangganId)
+        .eq("pesan.arah", "masuk")
+        .order("dibuat_pada", { referencedTable: "pesan", ascending: false })
+        .limit(1, { referencedTable: "pesan" })
         .maybeSingle<Sumber>(),
       "Membaca pelanggan",
     );
     const dipesan = pesanan.find((p) => p.id === pesananId);
     if (kejadian === "perlu_dibalas" || !dipesan) {
-      await kirimKeToko(toko_id, { judul: "Pembeli menunggu balasan Anda", teks: nama ?? "Buka chat", alamat: "/dashboard/chat" });
+      await kirimKeToko(toko_id, {
+        judul: `${nama ?? "Pembeli"} menunggu balasan Anda`,
+        teks: kutip(pesan.at(0)?.isi ?? "Buka chat"),
+        alamat: `/dashboard/chat?pelanggan=${pelangganId}`,
+      });
       return;
     }
     const bukti = dipesan.bukti.toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)).at(0);

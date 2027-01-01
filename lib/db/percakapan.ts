@@ -12,7 +12,7 @@ type BarisPercakapan = Pelanggan & { pesan: Pesan[] };
 function kueriPercakapan(tokoId: string) {
   return dbServer()
     .from("pelanggan")
-    .select("*, pesan!inner(*)")
+    .select("*, pesan!pesan_pelanggan_id_fkey!inner(*)")
     .eq("toko_id", tokoId)
     .order("dibuat_pada", { referencedTable: "pesan", ascending: false })
     .limit(BATAS_PESAN, { referencedTable: "pesan" });
