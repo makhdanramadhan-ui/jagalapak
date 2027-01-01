@@ -53,6 +53,7 @@ export function produkContoh(ubah: Partial<Produk> = {}): Produk {
     nama: "Brownies",
     deskripsi: "",
     harga: 50_000,
+    satuan: "",
     cara_jual: "siap",
     stok: 5,
     detail_wajib: [],

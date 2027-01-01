@@ -4,10 +4,10 @@ import { Minus, Plus, X } from "lucide-react";
 import { useState } from "react";
 import useSWR from "swr";
 import { FotoKue } from "@/components/ui/foto-kue";
+import { HargaKue } from "@/components/ui/harga-kue";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { TombolFoto } from "@/components/ui/tombol-foto";
-import { rupiah } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { Produk } from "@/lib/tipe";
@@ -50,7 +50,7 @@ function BarisKue({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-4">
           <h2 className="font-serif text-2xl">{kue.nama}</h2>
-          <p className="shrink-0 text-lg font-bold text-beri tabular-nums">{rupiah(kue.harga)}</p>
+          <HargaKue kue={kue} className="shrink-0 text-lg font-bold text-beri" />
         </div>
 
         {kue.aktif && kue.cara_jual === "siap" ? (

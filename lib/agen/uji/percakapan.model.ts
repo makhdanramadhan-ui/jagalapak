@@ -134,6 +134,13 @@ describe("agen toko", () => {
     expect(isi.pesanan).toHaveLength(0);
   });
 
+  it("menjelaskan satuan saat pelanggan meminta potongan", async () => {
+    const brownies = produkContoh({ id: "brownies", nama: "Brownies Panggang", satuan: "kotak", deskripsi: "Isi 12 potong." });
+    const { isi, chat } = tokoBuka({ produk: [brownies] });
+    expect((await chat("kak brownies 2 potong aja buat besok jam 10, ambil sendiri")).toLowerCase()).toContain("kotak");
+    expect(isi.pesanan).toHaveLength(0);
+  });
+
   it("meneruskan pertanyaan alergi yang tidak ada datanya", async () => {
     const { isi, chat } = tokoBuka();
     await chat("anak saya alergi kacang, browniesnya aman nggak?");
@@ -166,6 +173,16 @@ describe("agen pendamping", () => {
     expect(isi.produk.map((p) => p.harga)).toEqual([50_000, 50_000]);
     await chat("eh bolunya 45k deng");
     expect(isi.produk.filter((p) => p.aktif).map((p) => p.harga).sort()).toEqual([45_000, 50_000]);
+  });
+
+  it("menyimpan satuan yang disebut dan menanyakan yang belum", async () => {
+    const { isi, chat } = tokoBaru();
+    await chat("dapur rani");
+    await chat("brownies sekotak 55rb udah jadi ada 5");
+    expect(isi.produk[0]).toMatchObject({ harga: 55_000, satuan: "kotak" });
+    const { balasan, pilihan } = await chat("sama bolu 65rb udah jadi 3");
+    expect(isi.produk.find((p) => /bolu/i.test(p.nama))?.satuan ?? "").toBe("");
+    expect(`${balasan} ${pilihan.join(" ")}`).toMatch(/loyang/i);
   });
 
   it("membantu penjual yang bingung dengan jadwal", async () => {

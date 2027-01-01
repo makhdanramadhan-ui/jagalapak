@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
+import { HargaKue } from "@/components/ui/harga-kue";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
 import { GalatApi } from "@/lib/db/galat";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
-import { rupiah } from "@/lib/format";
+import { tulisJumlah } from "@/lib/satuan";
 import type { Katalog, Produk } from "@/lib/tipe";
 
 const bacaKatalog = cache(async (slug: string) => {
@@ -46,8 +47,8 @@ function KartuKue({ kue, toko }: { kue: Produk; toko: Katalog["toko"] }) {
         {kue.deskripsi && <p className="mt-2 text-redup">{kue.deskripsi}</p>}
         <div className="mt-auto flex items-end justify-between gap-4 pt-5">
           <div>
-            <p className="text-xl font-bold text-toko tabular-nums">{rupiah(kue.harga)}</p>
-            {kue.cara_jual === "siap" && <p className="text-redup">{kue.stok > 0 ? `Sisa ${kue.stok}` : "Sedang habis"}</p>}
+            <HargaKue kue={kue} className="text-xl font-bold text-toko" />
+            {kue.cara_jual === "siap" && <p className="text-redup">{kue.stok > 0 ? `Sisa ${tulisJumlah(kue.stok, kue)}` : "Sedang habis"}</p>}
           </div>
           {bisaDipesan && (
             <TautanTombol ragam="toko" href={`/toko/${toko.slug}/pesan?kue=${kue.id}`} aria-label={`Pesan ${kue.nama}`}>
