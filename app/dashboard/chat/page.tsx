@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, MessageCircle } from "lucide-react";
-import { useState } from "react";
+import { use, useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Gelembung } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
@@ -103,10 +103,11 @@ function IsiPercakapan({
   );
 }
 
-export default function HalamanChatPenjual() {
+export default function HalamanChatPenjual({ searchParams }: PageProps<"/dashboard/chat">) {
+  const { pelanggan } = use(searchParams);
   const { data, error, mutate } = useSWR(ALAMAT, api<Percakapan[]>, { refreshInterval: JEDA_PERIKSA_MS });
   const { mutate: segarkan } = useSWRConfig();
-  const [dipilih, setDipilih] = useState<string | null>(null);
+  const [dipilih, setDipilih] = useState<string | null>(typeof pelanggan === "string" ? pelanggan : null);
   const [hanyaPerlu, setHanyaPerlu] = useState(false);
 
   const semua = data ?? [];

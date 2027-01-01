@@ -12,6 +12,9 @@ import {
 } from "./model";
 
 const BATAS_LANGKAH = 6;
+const PERINTAH_MENTAH = /call:default_api|default_api[:.]/i;
+const KOREKSI_PERINTAH_MENTAH =
+  "[Pemeriksaan otomatis, bukan pesan dari lawan bicara] Balasanmu barusan memuat perintah alat sebagai tulisan, jadi alatnya tidak berjalan dan balasannya tidak dikirim. Panggil alatnya lewat fungsi, lalu balas dengan kalimat biasa. Jangan menyebut pemeriksaan ini.";
 
 export type Alat = {
   nama: string;
@@ -111,6 +114,10 @@ export async function jalankanPutaran(input: {
 
     if (balasan.panggilan.length === 0) {
       if (!balasan.isi) continue;
+      if (PERINTAH_MENTAH.test(balasan.isi)) {
+        pesan.push({ role: "user", content: KOREKSI_PERINTAH_MENTAH });
+        continue;
+      }
       const alatTerlewat = sudahDikoreksi ? null : klaimTanpaAlat(balasan.isi, alatBerhasil, input.aturanKlaim);
       if (!alatTerlewat) return { status: "selesai", balasan: balasan.isi };
       sudahDikoreksi = true;
