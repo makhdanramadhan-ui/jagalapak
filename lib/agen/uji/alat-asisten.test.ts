@@ -8,7 +8,7 @@ function siapkan(ucapan = "") {
   const toko = tokoContoh();
   const produk = [produkContoh({ id: "brownies", stok: 5 })];
   const pesanan: PesananToko[] = [
-    { ...pesananContoh({ id: "p8", kode: "JL-0008", status: "menunggu", tanggal_ambil: "2027-01-08" }), pelanggan: { nama: null } },
+    { ...pesananContoh({ id: "p8", kode: "JL-0008", status: "menunggu", tanggal_ambil: "2027-01-08" }), pelanggan: { nama: null }, bukti: [] },
   ];
   const putusan: string[] = [];
   const tutup: string[] = [];
@@ -37,6 +37,7 @@ function siapkan(ucapan = "") {
     bukaTanggal: async () => null,
     terima: async (id) => putusan.push(`terima ${id}`),
     tolak: async (id, alasan) => putusan.push(`tolak ${id} ${alasan}`),
+    uangBelumMasuk: async (id) => putusan.push(`belum masuk ${id}`),
     selesaikan: async (id) => putusan.push(`selesai ${id}`),
   };
   const { alat, samping } = buatAlatAsisten(kantor, ucapan);
@@ -61,6 +62,13 @@ describe("putuskan_pesanan", () => {
     const tolak = siapkan("tolak jl 8, bahannya habis");
     await tolak.panggil("putuskan_pesanan", { kode: "JL-0008", keputusan: "tolak", alasan: "Bahan habis" });
     expect(tolak.putusan).toEqual(["tolak p8 Bahan habis"]);
+  });
+
+  it("membedakan uang belum masuk dari perintah terima", async () => {
+    const { panggil, putusan } = siapkan("JL-0008 uangnya belum masuk");
+    await panggil("putuskan_pesanan", { kode: "JL-0008", keputusan: "uang_belum_masuk" });
+    expect(putusan).toEqual(["belum masuk p8"]);
+    expect(diperintahkan("JL-0008 uangnya belum masuk", "terima", "JL-0008")).toBe(false);
   });
 
   it("menolak menyelesaikan pesanan yang belum diterima dan menolak tanpa alasan", async () => {

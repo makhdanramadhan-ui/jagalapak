@@ -18,10 +18,16 @@ const stok = z.number().int().min(0).max(100_000).describe("Hanya untuk kue siap
 const caraJual = z.enum(["siap", "preorder"]).describe("siap = sudah jadi, preorder = dibuat setelah dipesan");
 const detailWajib = z.array(z.string().trim().min(1).max(40)).max(6).describe("Yang harus ditanyakan ke pembeli");
 
-type Keputusan = "terima" | "tolak" | "selesai";
+type Keputusan = "terima" | "uang_belum_masuk" | "tolak" | "selesai";
 
 const PERINTAH: Record<Keputusan, { kata: RegExp; dari: StatusPesanan; tombol: string; hasil: string }> = {
   terima: { kata: /\b(terima|setujui|setuju|acc)\b/, dari: "menunggu", tombol: "Terima", hasil: "diterima, nota dikirim ke pembeli" },
+  uang_belum_masuk: {
+    kata: /\b(belum|blm|tidak|gak|ga|nggak|ngga) (ada |ke|juga )?(masuk|terima)\b/,
+    dari: "menunggu",
+    tombol: "Uang belum masuk",
+    hasil: "uangnya belum masuk, pembeli diminta mengecek transfernya",
+  },
   tolak: { kata: /\b(tolak|ditolak)\b/, dari: "menunggu", tombol: "Tolak", hasil: "ditolak, pembeli sudah dikabari" },
   selesai: { kata: /\b(selesai|selesaikan|diambil|diantar)\b/, dari: "disetujui", tombol: "Selesaikan", hasil: "selesai" },
 };
@@ -32,8 +38,9 @@ export function diperintahkan(ucapan: string, keputusan: Keputusan, kode: string
   const teks = ucapan.toLowerCase();
   const nomor = Number(kode.replace(/\D/g, ""));
   const menyebutKode = new RegExp(`\\bjl[- ]?0*${nomor}\\b|\\b0+${nomor}\\b`).test(teks);
-  const dibatalkan = keputusan === "tolak" ? BATAL_TOLAK : PENYANGKAL;
-  return menyebutKode && PERINTAH[keputusan].kata.test(teks) && !dibatalkan.test(teks);
+  if (!menyebutKode || !PERINTAH[keputusan].kata.test(teks)) return false;
+  if (keputusan === "uang_belum_masuk") return true;
+  return !(keputusan === "tolak" ? BATAL_TOLAK : PENYANGKAL).test(teks);
 }
 
 function wajibHargaWajar(nilai: number | undefined) {
@@ -72,6 +79,8 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         jam: z.string().trim().max(60).optional().describe('Contoh "08.00-17.00"'),
         minimal_hari_pesan: z.number().int().min(0).max(60).optional().describe("Bisa hari itu juga = 0"),
         kapasitas_harian: z.number().int().min(1).max(1000).nullable().optional().describe("null = tidak dibatasi"),
+        ongkir: z.number().int().min(0).max(1_000_000).nullable().optional().describe("Satu ongkir untuk semua alamat. 0 = gratis, null = berhenti mengantar"),
+        wilayah_antar: z.string().trim().max(120).optional().describe('Contoh "Paling jauh 5 km"'),
       }),
       jalankan: async ({ hari_buka, jam, ...isi }) => {
         if (Boolean(hari_buka) !== Boolean(jam)) {
@@ -81,6 +90,7 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         if (Object.keys(perubahan).length === 0) {
           throw new GalatAlat("masukan_tidak_valid", "Belum ada yang diubah. Tanyakan apa yang mau diganti.");
         }
+        wajibHargaWajar(isi.ongkir || undefined);
         const toko = await kantor.ubahToko(perubahan);
         samping.tersimpan.push(...tulisPerubahan(perubahan, toko));
         return { berhasil: true };
@@ -187,10 +197,10 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
     buatAlat({
       nama: "putuskan_pesanan",
       deskripsi:
-        "Terima, tolak, atau selesaikan satu pesanan atas perintah owner. Server hanya menjalankannya kalau pesan terakhir owner menyebut kode dan perintahnya. Kalau belum, tombol konfirmasi muncul otomatis.",
+        "Terima, tolak, selesaikan, atau tandai uang belum masuk untuk satu pesanan atas perintah owner. Server hanya menjalankannya kalau pesan terakhir owner menyebut kode dan perintahnya. Kalau belum, tombol konfirmasi muncul otomatis.",
       skema: z.object({
         kode: z.string().describe("Contoh JL-0042"),
-        keputusan: z.enum(["terima", "tolak", "selesai"]),
+        keputusan: z.enum(["terima", "uang_belum_masuk", "tolak", "selesai"]).describe("uang_belum_masuk = bukti ada tetapi uangnya tidak masuk; pesanan tetap menunggu dan pembeli diminta mengecek transfernya"),
         alasan: z.string().trim().max(300).optional().describe("Wajib untuk tolak, dari owner. Dibaca pembeli"),
       }),
       jalankan: async ({ kode, keputusan, alasan }) => {
@@ -208,6 +218,7 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
           return { menunggu_konfirmasi: true, petunjuk: "Tombol konfirmasi sudah tampil. Sebutkan isi pesanannya dan minta owner menekan tombol itu." };
         }
         if (keputusan === "terima") await kantor.terima(pesanan.id);
+        else if (keputusan === "uang_belum_masuk") await kantor.uangBelumMasuk(pesanan.id);
         else if (keputusan === "selesai") await kantor.selesaikan(pesanan.id);
         else await kantor.tolak(pesanan.id, alasan ?? "");
         samping.tersimpan.push(`${pesanan.kode} ${hasil}`);
@@ -242,5 +253,9 @@ function tulisPerubahan(isi: Partial<Toko>, toko: Toko): string[] {
     ...(isi.kapasitas_harian !== undefined
       ? [isi.kapasitas_harian ? `Paling banyak ${isi.kapasitas_harian} pesanan per hari` : "Pesanan per hari tidak dibatasi"]
       : []),
+    ...(isi.ongkir !== undefined
+      ? [isi.ongkir === null ? "Pesanan tidak diantar" : isi.ongkir === 0 ? "Antar gratis" : `Ongkir ${rupiah(isi.ongkir)}`]
+      : []),
+    ...(isi.wilayah_antar ? [`Jangkauan antar: ${isi.wilayah_antar}`] : []),
   ];
 }

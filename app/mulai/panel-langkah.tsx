@@ -3,7 +3,7 @@
 import useSWR from "swr";
 import { FotoKue } from "@/components/ui/foto-kue";
 import { TautanTombol } from "@/components/ui/tombol";
-import { TombolFoto } from "@/components/ui/tombol-foto";
+import { TombolFoto, TombolQris } from "@/components/ui/tombol-foto";
 import { api } from "@/lib/klien/api";
 import type { Kemajuan, Produk, Toko } from "@/lib/tipe";
 
@@ -42,11 +42,16 @@ function PanelCoba() {
 type Props = {
   kemajuan: Kemajuan;
   membahasFoto: boolean;
+  menungguQris: boolean;
   onBerubah: () => Promise<unknown>;
   onFotoLengkap: () => void;
+  onQrisTerpasang: () => void;
 };
 
-export function PanelLangkah({ kemajuan, membahasFoto, onBerubah, onFotoLengkap }: Props) {
+export function PanelLangkah({ kemajuan, membahasFoto, menungguQris, onBerubah, onFotoLengkap, onQrisTerpasang }: Props) {
+  if (menungguQris || kemajuan.berikutnya === "bayar") {
+    return <TombolQris terpasang={false} className="w-full" onSelesai={onQrisTerpasang} />;
+  }
   if (kemajuan.berikutnya === "foto") {
     return membahasFoto ? <PanelFoto onBerubah={onBerubah} onLengkap={onFotoLengkap} /> : null;
   }

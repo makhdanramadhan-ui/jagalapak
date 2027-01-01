@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { ambilKemajuan, buatAlatPendamping } from "../alat-pendamping";
+import { bacaRekening } from "../rekening";
 import { isiMemori, penyimpananMemori, produkContoh, tokoContoh, type IsiMemori } from "./penyimpanan-memori";
 
 const tokoKosong = () =>
   tokoContoh({ nama: null, slug: null, minimal_hari_pesan: null, kapasitas_harian: null, status: "persiapan" });
 
-function siapkan(ubah: Partial<IsiMemori> = {}) {
+function siapkan(ubah: Partial<IsiMemori> = {}, ucapanPenjual: string[] = []) {
   const isi = isiMemori({ toko: tokoKosong(), pelanggan: [], ...ubah });
   const penyimpanan = penyimpananMemori(isi);
-  const { alat, samping } = buatAlatPendamping(penyimpanan, isi.toko.id);
+  const { alat, samping } = buatAlatPendamping(penyimpanan, isi.toko.id, ucapanPenjual);
   const panggil = (nama: string, masukan: unknown) => alat.find((a) => a.nama === nama)!.jalankan(masukan);
   return { isi, penyimpanan, samping, panggil };
 }
@@ -30,13 +31,51 @@ it("menuntun dari toko kosong sampai siap dibuka", async () => {
   expect(await kemajuan()).toMatchObject({ berikutnya: "jadwal", siap_dibuka: false });
 
   await panggil("simpan_jadwal", { minimal_hari_pesan: 0 });
-  expect(await kemajuan()).toMatchObject({ berikutnya: "aturan", siap_dibuka: true });
+  expect(await kemajuan()).toMatchObject({ berikutnya: "bayar", siap_dibuka: true });
+
+  await panggil("simpan_pembayaran", { cara_bayar: "saat_ambil" });
+  expect((await kemajuan()).berikutnya).toBe("aturan");
 
   await panggil("simpan_pengetahuan", { topik: "DP", isi: "DP 50%" });
   await panggil("lewati_langkah", { langkah: "coba" });
   expect((await kemajuan()).berikutnya).toBeNull();
   expect(isi.toko.status).toBe("persiapan");
   expect(samping.tersimpan).toContain("Brownies, Rp50.000");
+});
+
+describe("simpan_pembayaran", () => {
+  const dana = { metode: "DANA", nomor: "081234567890", atas_nama: "Siti Aminah" };
+  const bca = { metode: "BCA", nomor: "1234567890", atas_nama: "Budi Santoso" };
+
+  it("menolak nomor atau nama yang belum disebut penjual", async () => {
+    const tanpaNama = siapkan({}, ["dana 0812-3456-7890"]);
+    await expect(tanpaNama.panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [dana] })).rejects.toThrow("nama");
+    const nomorLain = siapkan({}, ["dana 081200000000 atas nama siti aminah"]);
+    await expect(nomorLain.panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [dana] })).rejects.toThrow("nomor");
+    expect(tanpaNama.isi.toko.cara_bayar).toBeNull();
+  });
+
+  it("menyimpan beberapa metode satu per satu dan mengganti metode yang sama", async () => {
+    const { isi, panggil } = siapkan({}, ["dana 0812-3456-7890 siti aminah", "bca 1234567890 budi santoso", "eh bca 999"]);
+    await panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [dana] });
+    await panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [bca] });
+    expect(bacaRekening(isi.toko)).toEqual([dana, bca]);
+    await panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [{ ...bca, metode: "bca", nomor: "999" }] });
+    expect(bacaRekening(isi.toko).map((r) => r.nomor)).toEqual(["081234567890", "999"]);
+  });
+
+  it("merapikan nama pemilik rekening", async () => {
+    const { isi, panggil } = siapkan({}, ["dana 081234567890 siti aminah"]);
+    await panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [{ ...dana, atas_nama: "siti aminah" }] });
+    expect(isi.toko.rekening).toBe("DANA 081234567890 a.n. Siti Aminah");
+  });
+
+  it("tidak menghapus rekening saat hanya waktu bayarnya yang diganti", async () => {
+    const { isi, panggil } = siapkan({}, ["dana 081234567890 siti aminah"]);
+    await panggil("simpan_pembayaran", { cara_bayar: "di_muka", rekening: [dana] });
+    await panggil("simpan_pembayaran", { cara_bayar: "saat_ambil" });
+    expect(bacaRekening(isi.toko)).toEqual([dana]);
+  });
 });
 
 describe("simpan_produk", () => {

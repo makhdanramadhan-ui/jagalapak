@@ -5,6 +5,7 @@ import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
 import { Gelembung } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
+import { FotoPesan } from "@/components/chat/foto-pesan";
 import { TeksBertautan } from "@/components/chat/teks-bertautan";
 import { useGulirBawah } from "@/components/chat/use-gulir-bawah";
 import { LabelPercobaan } from "@/components/label-status";
@@ -74,6 +75,7 @@ function IsiPercakapan({
       <div ref={daftar} className="flex-1 space-y-3 overflow-y-auto bg-lembut/60 p-4">
         {pesan.map((p) => (
           <Gelembung key={p.id} milikSaya={p.arah === "keluar"} waktu={waktuRingkas(p.dibuat_pada)}>
+            <FotoPesan url={p.foto_url} />
             <TeksBertautan>{p.isi}</TeksBertautan>
             {p.status_kirim === "gagal" && <strong className="mt-1 block">Tidak terkirim</strong>}
           </Gelembung>

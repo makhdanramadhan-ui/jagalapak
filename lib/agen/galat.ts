@@ -5,6 +5,7 @@ export type KodeGalat =
   | "tanggal_terlalu_dekat"
   | "tanggal_tutup"
   | "tanggal_penuh"
+  | "jam_tidak_bisa"
   | "status_tidak_sesuai"
   | "toko_sudah_aktif";
 

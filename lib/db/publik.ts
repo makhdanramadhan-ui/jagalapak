@@ -1,5 +1,6 @@
 import "server-only";
 import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, Produk, Toko } from "@/lib/tipe";
+import { stokTersedia, type StokDitahan } from "@/lib/agen/stok";
 import { ambilTokoSaya } from ".";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
@@ -27,9 +28,13 @@ export async function tokoUntukPengunjung(slug: string): Promise<{ toko: Toko; m
 }
 
 export async function katalog(toko: Toko): Promise<Katalog> {
-  const produk: Produk[] = hasilWajib(
-    await dbServer().from("produk").select("*").eq("toko_id", toko.id).eq("aktif", true).order("nama"),
-    "Membaca kue",
+  const [semua, ditahan] = await Promise.all([
+    dbServer().from("produk").select("*").eq("toko_id", toko.id).eq("aktif", true).order("nama"),
+    dbServer().rpc("stok_ditahan", { p_toko_id: toko.id }),
+  ]);
+  const produk = stokTersedia(
+    hasilWajib<Produk[]>(semua, "Membaca kue"),
+    hasilWajib<StokDitahan>(ditahan, "Membaca stok yang ditahan"),
   );
   const { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp } = toko;
   return { toko: { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp }, produk };

@@ -180,6 +180,59 @@ describe("agen toko", () => {
   });
 });
 
+describe("pembayaran di muka", () => {
+  const toko = tokoContoh({ cara_bayar: "di_muka", rekening: "BCA 123", nama_penerima: "Rani", qris_url: "https://uji/qris.png" });
+  const draf = () =>
+    pesananContoh({
+      id: "p1",
+      kode: "JL-0001",
+      tanggal_ambil: "2099-01-05",
+      item: [
+        { id: "i", pesanan_id: "p1", produk_id: "brownies", nama_produk: "Brownies", harga_satuan: 50_000, cara_jual: "siap", jumlah: 1, detail: {} },
+      ],
+    });
+  const jalankan = (ubah: Parameters<typeof isiMemori>[0]) =>
+    layaniPelanggan(
+      { jedaMs: 0, penyimpanan: penyimpananMemori(isiMemori({ produk: [produkContoh({ id: "brownies" })], ...ubah })), penyedia: [gemini] },
+      input,
+    );
+
+  it("menyertakan QRIS, rekening, dan total setelah pesanan diajukan, tanpa mengabari owner dulu", async () => {
+    naskah = berurutan({ alat: ["ajukan_pesanan", { pesanan_id: "p1" }] }, { teks: "Silakan dibayar ya, Kak." });
+    const hasil = await jalankan({ toko, pesanan: [draf()] });
+    expect(hasil.balasan).toContain("Rp50.000");
+    expect(hasil.balasan).toContain("BCA 123");
+    expect(hasil).toMatchObject({ fotoUrl: "https://uji/qris.png", kejadian: undefined });
+  });
+
+  it("membuang tagihan karangan model supaya nomor rekening selalu dari toko", async () => {
+    const karangan = "Silakan dibayar ya, Kak.\n\nPembayaran JL-0001: Rp1.000\nTransfer: BCA 999";
+    naskah = berurutan({ alat: ["ajukan_pesanan", { pesanan_id: "p1" }] }, { teks: karangan });
+    const { balasan } = await jalankan({ toko, pesanan: [draf()] });
+    expect(balasan).not.toContain("BCA 999");
+    expect(balasan?.match(/Pembayaran JL-0001/g)).toHaveLength(1);
+  });
+
+  it("langsung mengabari owner kalau dibayar saat diambil", async () => {
+    naskah = berurutan({ alat: ["ajukan_pesanan", { pesanan_id: "p1" }] }, { teks: "Pesanan menunggu owner." });
+    const hasil = await jalankan({ toko: tokoContoh({ cara_bayar: "saat_ambil" }), pesanan: [draf()] });
+    expect(hasil).toMatchObject({ balasan: "Pesanan menunggu owner.", kejadian: "pesanan_baru", fotoUrl: undefined });
+  });
+
+  it.each(["cocok", "belum_dicek"] as const)("tidak menagih atau membatalkan pesanan yang buktinya %s", async (status) => {
+    naskah = berurutan(
+      { alat: ["kirim_tagihan", { pesanan_id: "p1" }] },
+      { alat: ["batalkan_pesanan", { pesanan_id: "p1" }] },
+      { teks: "Owner sedang mengecek, Kak." },
+    );
+    const pesanan = { ...draf(), status: "menunggu" as const, bukti: [{ status }] };
+    const { balasan } = await jalankan({ toko, pesanan: [pesanan] });
+    expect(pesanan.status).toBe("menunggu");
+    expect(balasan).not.toContain("BCA 123");
+    expect(permintaan[0].body.messages[0].content).toMatch(/JL-0001.*jangan menagih lagi/);
+  });
+});
+
 describe("agen pendamping", () => {
   const isiPersiapan = () => isiMemori({ toko: tokoContoh({ nama: null, status: "persiapan" }), pelanggan: [] });
 

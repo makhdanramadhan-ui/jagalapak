@@ -1,14 +1,17 @@
 "use client";
 
+import Image from "next/image";
 import { Check, ChevronDown, MessageCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
-import { Isian, IsianPanjang } from "@/components/ui/isian";
+import { Isian, IsianPanjang, PilihSatu } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { Tenda } from "@/components/ui/tenda";
 import { Tombol } from "@/components/ui/tombol";
+import { TombolQris } from "@/components/ui/tombol-foto";
+import { bacaRekening, BATAS_REKENING, tulisRekening, type Rekening } from "@/lib/agen/rekening";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
-import type { Toko } from "@/lib/tipe";
+import type { CaraBayar, Toko } from "@/lib/tipe";
 
 type Props = { toko: Toko; onBerubah: (toko: Toko) => Promise<unknown> };
 
@@ -17,6 +20,11 @@ const WARNA: { nilai: Toko["warna"]; teks: string; keterangan: string; hex: stri
   { nilai: "merah", teks: "Merah", keterangan: "Ceria & khas Kuelola", hex: "#a1264b", muda: "#fbe8e8" },
   { nilai: "hijau", teks: "Hijau", keterangan: "Segar & alami", hex: "#2b6243", muda: "#e5f1e1" },
   { nilai: "biru", teks: "Biru", keterangan: "Tenang & bersih", hex: "#2a5583", muda: "#e3edf7" },
+];
+
+const BAYAR: { nilai: CaraBayar; teks: string }[] = [
+  { nilai: "di_muka", teks: "Sebelum dibuat" },
+  { nilai: "saat_ambil", teks: "Saat diambil" },
 ];
 
 const GAYA: { nilai: Toko["gaya_bahasa"]; teks: string; ringkas: string; contoh: string }[] = [
@@ -316,6 +324,148 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
         </div>
       </aside>
     </div>
+  );
+}
+
+const METODE = ["BCA", "BRI", "BNI", "Mandiri", "BSI", "SeaBank", "GoPay", "DANA", "OVO", "ShopeePay"];
+const REKENING_KOSONG: Rekening = { metode: "", nomor: "", atas_nama: "" };
+
+export function FormulirBayar({ toko, onBerubah }: Props) {
+  const [tersimpan, setTersimpan] = useState(false);
+  const [cara, setCara] = useState<CaraBayar>(toko.cara_bayar ?? "saat_ambil");
+  const [rekening, setRekening] = useState(() => bacaRekening(toko));
+  const [penerima, setPenerima] = useState(toko.nama_penerima);
+
+  function gantiRekening(baru: Rekening[]) {
+    setTersimpan(false);
+    setRekening(baru);
+  }
+
+  function ubah(urutan: number, perubahan: Partial<Rekening>) {
+    gantiRekening(rekening.map((r, i) => (i === urutan ? { ...r, ...perubahan } : r)));
+  }
+
+  return (
+    <FormulirSimpan
+      onBerubah={onBerubah}
+      tersimpan={tersimpan}
+      setTersimpan={setTersimpan}
+      isi={() => ({ cara_bayar: cara, rekening: tulisRekening(rekening), nama_penerima: penerima })}
+    >
+      <PilihSatu label="Pembeli bayar kapan?" nama="cara_bayar" opsi={BAYAR} nilai={cara} onPilih={setCara} />
+      {cara === "di_muka" && (
+        <>
+          <div className="flex flex-wrap items-center gap-4">
+            {toko.qris_url && (
+              <Image src={toko.qris_url} alt="QRIS toko Anda" width={120} height={120} unoptimized className="h-auto w-28 rounded-xl" />
+            )}
+            <TombolQris
+              terpasang={toko.qris_url !== null}
+              onSelesai={(baru) => {
+                setPenerima(baru.nama_penerima);
+                return onBerubah(baru);
+              }}
+            />
+          </div>
+          {toko.qris_url && (
+            <Isian label="Nama di QRIS" maxLength={80} value={penerima} onChange={(e) => setPenerima(e.target.value)} />
+          )}
+          <datalist id="daftar-metode">
+            {METODE.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+          {rekening.map((r, i) => (
+            <fieldset key={i} className="space-y-4 rounded-2xl bg-lembut p-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Isian
+                  label="Bank atau e-wallet"
+                  required
+                  maxLength={40}
+                  list="daftar-metode"
+                  placeholder="Contoh: BCA"
+                  value={r.metode}
+                  onChange={(e) => ubah(i, { metode: e.target.value })}
+                />
+                <Isian
+                  label="Nomor"
+                  required
+                  maxLength={40}
+                  inputMode="numeric"
+                  pattern="[0-9][0-9 .\-]*"
+                  placeholder="Contoh: 1234567890"
+                  value={r.nomor}
+                  onChange={(e) => ubah(i, { nomor: e.target.value })}
+                />
+              </div>
+              <Isian
+                label="Atas nama"
+                required
+                maxLength={80}
+                value={r.atas_nama}
+                onChange={(e) => ubah(i, { atas_nama: e.target.value })}
+              />
+              <Tombol ragam="polos" onClick={() => gantiRekening(rekening.filter((_, n) => n !== i))}>
+                Hapus
+              </Tombol>
+            </fieldset>
+          ))}
+          {rekening.length < BATAS_REKENING && (
+            <Tombol ragam="garis" onClick={() => gantiRekening([...rekening, REKENING_KOSONG])}>
+              Tambah rekening atau e-wallet
+            </Tombol>
+          )}
+        </>
+      )}
+    </FormulirSimpan>
+  );
+}
+
+type PilihanAntar = "tidak" | "gratis" | "ongkir";
+
+const ANTAR: { nilai: PilihanAntar; teks: string }[] = [
+  { nilai: "tidak", teks: "Tidak" },
+  { nilai: "gratis", teks: "Ya, gratis" },
+  { nilai: "ongkir", teks: "Ya, pakai ongkir" },
+];
+
+export function FormulirAntar({ toko, onBerubah }: Props) {
+  const [tersimpan, setTersimpan] = useState(false);
+  const [antar, setAntar] = useState<PilihanAntar>(toko.ongkir === null ? "tidak" : toko.ongkir === 0 ? "gratis" : "ongkir");
+  const [ongkir, setOngkir] = useState(toko.ongkir ? String(toko.ongkir) : "");
+  const [wilayah, setWilayah] = useState(toko.wilayah_antar);
+  const isiOngkir = { tidak: null, gratis: 0, ongkir: Number(ongkir) }[antar];
+
+  return (
+    <FormulirSimpan
+      onBerubah={onBerubah}
+      tersimpan={tersimpan}
+      setTersimpan={setTersimpan}
+      isi={() => ({ ongkir: isiOngkir, wilayah_antar: antar === "tidak" ? "" : wilayah })}
+    >
+      <PilihSatu label="Pesanan bisa diantar?" nama="antar" opsi={ANTAR} nilai={antar} onPilih={setAntar} />
+      {antar === "ongkir" && (
+        <Isian
+          label="Ongkir"
+          type="number"
+          min={500}
+          max={1000000}
+          required
+          placeholder="Contoh: 10000"
+          value={ongkir}
+          onChange={(e) => setOngkir(e.target.value)}
+        />
+      )}
+      {antar !== "tidak" && (
+        <Isian
+          label="Paling jauh sampai mana?"
+          maxLength={120}
+          placeholder="Contoh: 5 km dari toko"
+          value={wilayah}
+          onChange={(e) => setWilayah(e.target.value)}
+        />
+      )}
+    </FormulirSimpan>
   );
 }
 

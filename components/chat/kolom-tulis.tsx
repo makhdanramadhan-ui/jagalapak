@@ -1,19 +1,23 @@
 "use client";
 
-import { ArrowUp } from "lucide-react";
-import { useState, type KeyboardEvent, type SubmitEvent } from "react";
+import { ArrowUp, ImagePlus } from "lucide-react";
+import { useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
+import { PilihBerkas } from "@/components/ui/pilih-berkas";
 
 export function KolomTulis({
   onKirim,
+  onFoto,
   sibuk = false,
   awal = "",
   label = "Tulis pesan",
 }: {
   onKirim: (pesan: string) => void;
+  onFoto?: (foto: File) => void;
   sibuk?: boolean;
   awal?: string;
   label?: string;
 }) {
+  const berkas = useRef<HTMLInputElement>(null);
   const [isi, setIsi] = useState(awal);
   const siap = isi.trim().length > 0 && !sibuk;
 
@@ -37,6 +41,19 @@ export function KolomTulis({
         kirim();
       }}
     >
+      {onFoto && (
+        <>
+          <PilihBerkas ref={berkas} onFoto={onFoto} />
+          <button
+            type="button"
+            aria-label="Kirim foto"
+            onClick={() => berkas.current?.click()}
+            className="grid size-12 shrink-0 place-items-center rounded-full text-toko transition-transform duration-150 active:scale-95"
+          >
+            <ImagePlus aria-hidden />
+          </button>
+        </>
+      )}
       <textarea
         aria-label={label}
         placeholder={label}

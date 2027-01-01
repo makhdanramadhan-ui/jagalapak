@@ -3,7 +3,7 @@ import { pesanMasuk, potongPesan, type PesanInstagram } from "./pesan";
 
 const ALAMAT_API = "https://graph.facebook.com/v27.0";
 const BATAS_WAKTU_MS = 10_000;
-const KOLOM = "messages.limit(10){id,created_time,from,message}";
+const KOLOM = "messages.limit(10){id,created_time,from,message,attachments}";
 
 async function panggil(jalur: string, isi?: object): Promise<unknown> {
   const token = process.env.IG_ACCESS_TOKEN;
@@ -23,7 +23,11 @@ export async function ambilPesanInstagram(akunToko: string, sejak: Date): Promis
   return pesanMasuk(await panggil(`${akunToko}/conversations?${kueri}`), akunToko, sejak);
 }
 
-export async function kirimInstagram(akunToko: string, penerima: string, isi: string): Promise<string> {
+export async function kirimInstagram(akunToko: string, penerima: string, isi: string, fotoUrl?: string): Promise<string> {
+  if (fotoUrl) {
+    const attachment = { type: "image", payload: { url: fotoUrl } };
+    await panggil(`${akunToko}/messages`, { recipient: { id: penerima }, message: { attachment } });
+  }
   let id = "";
   for (const text of potongPesan(isi)) {
     const hasil = (await panggil(`${akunToko}/messages`, { recipient: { id: penerima }, message: { text } })) as {

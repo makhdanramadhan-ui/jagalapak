@@ -7,17 +7,22 @@ import { Gagal, Memuat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { api } from "@/lib/klien/api";
 import { supabaseBrowser } from "@/lib/klien/supabase";
+import { matikanNotifikasi } from "@/lib/klien/notifikasi";
 import type { Toko } from "@/lib/tipe";
+import { PengaturanPerangkat } from "../perangkat";
 import { DaftarAturan, DaftarLibur } from "./daftar-isian";
-import { FormulirJadwal, FormulirProfil } from "./formulir-toko";
+import { FormulirAntar, FormulirBayar, FormulirJadwal, FormulirProfil } from "./formulir-toko";
 
-type TabToko = "profil" | "jadwal" | "libur" | "aturan";
+type TabToko = "profil" | "jadwal" | "libur" | "aturan" | "bayar" | "antar" | "notifikasi";
 
 const TAB: { kunci: TabToko; teks: string }[] = [
   { kunci: "profil", teks: "Profil" },
   { kunci: "jadwal", teks: "Jadwal" },
   { kunci: "libur", teks: "Libur" },
   { kunci: "aturan", teks: "Aturan" },
+  { kunci: "bayar", teks: "Pembayaran" },
+  { kunci: "antar", teks: "Pengantaran" },
+  { kunci: "notifikasi", teks: "Notifikasi" },
 ];
 
 function tabDariHash(hash: string): TabToko | null {
@@ -35,6 +40,7 @@ function Bagian({ judul, children }: { judul: string; children: ReactNode }) {
 }
 
 async function keluar() {
+  await matikanNotifikasi().catch(() => {});
   await supabaseBrowser().auth.signOut({ scope: "local" });
   // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   location.assign("/");
@@ -75,7 +81,7 @@ export default function HalamanToko() {
       <div
         role="tablist"
         aria-label="Bagian pengaturan toko"
-        className="mb-6 grid max-w-2xl grid-cols-4 gap-1 rounded-full bg-putih p-1"
+        className="mb-6 flex flex-wrap gap-1 rounded-3xl bg-putih p-1"
       >
         {TAB.map(({ kunci, teks }) => {
           const aktif = tab === kunci;
@@ -86,7 +92,7 @@ export default function HalamanToko() {
               role="tab"
               aria-selected={aktif}
               onClick={() => pilihTab(kunci)}
-              className={`min-h-11 rounded-full px-2 text-sm transition-colors sm:text-base ${
+              className={`min-h-11 grow rounded-full px-2 text-sm transition-colors sm:text-base ${
                 aktif ? "bg-beri font-semibold text-white" : "text-tinta hover:text-beri"
               }`}
             >
@@ -123,6 +129,21 @@ export default function HalamanToko() {
         </div>
       )}
 
+      {tab === "bayar" && (
+        <Bagian judul="Pembayaran">
+          <FormulirBayar toko={data} onBerubah={berubah} />
+        </Bagian>
+      )}
+      {tab === "antar" && (
+        <Bagian judul="Pengantaran">
+          <FormulirAntar toko={data} onBerubah={berubah} />
+        </Bagian>
+      )}
+      {tab === "notifikasi" && (
+        <Bagian judul="Notifikasi">
+          <PengaturanPerangkat />
+        </Bagian>
+      )}
       <div className="pt-2">
         <Tombol ragam="garis" onClick={() => void keluar()}>
           Keluar

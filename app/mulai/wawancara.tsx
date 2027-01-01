@@ -8,6 +8,7 @@ import { useGulirBawah } from "@/components/chat/use-gulir-bawah";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
+import { metodeBelumLengkap } from "@/lib/agen/rekening";
 import { api } from "@/lib/klien/api";
 import { useObrolan } from "@/lib/klien/use-obrolan";
 import type { Kemajuan, KunciLangkah, Toko } from "@/lib/tipe";
@@ -18,6 +19,7 @@ const LABEL_LANGKAH: Record<KunciLangkah, { pendek: string; judul: string; opsio
   produk: { pendek: "Kue", judul: "Daftar kue" },
   foto: { pendek: "Foto", judul: "Foto kue", opsional: true },
   jadwal: { pendek: "Jadwal", judul: "Jadwal & kapasitas" },
+  bayar: { pendek: "Bayar", judul: "Pembayaran", opsional: true },
   aturan: { pendek: "Aturan", judul: "Aturan toko", opsional: true },
   coba: { pendek: "Coba", judul: "Coba jadi pembeli", opsional: true },
 };
@@ -34,7 +36,7 @@ function Langkah({ kemajuan }: { kemajuan: Kemajuan }) {
   return (
     <div className="px-4 pb-3">
       <p className="mb-2 text-sm font-semibold text-beri">{teks}</p>
-      <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
+      <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-7">
         {kemajuan.langkah.map((l, i) => {
           const selesai = l.selesai || l.dilewati;
           const aktif = l.kunci === kemajuan.berikutnya;
@@ -67,6 +69,9 @@ export function Wawancara() {
 
   const terakhir = data?.pesan.at(-1);
   const langkah = data?.kemajuan.berikutnya;
+  const ucapan = data?.pesan.filter((p) => p.dari === "penjual").map((p) => p.isi) ?? [];
+  const menungguQris =
+    toko.data?.cara_bayar === "di_muka" && !sudahBuka && metodeBelumLengkap(ucapan, toko.data).includes("QRIS");
   const membahasFoto = langkah === "foto" && /foto/i.test(terakhir?.isi ?? "");
   const pilihan = sibuk || langkah === null ? [] : (terakhir?.pilihan ?? []);
 
@@ -109,8 +114,10 @@ export function Wawancara() {
             <PanelLangkah
               kemajuan={data.kemajuan}
               membahasFoto={membahasFoto}
+              menungguQris={menungguQris}
               onBerubah={() => mutate()}
               onFotoLengkap={() => kirimPesan("Fotonya sudah semua")}
+              onQrisTerpasang={() => kirimPesan("Foto QRIS sudah saya pasang")}
             />
           )}
           {pilihan.length > 0 && (

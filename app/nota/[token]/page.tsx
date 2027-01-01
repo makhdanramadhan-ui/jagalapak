@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LabelStatus } from "@/components/label-status";
 import { bacaNota } from "@/lib/db/publik";
-import { rupiah, tanggalPanjang } from "@/lib/format";
+import { rupiah, waktuTerima } from "@/lib/format";
 import { AksiNota } from "./aksi-nota";
 
 export const metadata: Metadata = { title: "Nota", robots: { index: false } };
@@ -16,8 +16,9 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
   const ringkasan = [
     `Nota ${nota.kode} — ${namaToko}`,
     ...nota.item.map((i) => `• ${i.jumlah}× ${i.nama_produk}: ${rupiah(i.harga_satuan * i.jumlah)}`),
+    ...(nota.ongkir > 0 ? [`Ongkir: ${rupiah(nota.ongkir)}`] : []),
     `Total: ${rupiah(nota.total)}`,
-    `Diambil: ${tanggalPanjang(nota.tanggal_ambil)}`,
+    `${nota.cara_terima === "antar" ? "Diantar" : "Diambil"}: ${waktuTerima(nota)}`,
     ...(nota.catatan ? [`Catatan: ${nota.catatan}`] : []),
   ].join("\n");
 
@@ -49,14 +50,20 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
                 <p className="shrink-0 tabular-nums">{rupiah(item.harga_satuan * item.jumlah)}</p>
               </li>
             ))}
+            {nota.ongkir > 0 && (
+              <li className="flex justify-between gap-4">
+                Ongkir <span className="tabular-nums">{rupiah(nota.ongkir)}</span>
+              </li>
+            )}
           </ul>
           <p className="flex items-baseline justify-between py-5 text-lg font-semibold">
             Total <span className="text-3xl font-bold text-toko tabular-nums">{rupiah(nota.total)}</span>
           </p>
           <div className="rounded-2xl bg-toko-muda px-5 py-4 text-center">
-            <p className="text-redup">Diambil</p>
-            <p className="font-serif text-xl">{tanggalPanjang(nota.tanggal_ambil)}</p>
-            {toko.jam_buka && <p className="mt-1 text-redup">Buka {toko.jam_buka}</p>}
+            <p className="text-redup">{nota.cara_terima === "antar" ? "Diantar" : "Diambil"}</p>
+            <p className="font-serif text-xl">{waktuTerima(nota)}</p>
+            {nota.alamat_antar && <p className="mt-1">{nota.alamat_antar}</p>}
+            {nota.cara_terima === "ambil" && toko.jam_buka && <p className="mt-1 text-redup">Buka {toko.jam_buka}</p>}
           </div>
           {nota.catatan && <p className="mt-5">Catatan: {nota.catatan}</p>}
         </div>
