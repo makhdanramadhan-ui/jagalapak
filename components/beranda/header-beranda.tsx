@@ -18,7 +18,7 @@ const NAV_BERANDA = [
   {
     href: "#cara-kerja",
     label: "Cara kerja",
-    ringkas: "Chat AI langsung jadi pesanan",
+    ringkas: "Satu percakapan jadi tiga hasil",
     Ikon: MessageCircle,
   },
   {
