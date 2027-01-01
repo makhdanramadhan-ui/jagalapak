@@ -26,7 +26,9 @@ export function FormulirAkun({ daftar, lanjut, google, galatAwal }: Props) {
   const [email, setEmail] = useState("");
   const [sandi, setSandi] = useState("");
   const [terlihat, setTerlihat] = useState(false);
+  const [pakaiEmail, setPakaiEmail] = useState(false);
   const { sibuk, galat, jalankan } = useAksi();
+  const tampilFormEmail = !google || (!daftar && pakaiEmail);
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -65,45 +67,56 @@ export function FormulirAkun({ daftar, lanjut, google, galatAwal }: Props) {
         {google && (
           <div className="mt-8">
             <TombolGoogle lanjut={lanjut} />
-            <p className="mt-6 flex items-center gap-4 text-redup before:h-px before:flex-1 before:bg-garis after:h-px after:flex-1 after:bg-garis">
-              atau pakai email
-            </p>
+            {!tampilFormEmail && <PesanGalat>{galatAwal}</PesanGalat>}
           </div>
         )}
-        <form onSubmit={submit} className={`space-y-5 ${google ? "mt-6" : "mt-8"}`}>
-          <Isian
-            label="Email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <Isian
-            label={daftar ? "Kata sandi, minimal 8 huruf atau angka" : "Kata sandi"}
-            type={terlihat ? "text" : "password"}
-            autoComplete={daftar ? "new-password" : "current-password"}
-            minLength={daftar ? 8 : undefined}
-            maxLength={72}
-            required
-            value={sandi}
-            onChange={(e) => setSandi(e.target.value)}
-            akhir={
-              <button
-                type="button"
-                aria-label={terlihat ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
-                onClick={() => setTerlihat(!terlihat)}
-                className="grid size-12 place-items-center text-redup hover:text-tinta"
-              >
-                {terlihat ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
-              </button>
-            }
-          />
-          <PesanGalat>{galat ?? galatAwal}</PesanGalat>
-          <Tombol type="submit" disabled={sibuk} className="w-full">
-            {sibuk ? "Mohon tunggu" : daftar ? "Buat toko" : "Masuk"}
-          </Tombol>
-        </form>
+        {tampilFormEmail && (
+          <form onSubmit={submit} className={`space-y-5 ${google ? "mt-6 border-t border-garis pt-6" : "mt-8"}`}>
+            <Isian
+              label="Email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <Isian
+              label={daftar ? "Kata sandi, minimal 8 huruf atau angka" : "Kata sandi"}
+              type={terlihat ? "text" : "password"}
+              autoComplete={daftar ? "new-password" : "current-password"}
+              minLength={daftar ? 8 : undefined}
+              maxLength={72}
+              required
+              value={sandi}
+              onChange={(e) => setSandi(e.target.value)}
+              akhir={
+                <button
+                  type="button"
+                  aria-label={terlihat ? "Sembunyikan kata sandi" : "Lihat kata sandi"}
+                  onClick={() => setTerlihat(!terlihat)}
+                  className="grid size-12 place-items-center text-redup hover:text-tinta"
+                >
+                  {terlihat ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+                </button>
+              }
+            />
+            <PesanGalat>{galat ?? galatAwal}</PesanGalat>
+            <Tombol type="submit" disabled={sibuk} className="w-full">
+              {sibuk ? "Mohon tunggu" : daftar ? "Buat toko" : "Masuk"}
+            </Tombol>
+          </form>
+        )}
+        {google && !daftar && (
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={() => setPakaiEmail((v) => !v)}
+              className="inline-flex min-h-10 items-center text-sm text-redup underline underline-offset-4 hover:text-beri"
+            >
+              {pakaiEmail ? "Sembunyikan login email" : "Masuk akun demo"}
+            </button>
+          </div>
+        )}
         <p className="mt-6 text-center text-redup">
           {daftar ? "Sudah punya toko? " : "Belum punya toko? "}
           <Link

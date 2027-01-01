@@ -12,7 +12,7 @@ import { bacaRekening, metodeBelumLengkap, tulisSatuRekening } from "./rekening"
 const BATAS_RIWAYAT = 24;
 
 export const SAPAAN =
-  'Halo Kak! Saya asisten AI Kuelola. Saya bantu siapkan tokonya ya, pelan-pelan saja. Nama usahanya apa? Contohnya "Kue Bunda".';
+  'Halo Kak! Saya AI Builder Kuelola. Dari obrolan ini saya siapkan website katalog pembeli, dashboard admin, dan agen AI toko Anda. Pelan-pelan saja ya. Nama usahanya apa? Contohnya "Kue Bunda".';
 
 const PESAN_BINGUNG = "Maaf Kak, saya belum menangkap maksudnya. Boleh diulang pelan-pelan, satu hal dulu saja?";
 const PESAN_GANGGUAN =
@@ -106,7 +106,7 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kem
     ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
   const berikutnya = langkahBayar(toko, obrolan, kemajuan) ?? langkahBiasa;
-  return `Kamu asisten AI Kuelola yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
+  return `Kamu AI Builder Kuelola yang membantu penjual kue rumahan menyiapkan sistem toko online (website katalog pembeli, dashboard admin, dan agen AI toko) lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
 - Tulisan "Tombol: A; B" di bagian KEADAAN SEKARANG berarti panggil beri_pilihan dengan A dan B sebelum bertanya, termasuk saat menjelaskan ulang.
