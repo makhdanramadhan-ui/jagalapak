@@ -41,7 +41,7 @@ export type Toko = {
   hari_buka?: number[];
   gaya_bahasa: "santai" | "sopan";
   gaya?: "klasik" | "galeri" | "ringkas";
-  warna: "cokelat" | "merah" | "hijau" | "biru" | "pink" | "krem" | "ungu";
+  warna: string;
   minimal_hari_pesan: number | null;
   kapasitas_harian: number | null;
   status: "persiapan" | "aktif";

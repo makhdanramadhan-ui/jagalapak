@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Kemajuan, Toko } from "@/lib/tipe";
+import { normalisasiWarna } from "@/lib/warna";
 import { temukanProduk } from "./cari-produk";
 import { rupiah } from "@/lib/format";
 import { rapikanNama, slugDariNama } from "./format";
@@ -78,11 +79,27 @@ export function buatAlatPendamping(
         alamat: z.string().trim().max(300).optional(),
         jam_buka: z.string().trim().max(120).optional(),
         gaya_bahasa: z.enum(["santai", "sopan"]).optional().describe("Cara asisten bicara ke pembeli"),
-        warna: z.enum(["cokelat", "merah", "hijau", "biru"]).optional(),
+        warna: z
+          .string()
+          .trim()
+          .min(1)
+          .max(20)
+          .optional()
+          .describe("Warna toko bebas: preset (cokelat, merah, hijau, biru, pink, krem, ungu) atau kode hex #rrggbb seperti #7c3aed"),
       }),
       jalankan: async (masukan) => {
         await tokoPersiapan();
         const perubahan: PerubahanToko = { ...masukan };
+        if (masukan.warna) {
+          const warna = normalisasiWarna(masukan.warna);
+          if (!warna) {
+            throw new GalatAlat(
+              "masukan_tidak_valid",
+              "Gunakan kode hex 6 digit seperti #7c3aed atau nama warna: cokelat, merah, hijau, biru, pink, krem, ungu.",
+            );
+          }
+          perubahan.warna = warna;
+        }
         if (masukan.nama) {
           perubahan.nama = rapikanNama(masukan.nama);
           perubahan.slug = await slugUnik(penyimpanan, tokoId, masukan.nama);

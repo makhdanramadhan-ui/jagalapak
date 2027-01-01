@@ -39,6 +39,18 @@
   --toko: #2a5583;
   --toko-muda: #e3edf7;
 }
+[data-warna="pink"] {
+  --toko: #b8326a;
+  --toko-muda: #fce8f1;
+}
+[data-warna="krem"] {
+  --toko: #8a5a2b;
+  --toko-muda: #f8f1e5;
+}
+[data-warna="ungu"] {
+  --toko: #6d3b8e;
+  --toko-muda: #f2eaf8;
+}
 
 @layer base {
   html {

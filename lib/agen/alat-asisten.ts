@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { rupiah } from "@/lib/format";
 import type { StatusPesanan, Toko } from "@/lib/tipe";
+import { normalisasiWarna } from "@/lib/warna";
 import { temukanProduk } from "./cari-produk";
 import { rapikanNama } from "./format";
 import { GalatAlat } from "./galat";
@@ -82,7 +83,13 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         nama: z.string().trim().min(1).max(80).optional(),
         deskripsi: z.string().trim().max(500).optional().describe("Cerita singkat di halaman toko"),
         alamat: z.string().trim().max(300).optional(),
-        warna: z.enum(["cokelat", "merah", "hijau", "biru"]).optional().describe("Warna halaman toko"),
+        warna: z
+          .string()
+          .trim()
+          .min(1)
+          .max(20)
+          .optional()
+          .describe("Warna halaman toko: preset (cokelat, merah, hijau, biru, pink, krem, ungu) atau kode hex #rrggbb seperti #7c3aed"),
         gaya_bahasa: z.enum(["santai", "sopan"]).optional().describe("Cara AI bicara ke pembeli"),
         hari_buka: z.array(z.enum(NAMA_HARI)).min(1).optional().describe("Semua hari buka satu per satu"),
         jam: z.string().trim().max(60).optional().describe('Contoh "08.00-17.00"'),
@@ -95,7 +102,18 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         if (Boolean(hari_buka) !== Boolean(jam)) {
           throw new GalatAlat("masukan_tidak_valid", "Isi hari_buka dan jam sekaligus. Salin yang tidak berubah dari DATA TOKO.");
         }
-        const perubahan = { ...isi, ...(hari_buka && { jam_buka: `${tulisHariBuka(hari_buka)}, ${jam}` }) };
+        const warna = isi.warna ? normalisasiWarna(isi.warna) : undefined;
+        if (isi.warna && !warna) {
+          throw new GalatAlat(
+            "masukan_tidak_valid",
+            "Gunakan kode hex 6 digit seperti #7c3aed atau nama warna: cokelat, merah, hijau, biru, pink, krem, ungu.",
+          );
+        }
+        const perubahan = {
+          ...isi,
+          ...(warna && { warna }),
+          ...(hari_buka && { jam_buka: `${tulisHariBuka(hari_buka)}, ${jam}` }),
+        };
         if (Object.keys(perubahan).length === 0) {
           throw new GalatAlat("masukan_tidak_valid", "Belum ada yang diubah. Tanyakan apa yang mau diganti.");
         }

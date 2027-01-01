@@ -13,15 +13,9 @@ import { bacaRekening, BATAS_REKENING, tulisRekening, type Rekening } from "@/li
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { CaraBayar, Toko } from "@/lib/tipe";
+import { gayaWarna, labelWarna, normalisasiWarna, WARNA_BAWAAN, warnaKeHex } from "@/lib/warna";
 
 type Props = { toko: Toko; onBerubah: (toko: Toko) => Promise<unknown> };
-
-const WARNA: { nilai: Toko["warna"]; teks: string; keterangan: string; hex: string; muda: string }[] = [
-  { nilai: "cokelat", teks: "Cokelat", keterangan: "Hangat & klasik", hex: "#6b3f2a", muda: "#f7ecdf" },
-  { nilai: "merah", teks: "Merah", keterangan: "Ceria & khas Kuelola", hex: "#a1264b", muda: "#fbe8e8" },
-  { nilai: "hijau", teks: "Hijau", keterangan: "Segar & alami", hex: "#2b6243", muda: "#e5f1e1" },
-  { nilai: "biru", teks: "Biru", keterangan: "Tenang & bersih", hex: "#2a5583", muda: "#e3edf7" },
-];
 
 const BAYAR: { nilai: CaraBayar; teks: string }[] = [
   { nilai: "di_muka", teks: "Sebelum dibuat" },
@@ -139,9 +133,11 @@ function PemilihWarna({
   onPilih: (nilai: Toko["warna"]) => void;
 }) {
   const [terbuka, setTerbuka] = useState(false);
+  const [hexInput, setHexInput] = useState(() => warnaKeHex(nilai));
   const labelId = useId();
   const ref = useTutupLuar(terbuka, () => setTerbuka(false));
-  const aktif = WARNA.find((w) => w.nilai === nilai) ?? WARNA[0];
+  const aktif = WARNA_BAWAAN.find((w) => w.nilai === nilai);
+  const warnaHex = warnaKeHex(nilai);
 
   return (
     <div ref={ref}>
@@ -159,9 +155,9 @@ function PemilihWarna({
         }`}
       >
         <span className="flex items-center gap-3">
-          <span aria-hidden className="size-6 shrink-0 rounded-full" style={{ backgroundColor: aktif.hex }} />
-          <span className="font-medium">{aktif.teks}</span>
-          <span className="text-sm text-redup">· {aktif.keterangan}</span>
+          <span aria-hidden className="size-6 shrink-0 rounded-full" style={{ backgroundColor: warnaHex }} />
+          <span className="font-medium">{aktif ? aktif.teks : labelWarna(nilai)}</span>
+          <span className="text-sm text-redup">· {aktif ? aktif.keterangan : "Warna kustom"}</span>
         </span>
         <ChevronDown
           aria-hidden
@@ -169,47 +165,70 @@ function PemilihWarna({
         />
       </button>
       {terbuka && (
-        <ul
-          role="listbox"
-          aria-labelledby={labelId}
-          className="muncul mt-2 space-y-1.5 rounded-2xl border border-garis bg-putih p-2 shadow-[0_12px_28px_-14px_rgb(59_23_32/0.35)]"
-        >
-          {WARNA.map((w) => {
-            const dipilih = w.nilai === nilai;
-            return (
-              <li key={w.nilai} role="option" aria-selected={dipilih}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onPilih(w.nilai);
-                    setTerbuka(false);
-                  }}
-                  style={dipilih ? { backgroundColor: w.muda } : undefined}
-                  className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${
-                    dipilih ? "" : "hover:bg-kertas"
-                  }`}
-                >
-                  <span className="flex items-center gap-3">
-                    <span aria-hidden className="flex items-center">
-                      <span className="size-6 rounded-full" style={{ backgroundColor: w.hex }} />
-                      <span
-                        className="-ml-2 size-5 rounded-full border-2"
-                        style={{ backgroundColor: w.muda, borderColor: w.hex }}
-                      />
-                    </span>
-                    <span>
-                      <span className="block font-semibold" style={dipilih ? { color: w.hex } : undefined}>
-                        {w.teks}
+        <div className="muncul mt-2 space-y-2 rounded-2xl border border-garis bg-putih p-2 shadow-[0_12px_28px_-14px_rgb(59_23_32/0.35)]">
+          <ul role="listbox" aria-labelledby={labelId} className="space-y-1.5">
+            {WARNA_BAWAAN.map((w) => {
+              const dipilih = w.nilai === nilai;
+              return (
+                <li key={w.nilai} role="option" aria-selected={dipilih}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onPilih(w.nilai);
+                      setHexInput(w.hex);
+                      setTerbuka(false);
+                    }}
+                    style={dipilih ? { backgroundColor: w.muda } : undefined}
+                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 text-left transition-colors ${
+                      dipilih ? "" : "hover:bg-kertas"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <span aria-hidden className="flex items-center">
+                        <span className="size-6 rounded-full" style={{ backgroundColor: w.hex }} />
+                        <span
+                          className="-ml-2 size-5 rounded-full border-2"
+                          style={{ backgroundColor: w.muda, borderColor: w.hex }}
+                        />
                       </span>
-                      <span className="block text-sm text-redup">{w.keterangan}</span>
+                      <span>
+                        <span className="block font-semibold" style={dipilih ? { color: w.hex } : undefined}>
+                          {w.teks}
+                        </span>
+                        <span className="block text-sm text-redup">{w.keterangan}</span>
+                      </span>
                     </span>
-                  </span>
-                  {dipilih && <Check aria-hidden className="size-5 shrink-0" style={{ color: w.hex }} />}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    {dipilih && <Check aria-hidden className="size-5 shrink-0" style={{ color: w.hex }} />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex items-center gap-2 border-t border-garis px-2 pt-2.5 pb-1">
+            <input
+              type="color"
+              aria-label="Pilih warna bebas"
+              value={warnaHex}
+              onChange={(e) => {
+                setHexInput(e.target.value);
+                onPilih(e.target.value);
+              }}
+              className="h-10 w-12 shrink-0 cursor-pointer rounded-lg border border-garis bg-putih p-1"
+            />
+            <input
+              type="text"
+              aria-label="Kode warna hex"
+              placeholder="#7c3aed"
+              value={hexInput}
+              onChange={(e) => {
+                setHexInput(e.target.value);
+                const sah = normalisasiWarna(e.target.value);
+                if (sah) onPilih(sah);
+              }}
+              className="min-h-10 w-full rounded-xl border border-garis-tegas bg-putih px-3 font-mono text-sm text-tinta focus:border-beri focus:outline-none"
+            />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -309,7 +328,7 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
 
       <aside aria-label="Pratinjau katalog pembeli" className="lg:sticky lg:top-6">
         <p className="mb-2 text-sm font-medium text-redup">Pratinjau tampilan pembeli</p>
-        <div data-warna={warna} className="overflow-hidden rounded-3xl border border-garis bg-toko-muda">
+        <div data-warna={warna} style={gayaWarna(warna)} className="overflow-hidden rounded-3xl border border-garis bg-toko-muda">
           <Tenda />
           <div className="px-5 py-6 text-center">
             {toko.logo_url && <LogoToko url={toko.logo_url} className="mx-auto mb-3 size-20" />}
