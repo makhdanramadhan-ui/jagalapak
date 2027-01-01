@@ -137,13 +137,14 @@ export default function HalamanDepan() {
                   ))}
                 </div>
               </div>
-              <div className="flex items-center justify-between gap-4 px-6 py-6 sm:px-8">
+              <div className="flex flex-col gap-5 px-6 py-6 sm:flex-row sm:items-center sm:justify-between sm:px-8">
                 <div>
                   <h3 className="font-serif text-3xl text-toko">Kue Bunda</h3>
                   <p className="mt-1 text-redup">Brownies, bolu marmer, dan kue ulang tahun</p>
                 </div>
-                <span className="grid size-12 shrink-0 place-items-center rounded-full bg-toko text-white transition-transform duration-200 ease-out group-hover:translate-x-1">
-                  <ArrowRight aria-hidden />
+                <span className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-full bg-toko px-6 font-semibold text-white">
+                  Lihat toko
+                  <ArrowRight aria-hidden className="size-5 transition-transform duration-200 ease-out group-hover:translate-x-1" />
                 </span>
               </div>
             </Link>
