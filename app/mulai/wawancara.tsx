@@ -7,6 +7,7 @@ import { KolomTulis } from "@/components/chat/kolom-tulis";
 import { GelembungPendamping } from "@/components/chat/pesan-pendamping";
 import { useGulirBawah } from "@/components/chat/use-gulir-bawah";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
+import { KabarMasuk } from "@/components/ui/kabar-masuk";
 import { Merek } from "@/components/ui/merek";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { metodeBelumLengkap } from "@/lib/agen/rekening";
@@ -146,6 +147,7 @@ export function Wawancara() {
 
       <div ref={daftar} aria-live="polite" className="flex-1 overflow-y-auto px-4 py-5">
         <div className="mx-auto max-w-2xl space-y-3">
+          <KabarMasuk />
           {!sudahBuka && <KartuBuilder />}
           {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
           {!error && !data && <Memuat />}
