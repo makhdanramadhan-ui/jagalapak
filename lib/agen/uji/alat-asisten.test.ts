@@ -107,8 +107,17 @@ describe("ubah toko dan kue", () => {
   it("menolak harga janggal dan kue kembar", async () => {
     const { produk, panggil } = siapkan();
     await expect(panggil("ubah_kue", { produk_id: "brownies", harga: 60 })).rejects.toThrow("Rp60.000");
-    await expect(panggil("tambah_kue", { nama: "brownies", harga: 60_000, cara_jual: "siap", stok: 1 })).rejects.toThrow("sudah ada");
+    await expect(panggil("tambah_kue", { nama: "brownies", harga: 60_000, satuan: "kotak", cara_jual: "siap", stok: 1 })).rejects.toThrow("sudah ada");
     expect(produk).toHaveLength(1);
+  });
+
+  it("menambah kue dengan satuan yang dirapikan dan menolak tanpa satuan", async () => {
+    const { produk, samping, panggil } = siapkan();
+    const bolu = { nama: "bolu", harga: 65_000, cara_jual: "siap", stok: 2 };
+    await expect(panggil("tambah_kue", bolu)).rejects.toThrow();
+    await panggil("tambah_kue", { ...bolu, satuan: "Per Loyang" });
+    expect(produk.find((p) => p.nama === "Bolu")?.satuan).toBe("loyang");
+    expect(samping.tersimpan).toEqual(["Kue baru: Bolu, Rp65.000 per loyang"]);
   });
 
   it("tidak menghapus jam saat hanya hari buka yang disebut", async () => {

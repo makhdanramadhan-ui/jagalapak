@@ -42,8 +42,8 @@ export type KonteksToko = {
 export type HasilSampingToko = { pesananId?: string; diteruskan: boolean; diajukan: boolean; tagihan?: string };
 
 function ringkasProduk(produk: Produk) {
-  const { id, nama, deskripsi, harga, cara_jual, stok, detail_wajib } = produk;
-  return { id, nama, deskripsi, harga, cara_jual, stok: cara_jual === "siap" ? stok : null, detail_wajib };
+  const { id, nama, deskripsi, harga, satuan, cara_jual, stok, detail_wajib } = produk;
+  return { id, nama, deskripsi, harga, satuan, cara_jual, stok: cara_jual === "siap" ? stok : null, detail_wajib };
 }
 
 function cocokkanProduk(produk: Produk[], kataKunci: string): Produk[] {

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import useSWR from "swr";
 import { BagikanToko } from "@/components/bagikan-toko";
 import { FotoKue } from "@/components/ui/foto-kue";
+import { HargaKue } from "@/components/ui/harga-kue";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { Merek } from "@/components/ui/merek";
 import { Tenda } from "@/components/ui/tenda";
@@ -12,6 +13,7 @@ import { bacaRekening, tulisSatuRekening } from "@/lib/agen/rekening";
 import { rupiah } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
+import { tulisJumlah } from "@/lib/satuan";
 import type { Pendampingan, Pengetahuan, Produk, Toko } from "@/lib/tipe";
 
 function Bagian({ judul, ubah, children }: { judul: string; ubah: string; children: ReactNode }) {
@@ -115,10 +117,10 @@ export function PeriksaToko() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{p.nama}</p>
                   <p className="text-redup">
-                    {p.cara_jual === "siap" ? `Sudah jadi, ada ${p.stok}` : "Dibuat setelah dipesan"}
+                    {p.cara_jual === "siap" ? `Sudah jadi, ada ${tulisJumlah(p.stok, p)}` : "Dibuat setelah dipesan"}
                   </p>
                 </div>
-                <p className="tabular-nums">{rupiah(p.harga)}</p>
+                <HargaKue kue={p} className="text-right" />
               </li>
             ))}
           </ul>

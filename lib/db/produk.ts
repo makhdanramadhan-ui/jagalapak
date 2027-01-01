@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { skemaSatuan } from "@/lib/satuan";
 import type { Produk } from "@/lib/tipe";
 import { hasilWajib } from "./galat";
 import { bacaGambarMasuk } from "./gambar";
@@ -12,6 +13,7 @@ const kolom = {
   nama: z.string().trim().min(1).max(80),
   deskripsi: z.string().trim().max(500),
   harga: z.number().int().min(1).max(100_000_000),
+  satuan: skemaSatuan,
   cara_jual: z.enum(["siap", "preorder"]),
   stok: z.number().int().min(0).max(100_000),
   detail_wajib: z.array(z.string().trim().min(1).max(40)).max(6),
@@ -21,6 +23,7 @@ const kolom = {
 export const skemaProdukBaru = z.object({
   ...kolom,
   deskripsi: kolom.deskripsi.default(""),
+  satuan: kolom.satuan.default(""),
   stok: kolom.stok.default(0),
   detail_wajib: kolom.detail_wajib.default([]),
   aktif: kolom.aktif.default(true),

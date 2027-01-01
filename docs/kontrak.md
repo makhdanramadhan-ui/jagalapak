@@ -248,7 +248,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 
 | Alat | Masukan | Hasil |
 | --- | --- | --- |
-| `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, cara_jual, stok, detail_wajib }] }` |
+| `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, satuan, cara_jual, stok, detail_wajib }] }` |
 | `cek_stok` | `{ produk_id, jumlah }` | `{ cukup, stok }` |
 | `cek_tanggal` | `{ tanggal, produk_id: [] }` | `{ bisa, alasan, tanggal_terdekat }` |
 | `simpan_draf` | `{ item: [{ produk_id, jumlah, detail }], tanggal_ambil, catatan }` | `{ pesanan_id, kode, item, total }` |
@@ -266,7 +266,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 | Alat | Masukan | Hasil |
 | --- | --- | --- |
 | `simpan_profil` | Sebagian dari `{ nama, deskripsi, alamat, jam_buka, gaya_bahasa, warna }` | `{ toko }` |
-| `simpan_produk` | `{ produk_id?, nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
+| `simpan_produk` | `{ produk_id?, nama, harga, satuan?, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
 | `hapus_produk` | `{ produk_id }` | `{ dihapus: true }` |
 | `simpan_jadwal` | `{ hari_buka?, jam?, minimal_hari_pesan, kapasitas_harian }` | `{ toko }` |
 | `simpan_pengetahuan` | `{ topik, isi }` | `{ pengetahuan }` |
@@ -283,8 +283,8 @@ Tombol **Tanya AI** di semua halaman dashboard. Pesanan, kue, aturan, libur, pen
 | Alat | Masukan |
 | --- | --- |
 | `ubah_toko` | Sebagian dari `{ nama, deskripsi, alamat, warna, gaya_bahasa, hari_buka, jam, minimal_hari_pesan, kapasitas_harian }` |
-| `tambah_kue` | `{ nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` |
-| `ubah_kue` | `{ produk_id, nama?, harga?, stok?, cara_jual?, deskripsi?, detail_wajib?, dijual? }` |
+| `tambah_kue` | `{ nama, harga, satuan, cara_jual, stok?, deskripsi?, detail_wajib? }` |
+| `ubah_kue` | `{ produk_id, nama?, harga?, satuan?, stok?, cara_jual?, deskripsi?, detail_wajib?, dijual? }` |
 | `atur_libur` | `{ tanggal, hari, libur }` |
 | `simpan_aturan` | `{ topik, isi }` |
 | `hapus_aturan` | `{ topik }` |

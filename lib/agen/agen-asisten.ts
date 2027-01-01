@@ -1,4 +1,5 @@
 import { rupiah } from "@/lib/format";
+import { tulisHarga } from "@/lib/satuan";
 import type { HasilPendamping, Pengetahuan, Percakapan, Produk, Ringkasan, StatusPesanan, TanggalTutup, Toko } from "@/lib/tipe";
 import { susunRiwayat } from "./agen-pendamping";
 import { tulisKalender, tulisTerima, type KebutuhanAgen } from "./agen-toko";
@@ -71,7 +72,7 @@ function tulisPesananAktif(toko: Toko, pesanan: PesananToko[]): string {
 function tulisKue(p: Produk): string {
   const cara = p.cara_jual === "siap" ? `siap, stok ${p.stok}` : "dibuat setelah dipesan";
   const detail = p.detail_wajib.join(", ") || "tidak ada";
-  return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)}, ${cara}, ${p.aktif ? "dijual" : "TIDAK DIJUAL"}, ditanyakan: ${detail}, foto ${p.foto_url ? "ada" : "belum"}. ${p.deskripsi}`;
+  return `- ${p.nama} (id ${p.id}): ${tulisHarga(p)}, ${cara}, ${p.aktif ? "dijual" : "TIDAK DIJUAL"}, ditanyakan: ${detail}, foto ${p.foto_url ? "ada" : "belum"}. ${p.deskripsi}`;
 }
 
 function tulisPengantaran({ ongkir, wilayah_antar }: Toko): string {
