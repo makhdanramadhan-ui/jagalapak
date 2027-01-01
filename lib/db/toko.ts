@@ -3,6 +3,7 @@ import { z } from "zod";
 import { alamatToko, hitungKemajuan } from "@/lib/agen";
 import type { Pengetahuan, TanggalTutup, Toko } from "@/lib/tipe";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
+import { simpanFotoPublik, type Gambar } from "./gambar";
 import { dbServer } from "./klien";
 
 export const skemaToko = z
@@ -45,6 +46,14 @@ export async function ubahToko(toko: Toko, isi: z.output<typeof skemaToko>): Pro
   return hasilWajib(
     await dbServer().from("toko").update(perubahan).eq("id", toko.id).select("*").single<Toko>(),
     "Mengubah toko",
+  );
+}
+
+export async function pasangLogo(tokoId: string, gambar: Gambar): Promise<Toko> {
+  const logo_url = await simpanFotoPublik(`${tokoId}/logo`, gambar);
+  return hasilWajib(
+    await dbServer().from("toko").update({ logo_url }).eq("id", tokoId).select("*").single<Toko>(),
+    "Memasang logo",
   );
 }
 

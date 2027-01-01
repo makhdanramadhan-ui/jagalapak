@@ -36,8 +36,8 @@ export async function katalog(toko: Toko): Promise<Katalog> {
     hasilWajib<Produk[]>(semua, "Membaca kue"),
     hasilWajib<StokDitahan>(ditahan, "Membaca stok yang ditahan"),
   );
-  const { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp } = toko;
-  return { toko: { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp }, produk };
+  const { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp, logo_url } = toko;
+  return { toko: { nama, slug, deskripsi, alamat, jam_buka, warna, nomor_whatsapp, logo_url }, produk };
 }
 
 export async function pelangganDari(

@@ -355,6 +355,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | --- | --- | --- |
 | `GET /api/toko-saya` | | `Toko` |
 | `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian` | `Toko` |
+| `POST /api/toko-saya/logo` | `multipart/form-data`, field `foto` | `Toko` |
 | `POST /api/toko-saya/buka` | | `Toko` |
 | `GET /api/pendamping` | | `Pendampingan` |
 | `POST /api/pendamping` | `{ pesan }` | `Pendampingan` |

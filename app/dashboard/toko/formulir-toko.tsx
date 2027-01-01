@@ -5,9 +5,10 @@ import { Check, ChevronDown, MessageCircle } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode, type SubmitEvent } from "react";
 import { Isian, IsianPanjang, PilihSatu } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
+import { LogoToko } from "@/components/ui/logo-toko";
 import { Tenda } from "@/components/ui/tenda";
 import { Tombol } from "@/components/ui/tombol";
-import { TombolQris } from "@/components/ui/tombol-foto";
+import { TombolLogo, TombolQris } from "@/components/ui/tombol-foto";
 import { bacaRekening, BATAS_REKENING, tulisRekening, type Rekening } from "@/lib/agen/rekening";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
@@ -271,6 +272,10 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
         setTersimpan={setTersimpan}
         isi={() => ({ nama, deskripsi, alamat, jam_buka: jamBuka, gaya_bahasa: gaya, warna })}
       >
+        <div className="flex flex-wrap items-center gap-4">
+          {toko.logo_url && <LogoToko url={toko.logo_url} className="size-20" />}
+          <TombolLogo terpasang={Boolean(toko.logo_url)} onSelesai={onBerubah} />
+        </div>
         <Isian label="Nama toko" required maxLength={80} value={nama} onChange={(e) => setNama(e.target.value)} />
         <IsianPanjang
           label="Cerita singkat toko"
@@ -307,6 +312,7 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
         <div data-warna={warna} className="overflow-hidden rounded-3xl border border-garis bg-toko-muda">
           <Tenda />
           <div className="px-5 py-6 text-center">
+            {toko.logo_url && <LogoToko url={toko.logo_url} className="mx-auto mb-3 size-20" />}
             <p className="font-serif text-3xl text-toko">{nama || "Nama toko Anda"}</p>
             <p className="mt-1 text-sm text-redup">{deskripsi || "Cerita singkat toko kue Anda"}</p>
             <div className="mt-5 rounded-2xl bg-putih p-4 text-left">

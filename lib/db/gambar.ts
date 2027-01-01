@@ -1,6 +1,9 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { GalatApi } from "./galat";
+import { dbServer } from "./klien";
 
+const BUCKET_FOTO = "foto";
 const BATAS_FOTO = 4 * 1024 * 1024;
 
 export type Gambar = { isi: Uint8Array<ArrayBuffer>; ekstensi: string; mime: string };
@@ -20,4 +23,12 @@ export async function bacaGambarMasuk(foto: unknown): Promise<Gambar> {
   const jenis = jenisGambar(isi);
   if (!jenis) throw new GalatApi("masukan_tidak_valid", "File itu bukan foto. Pilih foto dari galeri.");
   return { isi, ...jenis };
+}
+
+export async function simpanFotoPublik(folder: string, { isi, ekstensi, mime }: Gambar): Promise<string> {
+  const jalur = `${folder}/${randomUUID()}.${ekstensi}`;
+  const penyimpanan = dbServer().storage.from(BUCKET_FOTO);
+  const { error } = await penyimpanan.upload(jalur, isi, { contentType: mime, cacheControl: "31536000" });
+  if (error) throw new Error(`Mengunggah foto: ${error.message}`);
+  return penyimpanan.getPublicUrl(jalur).data.publicUrl;
 }
