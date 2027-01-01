@@ -12,7 +12,7 @@ import { bacaRekening, metodeBelumLengkap, tulisSatuRekening } from "./rekening"
 const BATAS_RIWAYAT = 24;
 
 export const SAPAAN =
-  'Halo Kak! Saya asisten AI Kuelola. Saya bantu siapkan tokonya ya, pelan-pelan saja. Nama usahanya apa? Contohnya "Kue Bunda".';
+  'Halo Kak! Saya AI Builder Kuelola. Dari obrolan ini saya siapkan website katalog pembeli, dashboard admin, dan agen AI toko Anda. Pelan-pelan saja ya. Nama usahanya apa? Contohnya "Kue Bunda".';
 
 const PESAN_BINGUNG = "Maaf Kak, saya belum menangkap maksudnya. Boleh diulang pelan-pelan, satu hal dulu saja?";
 const PESAN_GANGGUAN =
@@ -36,7 +36,7 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
     "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan pembeli bisa membayar lewat apa saja dan sebutkan boleh lebih dari satu. Tombol: QRIS; Transfer bank; GoPay, DANA, atau OVO; Semuanya. Lalu urus tiap metode satu per satu. QRIS: minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Transfer bank: tanyakan bank apa saja, lalu nomor rekening dan atas nama siapa untuk tiap bank. E-wallet: tanyakan nomor dan atas nama siapa untuk tiap e-wallet. Memilih QRIS bukan berarti melewati langkah ini.",
   aturan:
     "Tanyakan satu per satu. Pertama, pesanan diambil sendiri atau bisa diantar. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu. Kalau bisa diantar, tanyakan ongkirnya gratis atau berapa, lalu paling jauh sampai mana. Ongkir per kilometer belum bisa, jadi tawarkan satu harga untuk semua alamat. Simpan lewat simpan_pengantaran. Setelah itu tanyakan bagaimana kalau pembeli batal dan simpan lewat simpan_pengetahuan. Boleh dilewati.",
-  coba: "Kalau warna toko belum pernah ditanyakan di obrolan, tanyakan dulu mau warna apa dan simpan lewat simpan_profil. Tombol: Cokelat; Merah; Hijau; Biru. Setelah itu ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
+  coba: "Lakukan tiga hal satu per satu. Pertama, kalau warna toko belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Hijau; Biru; Ungu; Pink. Kedua, kalau belum pernah menanyakan bot Telegram, tanyakan apakah penjual juga mau mengaktifkan link chat bot Telegram 24 jam (@Kuelolabot) untuk ditaruh di bio Instagram, atau cukup chat di website katalog saja. Tombol: Aktifkan Telegram; Chat web saja. Kalau penjual mau Telegram, berikan link Telegram tokonya dari KEADAAN SEKARANG agar bisa langsung disalin dan ditempel di bio Instagram. Ketiga, ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
 function tanpaDaftarTombol(balasan: string): string {
@@ -106,7 +106,7 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kem
     ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
   const berikutnya = langkahBayar(toko, obrolan, kemajuan) ?? langkahBiasa;
-  return `Kamu asisten AI Kuelola yang membantu penjual kue rumahan menyiapkan toko online lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
+  return `Kamu AI Builder Kuelola yang membantu penjual kue rumahan menyiapkan sistem toko online (website katalog pembeli, dashboard admin, dan agen AI toko) lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
 - Tulisan "Tombol: A; B" di bagian KEADAAN SEKARANG berarti panggil beri_pilihan dengan A dan B sebelum bertanya, termasuk saat menjelaskan ulang.
@@ -133,6 +133,7 @@ ${berikutnya}
 Kemajuan: ${status}
 Tombol Buka toko: ${kemajuan.siap_dibuka ? "sudah bisa ditekan sekarang, walaupun foto, aturan, atau percobaan belum ada" : "belum bisa, langkah nama, produk, dan jadwal harus selesai"}
 Nama: ${toko.nama ?? "belum ada"}. Alamat: ${toko.alamat || "belum ada"}. Jam buka: ${toko.jam_buka || "belum ada"}. Warna toko: ${toko.warna}.
+Link Telegram toko (siap taruh di bio IG): ${toko.slug ? `https://t.me/${(process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "Kuelolabot").replace(/^@/, "")}?start=${toko.slug}` : "belum ada"}.
 Pesan minimal: ${toko.minimal_hari_pesan ?? "belum ada"} hari sebelumnya. Batas pesanan per hari: ${toko.kapasitas_harian ?? "tidak ada"}.
 Pembayaran: ${tulisPembayaran(toko)}
 Pengantaran: ${tulisPengantaran(toko)}

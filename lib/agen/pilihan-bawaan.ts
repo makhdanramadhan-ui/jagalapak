@@ -5,7 +5,7 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [POLA_JADWAL, PILIHAN_JADWAL],
   [/buka.*hari apa|hari apa.*buka/, ["Setiap hari", "Senin-Sabtu", "Senin-Jumat"]],
   [/sudah jadi.*(dibuat|dipesan)|(dibuat|dipesan).*sudah jadi/, ["Sudah jadi", "Dibuat setelah dipesan"]],
-  [/warna/, ["Cokelat", "Merah", "Hijau", "Biru"]],
+  [/warna/, ["Cokelat", "Merah", "Hijau", "Biru", "Ungu", "Pink"]],
   [/kue (lain|lagi)/, ["Tambah kue lain", "Sudah semua"]],
   [/(cara|metode) (bayar|pembayaran) (lain|lagi)/, ["Tambah cara bayar", "Sudah semua"]],
   [/(cara|metode) (bayar|pembayaran) apa/, ["GoPay", "DANA", "OVO", "Sudah semua"]],

@@ -1,8 +1,9 @@
 "use client";
 
+import { useState } from "react";
 import useSWR from "swr";
 import { FotoKue } from "@/components/ui/foto-kue";
-import { TautanTombol } from "@/components/ui/tombol";
+import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { TombolFoto, TombolQris } from "@/components/ui/tombol-foto";
 import { api } from "@/lib/klien/api";
 import type { Kemajuan, Produk, Toko } from "@/lib/tipe";
@@ -31,11 +32,28 @@ function PanelFoto({ onBerubah, onLengkap }: { onBerubah: () => Promise<unknown>
 
 function PanelCoba() {
   const { data } = useSWR("/api/toko-saya", api<Toko>);
+  const [tersalin, setTersalin] = useState(false);
   if (!data?.slug) return null;
+  const bot = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "Kuelolabot").replace(/^@/, "");
+  const linkTele = `https://t.me/${bot}?start=${data.slug}`;
+
+  async function salinTele() {
+    try {
+      await navigator.clipboard.writeText(linkTele);
+      setTersalin(true);
+      setTimeout(() => setTersalin(false), 2500);
+    } catch {}
+  }
+
   return (
-    <TautanTombol href={`/toko/${data.slug}/chat`} className="w-full">
-      Coba jadi pembeli
-    </TautanTombol>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <TautanTombol href={`/toko/${data.slug}/chat`} className="w-full">
+        Coba jadi pembeli
+      </TautanTombol>
+      <Tombol ragam="garis" onClick={() => void salinTele()} className="w-full">
+        {tersalin ? "Link Telegram tersalin" : "Salin link Telegram (bio IG)"}
+      </Tombol>
+    </div>
   );
 }
 

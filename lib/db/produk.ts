@@ -82,3 +82,56 @@ export async function simpanFoto(tokoId: string, produkId: string, foto: unknown
   );
   return ubahProduk(tokoId, produkId, { foto_url: await simpanFotoPublik(`${tokoId}/${produkId}`, gambar) });
 }
+
+const PESAN_ADA_TRANSAKSI =
+  "Kue ini sudah pernah masuk ke riwayat pesanan, jadi tidak bisa dihapus agar catatan penjualan dan nota tetap aman.";
+
+export async function hapusProduk(tokoId: string, id: string): Promise<{ terhapus: true; id: string }> {
+  const db = dbServer();
+  const rpc = await db.rpc("hapus_produk_permanen", { p_toko_id: tokoId, p_produk_id: id });
+  if (!rpc.error) {
+    return { terhapus: true, id };
+  }
+  if (rpc.error.message.includes("tidak_ditemukan")) throw new GalatApi("tidak_ditemukan");
+  if (rpc.error.message.includes("status_tidak_sesuai") || rpc.error.code === "23503") {
+    throw new GalatApi("status_tidak_sesuai", PESAN_ADA_TRANSAKSI);
+  }
+  if (rpc.error.code !== "PGRST202" && rpc.error.code !== "42883") {
+    throw new Error(`Menghapus kue: ${rpc.error.message}`);
+  }
+
+  hasilWajib(
+    await db.from("produk").select("id").eq("toko_id", tokoId).eq("id", id).maybeSingle<{ id: string }>(),
+    "Membaca kue",
+  );
+
+  const [dipakaiPesanan, dipakaiReservasi] = await Promise.all([
+    db.from("pesanan_item").select("id").eq("produk_id", id).limit(1),
+    db.from("reservasi").select("id").eq("toko_id", tokoId).eq("produk_id", id).limit(1),
+  ]);
+  if (dipakaiPesanan.error) throw new Error(`Memeriksa pesanan kue: ${dipakaiPesanan.error.message}`);
+  if (dipakaiReservasi.error) throw new Error(`Memeriksa reservasi kue: ${dipakaiReservasi.error.message}`);
+  if ((dipakaiPesanan.data?.length ?? 0) > 0 || (dipakaiReservasi.data?.length ?? 0) > 0) {
+    throw new GalatApi("status_tidak_sesuai", PESAN_ADA_TRANSAKSI);
+  }
+
+  const hapus = await db
+    .from("produk")
+    .delete()
+    .eq("toko_id", tokoId)
+    .eq("id", id)
+    .select("id")
+    .maybeSingle<{ id: string }>();
+  if (hapus.error) {
+    if (hapus.error.code === "23503") throw new GalatApi("status_tidak_sesuai", PESAN_ADA_TRANSAKSI);
+    if (hapus.error.code === "42501") {
+      throw new GalatApi(
+        "layanan_tidak_tersedia",
+        "Fitur hapus kue belum aktif di database. Minta admin menjalankan migrasi 20270113000000_hapus_toko.sql di Supabase.",
+      );
+    }
+    throw new Error(`Menghapus kue: ${hapus.error.message}`);
+  }
+  if (!hapus.data) throw new GalatApi("tidak_ditemukan");
+  return { terhapus: true, id: hapus.data.id };
+}

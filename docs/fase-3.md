@@ -1,6 +1,13 @@
 # Phase 3 — Autentikasi dan Keamanan Kuelola
 
-Branch `backend/fase-3` dibuat dari `7c071b8`. Verifikasi integrasi untuk perubahan terakhir masih terbuka. Migrasi 09 dan 10 belum diterapkan ke production dalam pekerjaan ini.
+Branch `backend/fase-3` dibuat dari `7c071b8`. Perbaikan build `275cee1` menjadikan halaman `/mulai` dinamis. Rekonsiliasi dengan `main` di `495bbc8` mempertahankan perubahan beranda, warna, Telegram, dialog keluar, pengelolaan produk dan verifikasi penghapusan akun. Verifikasi integrasi untuk perubahan terakhir masih terbuka.
+
+## Rekonsiliasi PR 47
+
+- Callback Google menjaga tujuan internal dan penanda login baru. Verifikasi penghapusan toko hanya berlaku bila akun sebelum dan sesudah pertukaran kode sama. Tanda verifikasi memerlukan kunci server.
+- Saat menghapus toko, aplikasi meminta transaksi database sebelum mencabut sesi perangkat. Jika RPC tidak tersedia, permintaan berhenti tanpa menghapus tabel satu per satu.
+- Migrasi tambahan `20270114000000_hapus_toko_v2.sql` mengikuti migrasi 13. Penghapusan ditolak selama ada pesanan aktif atau refund `menunggu_bukti`. Pembersihan item dalam transaksi menggunakan izin per pesanan dari skema v2.
+- Periksa riwayat migrasi aktual sebelum rilis, terutama versi 09 dan 10 bila versi 11–13 sudah ada. Tidak ada migrasi cloud dalam pekerjaan ini.
 
 ## Perubahan
 

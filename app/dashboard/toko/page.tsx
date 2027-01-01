@@ -11,11 +11,12 @@ import type { Toko } from "@/lib/tipe";
 import { PengaturanPerangkat } from "../perangkat";
 import { DaftarAturan, DaftarLibur } from "./daftar-isian";
 import { FormulirAntar, FormulirBayar, FormulirJadwal, FormulirProfil } from "./formulir-toko";
+import { HapusToko } from "./hapus-toko";
 
 type TabToko = "profil" | "jadwal" | "libur" | "aturan" | "bayar" | "antar" | "notifikasi";
 
 const TAB: { kunci: TabToko; teks: string; keterangan: string }[] = [
-  { kunci: "profil", teks: "Profil", keterangan: "Nama, cerita, alamat & warna toko" },
+  { kunci: "profil", teks: "Profil", keterangan: "Nama, deskripsi, alamat & warna toko" },
   { kunci: "jadwal", teks: "Jadwal", keterangan: "Batas pesan & kapasitas harian" },
   { kunci: "libur", teks: "Libur", keterangan: "Tanggal tutup sementara" },
   { kunci: "aturan", teks: "Aturan", keterangan: "DP, bahan, & info penting" },
@@ -186,9 +187,12 @@ export default function HalamanToko() {
       </div>
 
       {tab === "profil" && (
-        <Bagian judul="Profil & Tampilan">
-          <FormulirProfil toko={data} onBerubah={berubah} />
-        </Bagian>
+        <>
+          <Bagian judul="Profil & Tampilan">
+            <FormulirProfil toko={data} onBerubah={berubah} />
+          </Bagian>
+          <HapusToko namaToko={data.nama ?? "toko Anda"} />
+        </>
       )}
       {tab === "jadwal" && (
         <div className="max-w-2xl">

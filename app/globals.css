@@ -39,6 +39,18 @@
   --toko: #2a5583;
   --toko-muda: #e3edf7;
 }
+[data-warna="pink"] {
+  --toko: #b8326a;
+  --toko-muda: #fce8f1;
+}
+[data-warna="krem"] {
+  --toko: #8a5a2b;
+  --toko-muda: #f8f1e5;
+}
+[data-warna="ungu"] {
+  --toko: #6d3b8e;
+  --toko-muda: #f2eaf8;
+}
 
 @layer base {
   html {
@@ -72,6 +84,13 @@
   button:not(:disabled),
   summary {
     cursor: pointer;
+  }
+  dialog:modal {
+    overscroll-behavior: contain;
+  }
+  dialog::backdrop {
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 }
 
@@ -123,6 +142,23 @@
     radial-gradient(circle 460px at 82% 86%, rgb(59 23 32 / 0.24), transparent 70%),
     repeating-linear-gradient(90deg, rgb(255 250 244 / 0.04) 0 36px, transparent 36px 72px),
     linear-gradient(180deg, #b52d56 0%, #a1264b 48%, #761734 100%);
+}
+
+.akordeon-faq::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.akordeon-faq:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .akordeon-faq::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 240ms;
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    transition-behavior: allow-discrete;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
