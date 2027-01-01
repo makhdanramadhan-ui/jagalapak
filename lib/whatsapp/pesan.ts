@@ -3,6 +3,7 @@ import { rupiah, waktuTerima } from "@/lib/format";
 import type { BuktiBayar, Pesanan, PesananItem, Toko } from "@/lib/tipe";
 
 export type PesananUntukPesan = Pesanan & {
+  token_nota: string;
   item: PesananItem[];
   bukti: Pick<BuktiBayar, "status">[];
   toko: Pick<Toko, "alamat" | "qris_url" | "rekening" | "nama_penerima"> & { nama: string };

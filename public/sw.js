@@ -1,29 +1,17 @@
-self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("install", (e) => e.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
+// Abaikan juga isi dan tautan dari push lama yang masih mengantre.
 self.addEventListener("push", (e) => {
-  const { judul, teks, alamat } = e.data.json();
-  e.waitUntil(
-    self.registration.showNotification(judul, {
-      body: teks,
-      icon: "/ikon-192.png",
-      badge: "/lencana.png",
-      tag: alamat,
-      renotify: true,
-      data: { alamat },
-    }),
-  );
+  e.waitUntil(self.registration.showNotification("Kuelola", {
+    body: "Ada kabar baru di dashboard.",
+    icon: "/ikon-192.png",
+    badge: "/lencana.png",
+    tag: "kabar-kuelola",
+  }));
 });
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const tujuan = new URL(e.notification.data.alamat, self.location.origin).href;
-  e.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (jendela) => {
-      const terbuka = jendela.find((j) => new URL(j.url).pathname.startsWith("/dashboard"));
-      if (!terbuka) return self.clients.openWindow(tujuan);
-      await terbuka.focus();
-      return terbuka.navigate(tujuan);
-    }),
-  );
+  e.waitUntil(self.clients.openWindow(new URL("/dashboard/notifikasi", self.location.origin).href));
 });

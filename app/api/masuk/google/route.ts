@@ -5,40 +5,41 @@ import { tujuanSah } from "@/lib/db/masuk";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
+  function arahkan(path: string) {
+    const hasil = NextResponse.redirect(origin + path);
+    hasil.headers.set("Cache-Control", "private, no-store");
+    hasil.headers.set("Referrer-Policy", "no-referrer");
+    return hasil;
+  }
+  const verifikasi = searchParams.get("aksi") === "verif_hapus";
+  const gagal = verifikasi ? "/dashboard/toko?hapus=gagal#profil" : "/masuk?gagal=google";
   const kode = searchParams.get("code");
-  const aksi = searchParams.get("aksi");
-  if (!kode) {
-    return NextResponse.redirect(
-      aksi === "verif_hapus" ? `${origin}/dashboard/toko?hapus=gagal#profil` : `${origin}/masuk?gagal=google`,
-    );
-  }
+  if (!kode || searchParams.getAll("code").length !== 1 || searchParams.has("error") ||
+      searchParams.getAll("aksi").length > 1) return arahkan(gagal);
 
-  const klien = await klienPenjual();
-  const { error } = await klien.auth.exchangeCodeForSession(kode);
-  if (error) {
-    console.error("Login Google gagal", error.code);
-    return NextResponse.redirect(
-      aksi === "verif_hapus" ? `${origin}/dashboard/toko?hapus=gagal#profil` : `${origin}/masuk?gagal=google`,
-    );
+  try {
+    const klien = await klienPenjual();
+    const awal = verifikasi ? (await klien.auth.getUser()).data.user?.id : null;
+    if (verifikasi && !awal) return arahkan(gagal);
+    const { data, error } = await klien.auth.exchangeCodeForSession(kode);
+    if (error || !data.session) return arahkan(gagal);
+    if (verifikasi) {
+      const { data: pengguna, error: galat } = await klien.auth.getUser();
+      if (galat || !pengguna.user || pengguna.user.id !== awal) {
+        await klien.auth.signOut({ scope: "local" });
+        return arahkan("/masuk?gagal=google");
+      }
+      const hasil = arahkan("/dashboard/toko?hapus=terverifikasi#profil");
+      hasil.cookies.set(NAMA_COOKIE_VERIF_HAPUS, buatTokenVerifHapus(pengguna.user.id), {
+        httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production",
+        path: "/", maxAge: MASA_VERIF_DETIK,
+      });
+      return hasil;
+    }
+    const { nama } = await ambilTokoSaya();
+    const jalur = nama === null ? "/mulai" : tujuanSah(searchParams.get("lanjut"));
+    return arahkan(jalur + (nama === null ? "?masuk=google_baru" : "?masuk=google"));
+  } catch {
+    return arahkan(gagal);
   }
-
-  if (aksi === "verif_hapus") {
-    const { data } = await klien.auth.getUser();
-    if (!data.user) return NextResponse.redirect(`${origin}/masuk?gagal=google`);
-    const respons = NextResponse.redirect(`${origin}/dashboard/toko?hapus=terverifikasi#profil`);
-    respons.cookies.set(NAMA_COOKIE_VERIF_HAPUS, buatTokenVerifHapus(data.user.id), {
-      httpOnly: true,
-      sameSite: "lax",
-      secure: process.env.NODE_ENV === "production",
-      path: "/",
-      maxAge: MASA_VERIF_DETIK,
-    });
-    return respons;
-  }
-
-  const { nama } = await ambilTokoSaya();
-  const jalur = nama === null ? "/mulai" : tujuanSah(searchParams.get("lanjut"));
-  const tujuan = new URL(jalur, origin);
-  tujuan.searchParams.set("masuk", nama === null ? "google_baru" : "google");
-  return NextResponse.redirect(tujuan);
 }

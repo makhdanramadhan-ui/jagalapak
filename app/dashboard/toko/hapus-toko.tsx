@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { api, kirim, pesanGalat } from "@/lib/klien/api";
-import { matikanNotifikasi } from "@/lib/klien/notifikasi";
+import { keluarPerangkat } from "@/lib/klien/notifikasi";
 import { supabaseBrowser } from "@/lib/klien/supabase";
 
 type StatusHapus = {
@@ -151,11 +151,10 @@ export function HapusToko({ namaToko }: { namaToko: string }) {
     setSibuk(true);
     setGalat(null);
     try {
-      await matikanNotifikasi().catch(() => {});
       await kirim("DELETE", "/api/toko-saya/hapus");
-      await supabaseBrowser()
-        .auth.signOut({ scope: "local" })
-        .catch(() => {});
+      await keluarPerangkat(async () => {
+        await supabaseBrowser().auth.signOut({ scope: "local" }).catch(() => {});
+      });
       location.assign(location.origin);
     } catch (err) {
       setGalat(pesanGalat(err));

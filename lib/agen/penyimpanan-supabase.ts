@@ -222,7 +222,7 @@ export function penyimpananSupabase(): Penyimpanan {
     },
 
     async tandaiPerluDibalas(pelangganId) {
-      const { error } = await db.from("pelanggan").update({ perlu_dibalas: true }).eq("id", pelangganId);
+      const { error } = await db.rpc("catat_perlu_dibalas_v3", { p_pelanggan_id: pelangganId });
       if (error) throw new Error(`Meneruskan ke penjual: ${error.message}`);
     },
 

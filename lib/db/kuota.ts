@@ -8,7 +8,7 @@ export async function wajibKuota(kunci: string, batas: number, jendelaDetik: num
     await dbServer().rpc("pakai_kuota", { p_kunci: kunci, p_batas: batas, p_jendela_detik: jendelaDetik }),
     "Memeriksa batas permintaan",
   );
-  if (!boleh) throw new GalatApi("terlalu_sering");
+  if (!boleh) throw new GalatApi("kuota_habis", undefined, jendelaDetik);
 }
 
 export function sidikIp(request: Request): string {

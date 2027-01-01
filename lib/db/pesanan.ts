@@ -43,7 +43,6 @@ type BarisPesanan = {
   total: number;
   catatan: string | null;
   alasan_tolak: string | null;
-  token_nota: string;
   nota_terkirim: boolean;
   dibuat_pada: string;
   diputuskan_pada: string | null;
@@ -53,9 +52,9 @@ type BarisPesanan = {
 };
 
 type BarisDetail = Omit<BarisPesanan, "pelanggan" | "pesanan_item" | "bukti"> & {
-  pelanggan: Pelanggan;
+  pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
   item: PesananItem[];
-  bukti: Pick<BuktiBayar, "id" | "status" | "foto" | "temuan" | "dibuat_pada" | "tepat_waktu" | "nomor_percobaan" | "dikirim_pada">[];
+  bukti: Pick<BuktiBayar, "id" | "status" | "foto" | "dihapus_pada" | "temuan" | "dibuat_pada" | "tepat_waktu" | "nomor_percobaan" | "dikirim_pada">[];
 };
 
 function dtoPembayaran(baris: Pembayaran, percobaan = 0): Pembayaran {
@@ -94,7 +93,7 @@ export async function daftarPesanan(
   let kueri = dbServer()
     .from("pesanan")
     .select(
-      "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, token_nota, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(id, nama, kanal), pesanan_item!pesanan_item_pesanan_id_fkey(jumlah), bukti:bukti_bayar(status)",
+      "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(id, nama, kanal), pesanan_item!pesanan_item_pesanan_id_fkey(jumlah), bukti:bukti_bayar(status)",
     )
     .eq("toko_id", tokoId)
     .neq("status", "draf")
@@ -149,7 +148,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     await db
       .from("pesanan")
       .select(
-        "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, token_nota, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(*), item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(id, status, foto, temuan, dibuat_pada, tepat_waktu, nomor_percobaan, dikirim_pada)",
+        "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(id, nama, kanal), item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(id, status, foto, dihapus_pada, temuan, dibuat_pada, tepat_waktu, nomor_percobaan, dikirim_pada)",
       )
       .eq("toko_id", tokoId)
       .eq("id", id)
@@ -162,12 +161,12 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     Promise.all(
       pesanan.bukti
         .toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada))
-        .map(async ({ foto, ...sisa }) => ({ ...sisa, foto_url: await alamatBukti(foto) })),
+        .map(async ({ foto, dihapus_pada, ...sisa }) => ({ ...sisa, foto_url: dihapus_pada ? null : await alamatBukti(tokoId, id, foto) })),
     ),
-    db.from("pesan").select("*").eq("pelanggan_id", pelanggan.id).order("dibuat_pada", { ascending: false }).limit(BATAS_PESAN),
+    db.from("pesan").select("id, arah, isi, dibuat_pada, foto_url").eq("pelanggan_id", pelanggan.id).order("dibuat_pada", { ascending: false }).limit(BATAS_PESAN),
     db
       .from("jejak_agen")
-      .select("*")
+      .select("id,toko_id,agen,pelanggan_id,pesanan_id,alat,durasi_ms,dibuat_pada")
       .eq("toko_id", tokoId)
       .eq("pelanggan_id", pelanggan.id)
       .or(`pesanan_id.is.null,pesanan_id.eq.${id}`)
@@ -183,18 +182,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
         "kirim_nota_ditolak", "kirim_nota_periksa", "kirim_nota_tak_pasti"])
       .is("selesai_pada", null).order("dibuat_pada", { ascending: false }).limit(1),
   ]);
-  const daftarBukti = await Promise.all(
-    bukti.map(async (b) => ({
-      id: b.id,
-      status: b.status,
-      temuan: b.temuan,
-      dibuat_pada: b.dibuat_pada,
-      tepat_waktu: b.tepat_waktu,
-      nomor_percobaan: b.nomor_percobaan,
-      dikirim_pada: b.dikirim_pada,
-      foto_url: b.foto_url,
-    })),
-  );
+  const daftarBukti = bukti;
   const { pelanggan: _pelanggan, item, bukti: _bukti, ...sisaPesanan } = pesanan;
   void _pelanggan;
   void _bukti;
@@ -203,14 +191,19 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
   return {
     ...sisaPesanan,
     gangguan_kiriman: hasilWajib<{ kategori: string }[]>(gangguan, "Membaca status kiriman")[0]?.kategori,
-    pelanggan,
+    pelanggan: { id: pelanggan.id, nama: pelanggan.nama, kanal: pelanggan.kanal },
     item,
     bukti: daftarBukti,
-    pesan: hasilWajib<Pesan[]>(pesan, "Membaca percakapan").toReversed(),
-    jejak: hasilWajib<JejakAgen[]>(jejak, "Membaca langkah agen"),
+    pesan: [...hasilWajib<Pick<Pesan, "id" | "arah" | "isi" | "dibuat_pada" | "foto_url">[]>(
+      pesan,
+      "Membaca percakapan",
+    )].toReversed(),
+    jejak: hasilWajib<Omit<JejakAgen, "masukan" | "hasil">[]>(jejak, "Membaca langkah agen").map(j => ({...j, masukan:null, hasil:null})),
     pembayaran: pembayaran ? dtoPembayaran(pembayaran, jumlahGagal) : null,
     kasus: kasus.error ? [] : (kasus.data as Kasus[]),
-    refund: refund.error ? [] : (refund.data as Refund[]),
+    refund: refund.error ? [] : await Promise.all((refund.data as Refund[]).map(async ({ foto, ...r }) => ({
+      ...r, foto: null, foto_url: r.dihapus_pada ? null : await alamatBukti(tokoId, id, foto),
+    }))),
     reservasi: reservasi.error ? [] : (reservasi.data as Reservasi[]),
     revisi: revisi.error ? [] : (revisi.data as RevisiPesanan[]),
   };

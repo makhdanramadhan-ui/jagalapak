@@ -12,7 +12,7 @@ const STATUS_PESANAN_AKTIF = ["menunggu", "disetujui", "diproses", "siap_diambil
 const BUCKET_FOTO = "foto";
 
 function kunciTanda(): string {
-  const kunci = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const kunci = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!kunci) throw new Error("Kunci tanda tangan verifikasi belum tersedia");
   return kunci;
 }
@@ -55,11 +55,11 @@ export async function cekSyaratHapusToko(tokoId: string): Promise<{ pesanan_akti
       .select("id", { count: "exact", head: true })
       .eq("toko_id", tokoId)
       .in("status", [...STATUS_PESANAN_AKTIF]),
-    db.from("refund").select("id", { count: "exact", head: true }).eq("toko_id", tokoId).eq("status", "menunggu"),
+    db.from("refund").select("id", { count: "exact", head: true }).eq("toko_id", tokoId).eq("status", "menunggu_bukti"),
   ]);
   if (pesanan.error) throw new Error(`Memeriksa pesanan aktif: ${pesanan.error.message}`);
-  // Jika tabel refund belum ada di skema lama, anggap 0
-  const refundTertunda = refund.error ? 0 : (refund.count ?? 0);
+  if (refund.error) throw new GalatApi("layanan_tidak_tersedia");
+  const refundTertunda = refund.count ?? 0;
   return {
     pesanan_aktif: pesanan.count ?? 0,
     refund_tertunda: refundTertunda,
@@ -90,55 +90,6 @@ async function hapusStorageToko(tokoId: string) {
   }
 }
 
-async function hapusPublicFallback(tokoId: string) {
-  const db = dbServer();
-  const hapus = async (tabel: string, kolom: string, nilai: string | string[]) => {
-    const q = Array.isArray(nilai)
-      ? nilai.length === 0
-        ? null
-        : db.from(tabel).delete().in(kolom, nilai)
-      : db.from(tabel).delete().eq(kolom, nilai);
-    if (!q) return;
-    const { error } = await q;
-    if (error && error.code !== "42P01" && error.code !== "PGRST205") {
-      if (error.code === "23503" || error.code === "42501") {
-        throw new GalatApi(
-          "layanan_tidak_tersedia",
-          "Fitur hapus akun belum aktif di database. Minta admin menjalankan migrasi 20270113000000_hapus_toko.sql di Supabase.",
-        );
-      }
-      throw new Error(`Menghapus ${tabel}: ${error.message}`);
-    }
-  };
-
-  const [pesananRes, pelangganRes] = await Promise.all([
-    db.from("pesanan").select("id").eq("toko_id", tokoId),
-    db.from("pelanggan").select("id").eq("toko_id", tokoId),
-  ]);
-  const pesananIds = (pesananRes.data ?? []).map((p: { id: string }) => p.id);
-  const pelangganIds = (pelangganRes.data ?? []).map((p: { id: string }) => p.id);
-
-  await hapus("mutasi_penjualan", "toko_id", tokoId);
-  await hapus("refund", "toko_id", tokoId);
-  await hapus("kasus_pesanan", "toko_id", tokoId);
-  await hapus("notifikasi", "toko_id", tokoId);
-  await hapus("reservasi", "toko_id", tokoId);
-  await hapus("pembayaran", "toko_id", tokoId);
-  await hapus("revisi_pesanan", "toko_id", tokoId);
-  await hapus("bukti_bayar", "toko_id", tokoId);
-  await hapus("jejak_agen", "toko_id", tokoId);
-  await hapus("pesanan_item", "pesanan_id", pesananIds);
-  await hapus("pesanan", "toko_id", tokoId);
-  await hapus("pesan", "pelanggan_id", pelangganIds);
-  await hapus("pelanggan", "toko_id", tokoId);
-  await hapus("produk", "toko_id", tokoId);
-  await hapus("pengetahuan", "toko_id", tokoId);
-  await hapus("tanggal_tutup", "toko_id", tokoId);
-  await hapus("pesan_pendamping", "toko_id", tokoId);
-  await hapus("langganan_notifikasi", "toko_id", tokoId);
-  await hapus("toko", "id", tokoId);
-}
-
 export async function hapusTokoPermanen(toko: Toko): Promise<{ terhapus: true }> {
   const syarat = await cekSyaratHapusToko(toko.id);
   if (syarat.pesanan_aktif > 0 || syarat.refund_tertunda > 0) {
@@ -158,7 +109,7 @@ export async function hapusTokoPermanen(toko: Toko): Promise<{ terhapus: true }>
       );
     }
     if (rpc.error.code === "PGRST202" || rpc.error.code === "42883") {
-      await hapusPublicFallback(toko.id);
+      throw new GalatApi("layanan_tidak_tersedia", "Penghapusan toko belum tersedia. Coba lagi nanti.");
     } else {
       throw new Error(`Menghapus data toko: ${rpc.error.message}`);
     }

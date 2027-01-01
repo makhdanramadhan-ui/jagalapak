@@ -18,10 +18,10 @@ export function jenisGambar(isi: Uint8Array): Omit<Gambar, "isi"> | null {
 
 export async function bacaGambarMasuk(foto: unknown): Promise<Gambar> {
   if (!(foto instanceof Blob)) throw new GalatApi("masukan_tidak_valid", "Pilih fotonya dulu.");
-  if (foto.size > BATAS_FOTO) throw new GalatApi("masukan_tidak_valid", "Fotonya terlalu besar. Pilih foto lain.");
+  if (foto.size > BATAS_FOTO) throw new GalatApi("foto_terlalu_besar");
   const isi = new Uint8Array(await foto.arrayBuffer());
   const jenis = jenisGambar(isi);
-  if (!jenis) throw new GalatApi("masukan_tidak_valid", "File itu bukan foto. Pilih foto dari galeri.");
+  if (!jenis) throw new GalatApi("format_foto_tidak_sah");
   return { isi, ...jenis };
 }
 

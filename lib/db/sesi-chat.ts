@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import type { Pelanggan, Toko } from "@/lib/tipe";
@@ -13,7 +14,7 @@ async function bacaSesi(slug: string): Promise<Sesi> {
   const { toko, milikSendiri } = await tokoUntukPengunjung(slug);
   const kanal = milikSendiri ? "uji" : "web";
   const kue = `${milikSendiri ? "coba" : "sesi"}_${toko.id}`;
-  return { toko, kanal, id: (await cookies()).get(kue)?.value, kue };
+  return { toko, kanal, id: z.uuidv4().safeParse((await cookies()).get(kue)?.value).data, kue };
 }
 
 export async function bacaChat(slug: string) {

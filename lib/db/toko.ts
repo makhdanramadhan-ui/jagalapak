@@ -1,11 +1,20 @@
 import "server-only";
 import { z } from "zod";
 import { alamatToko, hitungKemajuan } from "@/lib/agen";
-import type { Pengetahuan, TanggalTutup, Toko } from "@/lib/tipe";
+import type { Pengetahuan, TanggalTutup, Toko, TokoPenjual } from "@/lib/tipe";
 import { normalisasiWarna } from "@/lib/warna";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { simpanFotoPublik, type Gambar } from "./gambar";
 import { dbServer } from "./klien";
+
+export const skemaPreferensiPush = z
+  .strictObject({
+    pesanan: z.boolean(),
+    percakapan: z.boolean(),
+    pembayaran: z.boolean(),
+    refund: z.boolean(),
+  })
+  .partial();
 
 export const skemaToko = z
   .object({
@@ -26,6 +35,7 @@ export const skemaToko = z
     nama_penerima: z.string().trim().max(80),
     ongkir: z.number().int().min(0).max(1_000_000).nullable(),
     wilayah_antar: z.string().trim().max(120),
+    preferensi_push: skemaPreferensiPush,
   })
   .partial()
   .refine((isi) => Object.keys(isi).length > 0);
@@ -41,13 +51,25 @@ export const skemaTanggalTutup = z.object({
   alasan: z.string().trim().max(120).nullish(),
 });
 
+export function tokoPenjual(toko: Toko): TokoPenjual {
+  const { pemilik_id: _pemilik, wa_phone_number_id: _wa, nomor_whatsapp: _nomor, ig_account_id: _ig, ...aman } = toko;
+  void _pemilik;
+  void _wa;
+  void _nomor;
+  void _ig;
+  return { ...aman, instagram_terhubung: Boolean(toko.ig_account_id) };
+}
+
 export async function ubahToko(toko: Toko, isi: z.output<typeof skemaToko>): Promise<Toko> {
-  const berikutnya = { ...toko, ...isi };
+  const gabungan = isi.preferensi_push
+    ? { ...isi, preferensi_push: { ...toko.preferensi_push, ...isi.preferensi_push } }
+    : isi;
+  const berikutnya = { ...toko, ...gabungan };
   if (berikutnya.cara_bayar === "di_muka" && !berikutnya.qris_url && !berikutnya.rekening) {
     throw new GalatApi("masukan_tidak_valid", "Pasang foto QRIS atau isi nomor rekening dulu.");
   }
   const gantiAlamat = isi.nama !== undefined && isi.nama !== toko.nama && toko.status === "persiapan";
-  const perubahan = gantiAlamat ? { ...isi, slug: await alamatToko(toko.id, isi.nama!) } : isi;
+  const perubahan = gantiAlamat ? { ...gabungan, slug: await alamatToko(toko.id, isi.nama!) } : gabungan;
   return hasilWajib(
     await dbServer().from("toko").update(perubahan).eq("id", toko.id).select("*").single<Toko>(),
     "Mengubah toko",

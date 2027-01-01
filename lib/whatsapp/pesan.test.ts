@@ -4,6 +4,7 @@ import { tulisNota, tulisUangBelumMasuk, type PesananUntukPesan } from "./pesan"
 
 const pesanan = (ubah: Partial<PesananUntukPesan> = {}): PesananUntukPesan => ({
   ...pesananContoh({ kode: "JL-0001", tanggal_ambil: "2027-01-04", jam_ambil: "13:00:00", total: 65_000 }),
+  token_nota: "token-uji",
   toko: { ...tokoContoh({ rekening: "BCA 123 a.n. Siti" }), nama: "Kue Bunda" },
   ...ubah,
 });

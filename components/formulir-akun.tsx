@@ -34,8 +34,10 @@ export function FormulirAkun({ daftar, lanjut, google, galatAwal }: Props) {
     e.preventDefault();
     void jalankan(async () => {
       if (daftar) await kirim("POST", "/api/daftar", { email: email.trim(), sandi });
-      const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password: sandi });
-      if (error) throw new Error(PESAN_MASUK[error.code ?? ""] ?? "Belum bisa masuk. Coba lagi sebentar lagi.");
+      else {
+        const { error } = await supabaseBrowser().auth.signInWithPassword({ email: email.trim(), password: sandi });
+        if (error) throw new Error(PESAN_MASUK[error.code ?? ""] ?? "Belum bisa masuk. Coba lagi sebentar lagi.");
+      }
       location.assign(lanjut);
     });
   }

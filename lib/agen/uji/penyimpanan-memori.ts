@@ -91,7 +91,6 @@ export function pesananContoh(ubah: Partial<PesananBerisi> = {}): PesananBerisi 
     total: 50_000,
     catatan: null,
     alasan_tolak: null,
-    token_nota: id,
     nota_terkirim: false,
     dibuat_pada: new Date().toISOString(),
     diputuskan_pada: null,
