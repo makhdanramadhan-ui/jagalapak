@@ -1,11 +1,11 @@
 "use client";
 
-import { CalendarDays, ChevronDown, ClipboardList, MessageCircle, Search, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ClipboardList, MessageCircle, Search, Store, X } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { LabelBayar, LabelPercobaan, LabelStatus, LabelTerima } from "@/components/label-status";
-import { SaringTerima, saringTerima, type SaringanTerima } from "@/components/saring-terima";
+import { saringTerima, type SaringanTerima } from "@/components/saring-terima";
 import { Isian } from "@/components/ui/isian";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { TautanTombol, Tombol } from "@/components/ui/tombol";
@@ -32,7 +32,123 @@ const KANAL_LABEL: Record<Exclude<Kanal, "uji">, { teks: string; gaya: string }>
   web: { teks: "Web", gaya: "bg-[#e3edf7] text-[#2a5583]" },
 };
 
+const CARA_OPSI: { kunci: SaringanTerima; pendek: string; panjang: string }[] = [
+  { kunci: "semua", pendek: "Semua", panjang: "Semua cara" },
+  { kunci: "ambil", pendek: "Ambil", panjang: "Ambil di toko" },
+  { kunci: "antar", pendek: "Diantar", panjang: "Diantar" },
+];
+
 const JEDA_PERIKSA_MS = 30_000;
+
+function PemilihStatusMobile({
+  pilihan,
+  jumlahPerStatus,
+  onPilih,
+}: {
+  pilihan: number;
+  jumlahPerStatus: number[];
+  onPilih: (indeks: number) => void;
+}) {
+  const [terbuka, setTerbuka] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!terbuka) return;
+    const klikLuar = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setTerbuka(false);
+    };
+    const tekanEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTerbuka(false);
+    };
+    document.addEventListener("mousedown", klikLuar);
+    window.addEventListener("keydown", tekanEsc);
+    return () => {
+      document.removeEventListener("mousedown", klikLuar);
+      window.removeEventListener("keydown", tekanEsc);
+    };
+  }, [terbuka]);
+
+  const aktif = KELOMPOK[pilihan];
+  const jumlahAktif = jumlahPerStatus[pilihan] ?? 0;
+
+  return (
+    <div ref={ref} className="md:hidden">
+      <button
+        type="button"
+        aria-expanded={terbuka}
+        aria-haspopup="listbox"
+        aria-label={`Status pesanan: ${aktif.nama}`}
+        onClick={() => setTerbuka((v) => !v)}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-full px-4 text-left text-sm font-semibold transition-colors ${
+          terbuka ? "border-2 border-beri bg-putih text-tinta" : "bg-beri text-white"
+        }`}
+      >
+        <span className="flex items-center gap-2.5">
+          <ClipboardList aria-hidden className={`size-4 shrink-0 ${terbuka ? "text-beri" : "text-white"}`} />
+          <span>Status: {aktif.nama}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          {jumlahAktif > 0 && (
+            <span
+              className={`inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold tabular-nums ${
+                terbuka ? "bg-lembut text-beri" : "bg-white/25 text-white"
+              }`}
+            >
+              {jumlahAktif}
+            </span>
+          )}
+          <ChevronDown
+            aria-hidden
+            className={`size-4 shrink-0 transition-transform duration-150 ${
+              terbuka ? "rotate-180 text-beri" : "text-white/90"
+            }`}
+          />
+        </span>
+      </button>
+
+      {terbuka && (
+        <ul
+          role="listbox"
+          aria-label="Pilih status pesanan"
+          className="muncul mt-2 space-y-1 rounded-3xl border border-garis bg-putih p-2 shadow-[0_14px_30px_-14px_rgb(59_23_32/0.35)]"
+        >
+          {KELOMPOK.map(({ nama }, i) => {
+            const dipilih = i === pilihan;
+            const jumlah = jumlahPerStatus[i] ?? 0;
+            return (
+              <li key={nama} role="option" aria-selected={dipilih}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPilih(i);
+                    setTerbuka(false);
+                  }}
+                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-base transition-colors ${
+                    dipilih ? "bg-lembut font-semibold text-beri" : "text-tinta hover:bg-kertas"
+                  }`}
+                >
+                  <span>{nama}</span>
+                  <span className="flex items-center gap-2.5">
+                    {jumlah > 0 && (
+                      <span
+                        className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold tabular-nums ${
+                          dipilih ? "bg-beri text-white" : "bg-lembut text-beri"
+                        }`}
+                      >
+                        {jumlah}
+                      </span>
+                    )}
+                    {dipilih && <Check aria-hidden className="size-4 text-beri" />}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function LembarTanggal({ tanggal }: { tanggal: string }) {
   const bagian = (opsi: Intl.DateTimeFormatOptions) =>
@@ -164,6 +280,7 @@ export default function HalamanPesanan() {
 
   const kelompok = KELOMPOK[pilihan];
   const cocokSemua = saringTerima(semua.filter(cocokFilter), cara);
+  const jumlahPerStatus = KELOMPOK.map(({ status }) => cocokSemua.filter((p) => status.includes(p.status)).length);
   const tampil = cocokSemua.filter((p) => kelompok.status.includes(p.status));
 
   const chipTanggal: { kunci: SaringTanggal; teks: string }[] = [
@@ -259,10 +376,13 @@ export default function HalamanPesanan() {
       )}
 
       <div className="mt-6 space-y-3">
-        <SaringTerima nilai={cara} onPilih={setCara} />
-        <div role="group" aria-label="Status pesanan" className="grid grid-cols-4 gap-1 rounded-full bg-putih p-1">
-          {KELOMPOK.map(({ nama, status }, i) => {
-            const jumlah = cocokSemua.filter((p) => status.includes(p.status)).length;
+        {/* Mobile A: Status dropdown picker */}
+        <PemilihStatusMobile pilihan={pilihan} jumlahPerStatus={jumlahPerStatus} onPilih={setPilihan} />
+
+        {/* Desktop Opsi 2: 5-column full-width status bar */}
+        <div role="group" aria-label="Status pesanan" className="hidden grid-cols-5 gap-1 rounded-full bg-putih p-1 md:grid">
+          {KELOMPOK.map(({ nama }, i) => {
+            const jumlah = jumlahPerStatus[i] ?? 0;
             const aktif = i === pilihan;
             return (
               <button
@@ -270,7 +390,7 @@ export default function HalamanPesanan() {
                 type="button"
                 aria-pressed={aktif}
                 onClick={() => setPilihan(i)}
-                className={`flex min-h-11 items-center justify-center gap-1 rounded-full px-2 text-sm transition-colors sm:text-base ${
+                className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-base transition-colors ${
                   aktif ? "bg-beri font-semibold text-white" : "text-tinta hover:text-beri"
                 }`}
               >
@@ -289,7 +409,32 @@ export default function HalamanPesanan() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Desktop: Segmented Cara terima + Search + Date Dropdown | Mobile: Search + 2 Dropdowns 50/50 */}
+        <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+          {/* Desktop 1-tap segmented Cara terima */}
+          <div
+            role="group"
+            aria-label="Cara terima"
+            className="hidden shrink-0 grid-cols-3 gap-1 rounded-full bg-putih p-1 md:grid"
+          >
+            {CARA_OPSI.map(({ kunci, pendek }) => {
+              const aktif = cara === kunci;
+              return (
+                <button
+                  key={kunci}
+                  type="button"
+                  aria-pressed={aktif}
+                  onClick={() => setCara(kunci)}
+                  className={`min-h-10 rounded-full px-4 text-sm transition-colors ${
+                    aktif ? "bg-tinta font-semibold text-white" : "text-tinta hover:text-beri"
+                  }`}
+                >
+                  {pendek}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="relative min-w-0 flex-1">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-redup" />
             <input
@@ -312,37 +457,70 @@ export default function HalamanPesanan() {
             )}
           </div>
 
-          <div className="relative shrink-0">
-            <CalendarDays
-              aria-hidden
-              className={`pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 ${
-                saringTanggal !== "semua" ? "text-white" : "text-beri"
-              }`}
-            />
-            <select
-              aria-label="Saring tanggal"
-              value={saringTanggal}
-              onChange={(e) => {
-                const nilai = e.target.value as SaringTanggal;
-                setSaringTanggal(nilai);
-                if (nilai !== "pilih") setTanggal("");
-              }}
-              className={`min-h-12 appearance-none rounded-full py-2 pr-9 pl-9 text-sm font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-beri sm:text-base ${
-                saringTanggal !== "semua" ? "bg-tinta text-white" : "bg-putih text-tinta"
-              }`}
-            >
-              {chipTanggal.map(({ kunci, teks }) => (
-                <option key={kunci} value={kunci} className="bg-putih text-tinta">
-                  {teks}
-                </option>
-              ))}
-            </select>
-            <ChevronDown
-              aria-hidden
-              className={`pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 ${
-                saringTanggal !== "semua" ? "text-white" : "text-redup"
-              }`}
-            />
+          <div className="grid grid-cols-2 gap-2 md:flex md:shrink-0">
+            {/* Mobile Cara terima dropdown */}
+            <div className="relative md:hidden">
+              <Store
+                aria-hidden
+                className={`pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 ${
+                  cara !== "semua" ? "text-white" : "text-beri"
+                }`}
+              />
+              <select
+                aria-label="Cara terima"
+                value={cara}
+                onChange={(e) => setCara(e.target.value as SaringanTerima)}
+                className={`min-h-12 w-full appearance-none rounded-full py-2 pr-8 pl-9 text-sm font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-beri ${
+                  cara !== "semua" ? "bg-tinta text-white" : "bg-putih text-tinta"
+                }`}
+              >
+                {CARA_OPSI.map(({ kunci, panjang }) => (
+                  <option key={kunci} value={kunci} className="bg-putih text-tinta">
+                    {panjang}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden
+                className={`pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 ${
+                  cara !== "semua" ? "text-white" : "text-redup"
+                }`}
+              />
+            </div>
+
+            {/* Date dropdown (both mobile & desktop) */}
+            <div className="relative">
+              <CalendarDays
+                aria-hidden
+                className={`pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 ${
+                  saringTanggal !== "semua" ? "text-white" : "text-beri"
+                }`}
+              />
+              <select
+                aria-label="Saring tanggal"
+                value={saringTanggal}
+                onChange={(e) => {
+                  const nilai = e.target.value as SaringTanggal;
+                  setSaringTanggal(nilai);
+                  if (nilai !== "pilih") setTanggal("");
+                }}
+                className={`min-h-12 w-full appearance-none rounded-full py-2 pr-8 pl-9 text-sm font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-beri sm:text-base ${
+                  saringTanggal !== "semua" ? "bg-tinta text-white" : "bg-putih text-tinta"
+                }`}
+              >
+                {chipTanggal.map(({ kunci, teks }) => (
+                  <option key={kunci} value={kunci} className="bg-putih text-tinta">
+                    {teks}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden
+                className={`pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 ${
+                  saringTanggal !== "semua" ? "text-white" : "text-redup"
+                }`}
+              />
+            </div>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Check, ChevronDown, Store } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import useSWR from "swr";
 import { BagikanToko } from "@/components/bagikan-toko";
 import { Gagal, Memuat } from "@/components/ui/keadaan";
@@ -13,15 +14,104 @@ import { FormulirAntar, FormulirBayar, FormulirJadwal, FormulirProfil } from "./
 
 type TabToko = "profil" | "jadwal" | "libur" | "aturan" | "bayar" | "antar" | "notifikasi";
 
-const TAB: { kunci: TabToko; teks: string }[] = [
-  { kunci: "profil", teks: "Profil" },
-  { kunci: "jadwal", teks: "Jadwal" },
-  { kunci: "libur", teks: "Libur" },
-  { kunci: "aturan", teks: "Aturan" },
-  { kunci: "bayar", teks: "Pembayaran" },
-  { kunci: "antar", teks: "Pengantaran" },
-  { kunci: "notifikasi", teks: "Notifikasi" },
+const TAB: { kunci: TabToko; teks: string; keterangan: string }[] = [
+  { kunci: "profil", teks: "Profil", keterangan: "Nama, cerita, alamat & warna toko" },
+  { kunci: "jadwal", teks: "Jadwal", keterangan: "Batas pesan & kapasitas harian" },
+  { kunci: "libur", teks: "Libur", keterangan: "Tanggal tutup sementara" },
+  { kunci: "aturan", teks: "Aturan", keterangan: "DP, bahan, & info penting" },
+  { kunci: "bayar", teks: "Pembayaran", keterangan: "QRIS, transfer, atau bayar saat ambil" },
+  { kunci: "antar", teks: "Pengantaran", keterangan: "Ambil di toko, antar, & ongkir" },
+  { kunci: "notifikasi", teks: "Notifikasi", keterangan: "Kabar pesanan masuk di HP" },
 ];
+
+function PemilihBagianMobile({
+  nilai,
+  onPilih,
+}: {
+  nilai: TabToko;
+  onPilih: (kunci: TabToko) => void;
+}) {
+  const [terbuka, setTerbuka] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!terbuka) return;
+    const klikLuar = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setTerbuka(false);
+    };
+    const tekanEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTerbuka(false);
+    };
+    document.addEventListener("mousedown", klikLuar);
+    window.addEventListener("keydown", tekanEsc);
+    return () => {
+      document.removeEventListener("mousedown", klikLuar);
+      window.removeEventListener("keydown", tekanEsc);
+    };
+  }, [terbuka]);
+
+  const aktif = TAB.find((t) => t.kunci === nilai) ?? TAB[0];
+
+  return (
+    <div ref={ref} className="mb-6 md:hidden">
+      <button
+        type="button"
+        aria-expanded={terbuka}
+        aria-haspopup="listbox"
+        aria-label={`Bagian pengaturan toko: ${aktif.teks}`}
+        onClick={() => setTerbuka((v) => !v)}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-full px-4 text-left text-sm font-semibold transition-colors ${
+          terbuka ? "border-2 border-beri bg-putih text-tinta" : "bg-beri text-white"
+        }`}
+      >
+        <span className="flex items-center gap-2.5">
+          <Store aria-hidden className={`size-4 shrink-0 ${terbuka ? "text-beri" : "text-white"}`} />
+          <span>Bagian: {aktif.teks}</span>
+        </span>
+        <ChevronDown
+          aria-hidden
+          className={`size-4 shrink-0 transition-transform duration-150 ${
+            terbuka ? "rotate-180 text-beri" : "text-white/90"
+          }`}
+        />
+      </button>
+
+      {terbuka && (
+        <ul
+          role="listbox"
+          aria-label="Pilih bagian pengaturan toko"
+          className="muncul mt-2 space-y-1 rounded-3xl border border-garis bg-putih p-2 shadow-[0_14px_30px_-14px_rgb(59_23_32/0.35)]"
+        >
+          {TAB.map(({ kunci, teks, keterangan }) => {
+            const dipilih = kunci === nilai;
+            return (
+              <li key={kunci} role="option" aria-selected={dipilih}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPilih(kunci);
+                    setTerbuka(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left transition-colors ${
+                    dipilih ? "bg-lembut" : "hover:bg-kertas"
+                  }`}
+                >
+                  <div>
+                    <span className={`block text-base ${dipilih ? "font-semibold text-beri" : "font-medium text-tinta"}`}>
+                      {teks}
+                    </span>
+                    <span className="block text-xs text-redup">{keterangan}</span>
+                  </div>
+                  {dipilih && <Check aria-hidden className="size-4 shrink-0 text-beri" />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function tabDariHash(hash: string): TabToko | null {
   const bersih = hash.replace(/^#/, "");
@@ -69,10 +159,12 @@ export default function HalamanToko() {
         </div>
       )}
 
+      <PemilihBagianMobile nilai={tab} onPilih={pilihTab} />
+
       <div
         role="tablist"
         aria-label="Bagian pengaturan toko"
-        className="mb-6 flex flex-wrap gap-1 rounded-3xl bg-putih p-1"
+        className="mb-6 hidden flex-wrap gap-1 rounded-full bg-putih p-1 md:flex"
       >
         {TAB.map(({ kunci, teks }) => {
           const aktif = tab === kunci;
@@ -83,7 +175,7 @@ export default function HalamanToko() {
               role="tab"
               aria-selected={aktif}
               onClick={() => pilihTab(kunci)}
-              className={`min-h-11 grow rounded-full px-2 text-sm transition-colors sm:text-base ${
+              className={`min-h-11 grow rounded-full px-3 text-sm transition-colors lg:text-base ${
                 aktif ? "bg-beri font-semibold text-white" : "text-tinta hover:text-beri"
               }`}
             >

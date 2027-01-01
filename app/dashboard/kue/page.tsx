@@ -1,7 +1,7 @@
 "use client";
 
-import { Minus, Plus, X } from "lucide-react";
-import { useState } from "react";
+import { CakeSlice, Check, ChevronDown, Minus, Plus, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
 import { FotoKue } from "@/components/ui/foto-kue";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
@@ -16,6 +16,116 @@ import { FormulirKue } from "./formulir-kue";
 const BARU = "baru";
 
 type SaringKue = "semua" | "siap" | "preorder" | "nonaktif";
+
+type OpsiKue = { kunci: SaringKue; teks: string; jumlah: number };
+
+function PemilihKueMobile({
+  nilai,
+  opsi,
+  onPilih,
+}: {
+  nilai: SaringKue;
+  opsi: OpsiKue[];
+  onPilih: (kunci: SaringKue) => void;
+}) {
+  const [terbuka, setTerbuka] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!terbuka) return;
+    const klikLuar = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setTerbuka(false);
+    };
+    const tekanEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTerbuka(false);
+    };
+    document.addEventListener("mousedown", klikLuar);
+    window.addEventListener("keydown", tekanEsc);
+    return () => {
+      document.removeEventListener("mousedown", klikLuar);
+      window.removeEventListener("keydown", tekanEsc);
+    };
+  }, [terbuka]);
+
+  const aktif = opsi.find((o) => o.kunci === nilai) ?? opsi[0];
+
+  return (
+    <div ref={ref} className="mt-5 md:hidden">
+      <button
+        type="button"
+        aria-expanded={terbuka}
+        aria-haspopup="listbox"
+        aria-label={`Tampilkan kue: ${aktif.teks}`}
+        onClick={() => setTerbuka((v) => !v)}
+        className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-full px-4 text-left text-sm font-semibold transition-colors ${
+          terbuka ? "border-2 border-beri bg-putih text-tinta" : "bg-beri text-white"
+        }`}
+      >
+        <span className="flex items-center gap-2.5">
+          <CakeSlice aria-hidden className={`size-4 shrink-0 ${terbuka ? "text-beri" : "text-white"}`} />
+          <span>Tampilkan: {aktif.teks}</span>
+        </span>
+        <span className="flex items-center gap-2">
+          {aktif.jumlah > 0 && (
+            <span
+              className={`inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold tabular-nums ${
+                terbuka ? "bg-lembut text-beri" : "bg-white/25 text-white"
+              }`}
+            >
+              {aktif.jumlah}
+            </span>
+          )}
+          <ChevronDown
+            aria-hidden
+            className={`size-4 shrink-0 transition-transform duration-150 ${
+              terbuka ? "rotate-180 text-beri" : "text-white/90"
+            }`}
+          />
+        </span>
+      </button>
+
+      {terbuka && (
+        <ul
+          role="listbox"
+          aria-label="Pilih kelompok kue"
+          className="muncul mt-2 space-y-1 rounded-3xl border border-garis bg-putih p-2 shadow-[0_14px_30px_-14px_rgb(59_23_32/0.35)]"
+        >
+          {opsi.map(({ kunci, teks, jumlah }) => {
+            const dipilih = kunci === nilai;
+            return (
+              <li key={kunci} role="option" aria-selected={dipilih}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onPilih(kunci);
+                    setTerbuka(false);
+                  }}
+                  className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-2xl px-4 text-left text-base transition-colors ${
+                    dipilih ? "bg-lembut font-semibold text-beri" : "text-tinta hover:bg-kertas"
+                  }`}
+                >
+                  <span>{teks}</span>
+                  <span className="flex items-center gap-2.5">
+                    {jumlah > 0 && (
+                      <span
+                        className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs font-bold tabular-nums ${
+                          dipilih ? "bg-beri text-white" : "bg-lembut text-beri"
+                        }`}
+                      >
+                        {jumlah}
+                      </span>
+                    )}
+                    {dipilih && <Check aria-hidden className="size-4 text-beri" />}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function BarisKue({
   kue,
@@ -132,11 +242,11 @@ export default function HalamanKue() {
     return true;
   });
 
-  const filterOpsi: { kunci: SaringKue; pendek: string; panjang: string; jumlah: number }[] = [
-    { kunci: "semua", pendek: "Semua", panjang: "Semua", jumlah: semua.length },
-    { kunci: "siap", pendek: "Siap", panjang: "Siap diambil", jumlah: jumlahSiap },
-    { kunci: "preorder", pendek: "Pre-order", panjang: "Pre-order", jumlah: jumlahPreorder },
-    { kunci: "nonaktif", pendek: "Nonaktif", panjang: "Tidak dijual", jumlah: jumlahNonaktif },
+  const filterOpsi: OpsiKue[] = [
+    { kunci: "semua", teks: "Semua", jumlah: semua.length },
+    { kunci: "siap", teks: "Siap diambil", jumlah: jumlahSiap },
+    { kunci: "preorder", teks: "Pre-order", jumlah: jumlahPreorder },
+    { kunci: "nonaktif", teks: "Tidak dijual", jumlah: jumlahNonaktif },
   ];
 
   return (
@@ -150,38 +260,40 @@ export default function HalamanKue() {
       </div>
 
       {data && data.length > 0 && (
-        <div
-          role="group"
-          aria-label="Kelompok kue"
-          className="mt-5 grid grid-cols-4 gap-1 rounded-full bg-putih p-1 sm:max-w-2xl"
-        >
-          {filterOpsi.map(({ kunci, pendek, panjang, jumlah }) => {
-            const aktif = saring === kunci;
-            return (
-              <button
-                key={kunci}
-                type="button"
-                aria-pressed={aktif}
-                onClick={() => setSaring(kunci)}
-                className={`flex min-h-11 items-center justify-center gap-1 rounded-full px-1.5 text-xs transition-colors sm:px-3 sm:text-sm ${
-                  aktif ? "bg-beri font-semibold text-white" : "text-tinta hover:text-beri"
-                }`}
-              >
-                <span className="truncate sm:hidden">{pendek}</span>
-                <span className="hidden truncate sm:inline">{panjang}</span>
-                {jumlah > 0 && (
-                  <span
-                    className={`inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-[11px] font-bold tabular-nums ${
-                      aktif ? "bg-white/20 text-white" : "bg-lembut text-beri"
-                    }`}
-                  >
-                    {jumlah}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <PemilihKueMobile nilai={saring} opsi={filterOpsi} onPilih={setSaring} />
+          <div
+            role="group"
+            aria-label="Kelompok kue"
+            className="mt-5 hidden max-w-2xl grid-cols-4 gap-1 rounded-full bg-putih p-1 md:grid"
+          >
+            {filterOpsi.map(({ kunci, teks, jumlah }) => {
+              const aktif = saring === kunci;
+              return (
+                <button
+                  key={kunci}
+                  type="button"
+                  aria-pressed={aktif}
+                  onClick={() => setSaring(kunci)}
+                  className={`flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 text-sm transition-colors ${
+                    aktif ? "bg-beri font-semibold text-white" : "text-tinta hover:text-beri"
+                  }`}
+                >
+                  <span className="truncate">{teks}</span>
+                  {jumlah > 0 && (
+                    <span
+                      className={`inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full px-1 text-xs font-bold tabular-nums ${
+                        aktif ? "bg-white/20 text-white" : "bg-lembut text-beri"
+                      }`}
+                    >
+                      {jumlah}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
       <div role="region" aria-label="Pemberitahuan katalog" className="mt-4">
