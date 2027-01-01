@@ -320,16 +320,13 @@ export default function HalamanDepan() {
         <section id="tanya-jawab" aria-labelledby="tanya-jawab-judul" className="scroll-mt-24 bg-kertas">
           <div className="mx-auto grid max-w-6xl gap-10 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[0.82fr_1.18fr] lg:items-start lg:gap-14">
             <div>
-              <p className="text-xs font-bold tracking-[0.08em] text-beri uppercase">Tanya jawab</p>
               <h2
                 id="tanya-jawab-judul"
-                className="mt-3 font-serif text-4xl leading-tight tracking-[-0.015em] text-beri sm:text-5xl"
+                className="font-serif text-4xl leading-tight tracking-[-0.015em] text-beri sm:text-5xl"
               >
-                Pertanyaan yang sering ditanyakan
+                FAQ
               </h2>
-              <p className="mt-4 max-w-[38ch] text-base leading-relaxed text-redup sm:text-lg">
-                Jawaban singkat untuk hal-hal yang paling sering ditanyakan penjual kue rumahan.
-              </p>
+              <p className="mt-2 text-sm font-medium text-redup">Frequently Asked Questions</p>
               <div className="mt-8 rounded-3xl bg-lembut p-6">
                 <p className="text-base font-bold text-tinta">Ingin coba langsung sebagai pembeli?</p>
                 <p className="mt-1.5 text-sm leading-relaxed text-redup">
