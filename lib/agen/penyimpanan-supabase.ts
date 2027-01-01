@@ -1,11 +1,11 @@
-import { randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import type { Pelanggan, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
+import type { Pelanggan, Pembayaran, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
 import { GalatAlat, type KodeGalat } from "./galat";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
 import { stokTersedia, type StokDitahan } from "./stok";
 
-const PESANAN_BERISI = "*, item:pesanan_item(*), bukti:bukti_bayar(status)";
+const PESANAN_BERISI = "*, item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(status)";
 
 type Jawaban<T> = { data: T | null; error: { message: string } | null };
 
@@ -16,7 +16,14 @@ const PENOLAKAN_DATABASE: Partial<Record<string, { code: KodeGalat; pesan: strin
   tanggal_terlalu_dekat: { code: "tanggal_terlalu_dekat", pesan: "Tanggal ambil terlalu dekat atau sudah lewat." },
   tanggal_tutup: { code: "tanggal_tutup", pesan: "Toko tutup di tanggal itu." },
   tanggal_penuh: { code: "tanggal_penuh", pesan: "Pesanan di tanggal itu sudah penuh." },
+  jam_tidak_sah: { code: "jam_tidak_sah", pesan: "Jam itu tidak bisa. Pilih jam lain." },
+  antar_tidak_tersedia: { code: "antar_tidak_tersedia", pesan: "Toko ini sedang tidak mengantar." },
   status_tidak_sesuai: { code: "status_tidak_sesuai", pesan: "Status pesanan sudah berubah." },
+  versi_berubah: { code: "versi_berubah", pesan: "Pesanan sudah berubah. Baca ulang pesanannya dulu." },
+  versi_wajib: { code: "versi_wajib", pesan: "Versi pesanan wajib disertakan." },
+  revisi_tertunda: { code: "revisi_tertunda", pesan: "Ada usulan perubahan yang menunggu konfirmasi pembeli." },
+  kunci_berbeda: { code: "kunci_berbeda", pesan: "Kunci permintaan sudah dipakai untuk isi yang berbeda." },
+  harga_berubah: { code: "harga_berubah", pesan: "Harga pesanan sudah berubah. Tampilkan total terbaru dulu." },
 };
 
 function galatDatabase(pesan: string, apa: string): Error {
@@ -41,6 +48,29 @@ export function penyimpananSupabase(): Penyimpanan {
       await db.from("pesanan").select(PESANAN_BERISI).eq("id", pesananId).single<PesananBerisi>(),
       "Membaca pesanan",
     );
+  }
+
+  async function rpcV2<T>(nama: string, params: Record<string, unknown>, apa: string): Promise<T> {
+    const { data, error } = await db.rpc(nama, params);
+    if (error) throw galatDatabase(error.message, apa);
+    if (data === null) throw new Error(`${apa}: hasil kosong`);
+    return data as T;
+  }
+
+  async function lampirkanPembayaran(daftar: PesananBerisi[]): Promise<PesananBerisi[]> {
+    if (daftar.length === 0) return daftar;
+    const bayar = wajib<Pembayaran[]>(
+      await db
+        .from("pembayaran")
+        .select("*")
+        .in(
+          "pesanan_id",
+          daftar.map((p) => p.id),
+        ),
+      "Membaca pembayaran",
+    );
+    const peta = new Map(bayar.map((b) => [b.pesanan_id, b]));
+    return daftar.map((p) => ({ ...p, pembayaran: peta.get(p.id) ?? null }));
   }
 
   return {
@@ -81,9 +111,9 @@ export function penyimpananSupabase(): Penyimpanan {
           .returns<{ tanggal: string }[]>(),
         db
           .from("pesanan")
-          .select("id, tanggal_ambil, pelanggan!inner(kanal), pesanan_item!inner(cara_jual)")
+          .select("id, tanggal_ambil, pelanggan!inner(kanal), pesanan_item!pesanan_item_pesanan_id_fkey!inner(cara_jual)")
           .eq("toko_id", tokoId)
-          .in("status", ["disetujui", "selesai"])
+          .in("status", ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim", "selesai"])
           .neq("pelanggan.kanal", "uji")
           .eq("pesanan_item.cara_jual", "preorder")
           .gte("tanggal_ambil", dari)
@@ -123,7 +153,7 @@ export function penyimpananSupabase(): Penyimpanan {
     },
 
     async pesananPelanggan(pelangganId, batas) {
-      return wajib(
+      const daftar = wajib(
         await db
           .from("pesanan")
           .select(PESANAN_BERISI)
@@ -133,41 +163,60 @@ export function penyimpananSupabase(): Penyimpanan {
           .returns<PesananBerisi[]>(),
         "Membaca pesanan pelanggan",
       );
+      return lampirkanPembayaran(daftar);
     },
 
     async simpanDraf({ item, ...pesanan }) {
       const lama = await db
         .from("pesanan")
-        .select("id")
+        .select("id, versi")
         .eq("pelanggan_id", pesanan.pelanggan_id)
         .eq("status", "draf")
-        .maybeSingle<{ id: string }>();
+        .maybeSingle<{ id: string; versi: number }>();
       if (lama.error) throw new Error(`Membaca draf: ${lama.error.message}`);
 
-      const tulis = lama.data
-        ? db.from("pesanan").update(pesanan).eq("id", lama.data.id).eq("status", "draf")
-        : db.from("pesanan").insert({ ...pesanan, status: "draf", token_nota: randomBytes(16).toString("hex") });
-      const { id } = wajib(await tulis.select("id").single<{ id: string }>(), "Menyimpan draf");
-
-      const hapus = await db.from("pesanan_item").delete().eq("pesanan_id", id);
-      if (hapus.error) throw galatDatabase(hapus.error.message, "Mengganti isi draf");
-      const isi = await db.from("pesanan_item").insert(item.map((i) => ({ ...i, pesanan_id: id })));
-      if (isi.error) throw galatDatabase(isi.error.message, "Menyimpan isi draf");
-      return bacaPesanan(id);
+      const hasil = await rpcV2<{ id: string }>(
+        "simpan_draf_v2",
+        {
+          p_toko_id: pesanan.toko_id,
+          p_pelanggan_id: pesanan.pelanggan_id,
+          p_aktor: `agen:${pesanan.pelanggan_id}`,
+          p_kunci: randomUUID(),
+          p_tanggal_ambil: pesanan.tanggal_ambil,
+          p_jam_ambil: pesanan.jam_ambil,
+          p_cara_terima: pesanan.cara_terima,
+          p_alamat_antar: pesanan.alamat_antar ?? null,
+          p_catatan: pesanan.catatan ?? null,
+          p_item: item.map((i) => ({ produk_id: i.produk_id, jumlah: i.jumlah, detail: i.detail ?? {} })),
+          p_ongkir: pesanan.ongkir ?? 0,
+          p_versi: lama.data?.versi ?? null,
+        },
+        "Menyimpan draf",
+      );
+      return bacaPesanan(hasil.id);
     },
 
-    async ubahStatusPesanan(pesananId, dari, ke) {
-      const berubah = wajib(
+    async ajukanPesanan(pesananId, versi) {
+      const pesanan = wajib(
         await db
           .from("pesanan")
-          .update({ status: ke })
+          .select("toko_id, pelanggan_id")
           .eq("id", pesananId)
-          .in("status", dari)
-          .select("id")
-          .returns<{ id: string }[]>(),
-        "Mengubah status pesanan",
+          .single<{ toko_id: string; pelanggan_id: string }>(),
+        "Membaca pesanan",
       );
-      return berubah.length > 0;
+      await rpcV2(
+        "ajukan_pesanan_v2",
+        {
+          p_toko_id: pesanan.toko_id,
+          p_pesanan_id: pesananId,
+          p_aktor: `agen:${pesanan.pelanggan_id}`,
+          p_kunci: randomUUID(),
+          p_versi: versi,
+        },
+        "Mengajukan pesanan",
+      );
+      return bacaPesanan(pesananId);
     },
 
     async tandaiPerluDibalas(pelangganId) {
@@ -208,7 +257,7 @@ export function penyimpananSupabase(): Penyimpanan {
           .select("id, pelanggan!inner(kanal)")
           .eq("toko_id", tokoId)
           .eq("pelanggan.kanal", "uji")
-          .in("status", ["menunggu", "disetujui", "ditolak", "selesai"])
+          .in("status", ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim", "ditolak", "selesai"])
           .limit(1)
           .returns<{ id: string }[]>(),
         "Membaca pesanan percobaan",

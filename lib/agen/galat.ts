@@ -6,7 +6,14 @@ export type KodeGalat =
   | "tanggal_tutup"
   | "tanggal_penuh"
   | "jam_tidak_bisa"
+  | "jam_tidak_sah"
   | "status_tidak_sesuai"
+  | "versi_berubah"
+  | "versi_wajib"
+  | "revisi_tertunda"
+  | "kunci_berbeda"
+  | "harga_berubah"
+  | "antar_tidak_tersedia"
   | "toko_sudah_aktif";
 
 export class GalatAlat extends Error {

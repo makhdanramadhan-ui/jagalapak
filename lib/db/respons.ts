@@ -23,13 +23,21 @@ export async function jawab(jalankan: () => Promise<unknown>): Promise<Response>
 export function untukPenjual<P = object>(
   jalankan: (toko: Toko, request: Request, params: P) => Promise<unknown>,
 ): (request: Request, konteks: Konteks<P>) => Promise<Response> {
-  return (request, { params }) => jawab(async () => jalankan(await ambilTokoSaya(), request, await params));
+  return (request, { params }) =>
+    jawab(async () => {
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        const asal = request.headers.get("origin");
+        if (asal !== null && asal !== new URL(request.url).origin) throw new GalatApi("asal_ditolak");
+      }
+      return jalankan(await ambilTokoSaya(), request, await params);
+    });
 }
 
 export function periksa<S extends z.ZodType>(skema: S, masukan: unknown): z.output<S> {
-  const hasil = skema.safeParse(masukan);
+  const ketat = skema instanceof z.ZodObject ? skema.strict() : skema;
+  const hasil = ketat.safeParse(masukan);
   if (!hasil.success) throw new GalatApi("masukan_tidak_valid");
-  return hasil.data;
+  return hasil.data as z.output<S>;
 }
 
 export async function bacaBody<S extends z.ZodType>(request: Request, skema: S): Promise<z.output<S>> {
@@ -39,4 +47,18 @@ export async function bacaBody<S extends z.ZodType>(request: Request, skema: S):
 export function idSah(id: string): string {
   if (!z.uuid().safeParse(id).success) throw new GalatApi("tidak_ditemukan");
   return id;
+}
+
+export const skemaVersi = z.number().int().min(1);
+
+export function kunciIdempotensi(request: Request): string {
+  const kunci = request.headers.get("idempotency-key");
+  if (!kunci) throw new GalatApi("kunci_wajib");
+  if (!z.uuid().safeParse(kunci).success) throw new GalatApi("kunci_wajib");
+  return kunci;
+}
+
+export function versiWajib(isi: { versi?: number }): number {
+  if (isi.versi === undefined) throw new GalatApi("versi_wajib");
+  return isi.versi;
 }

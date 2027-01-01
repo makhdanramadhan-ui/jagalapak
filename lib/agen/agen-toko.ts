@@ -220,7 +220,7 @@ export async function layaniPelanggan(
   const pembuka = perkenalan(toko, pelanggan, riwayat);
   const dasar = { pesananId: samping.pesananId, fotoUrl: samping.tagihan && (toko.qris_url ?? undefined) };
   if (hasil.status === "selesai") {
-    const pesananBaru = samping.diajukan && !samping.tagihan;
+    const pesananBaru = samping.diajukan;
     return {
       ...dasar,
       balasan: pembuka + gabung(tanpaTagihan(hasil.balasan), samping.tagihan),

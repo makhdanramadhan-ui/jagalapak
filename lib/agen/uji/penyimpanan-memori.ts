@@ -149,7 +149,7 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
       const terisi: Record<string, number> = {};
       for (const p of isi.pesanan) {
         const dihitung =
-          ["disetujui", "selesai"].includes(p.status) &&
+          ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim", "selesai"].includes(p.status) &&
           kanal(p.pelanggan_id) !== "uji" &&
           p.item.some((i) => i.cara_jual === "preorder") &&
           p.tanggal_ambil >= dari &&
@@ -171,10 +171,14 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
       isi.pesanan.push(baru);
       return baru;
     },
-    ubahStatusPesanan: async (id, dari, ke) => {
-      const pesanan = isi.pesanan.find((p) => p.id === id && dari.includes(p.status));
-      if (pesanan) pesanan.status = ke;
-      return pesanan !== undefined;
+    ajukanPesanan: async (id, versi) => {
+      const pesanan = wajib(isi.pesanan.find((p) => p.id === id), "Pesanan");
+      if (pesanan.status !== "draf") throw new Error("status_tidak_sesuai");
+      if ((pesanan.versi ?? 1) !== versi) throw new Error("versi_berubah");
+      pesanan.status = "menunggu";
+      pesanan.versi = (pesanan.versi ?? 1) + 1;
+      pesanan.diajukan_pada = new Date().toISOString();
+      return pesanan;
     },
     tandaiPerluDibalas: async (id) => {
       wajib(isi.pelanggan.find((p) => p.id === id), "Pelanggan").perlu_dibalas = true;

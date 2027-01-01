@@ -40,11 +40,11 @@ describe("pesanLangsung", () => {
     expect(hasil.ringkasan).toContain("1x Kue Ulang Tahun (rasa: cokelat)");
   });
 
-  it("mengirim QRIS dan total kalau toko meminta bayar di muka, tanpa mengabari owner dulu", async () => {
+  it("mengajukan pesanan di muka tanpa mengirim tagihan sebelum penjual menerima", async () => {
     const { pesan } = siapkan(tokoContoh({ cara_bayar: "di_muka", qris_url: "https://uji/qris.png", nama_penerima: "Rani" }));
     const hasil = await pesan([{ produk_id: "brownies", jumlah: 1 }]);
-    expect(hasil).toMatchObject({ fotoUrl: "https://uji/qris.png" });
-    expect(hasil.kejadian).toBeUndefined();
+    expect(hasil.kejadian).toBe("pesanan_baru");
+    expect(hasil.fotoUrl).toBeUndefined();
     expect(hasil.balasan).toContain("Rp55.000");
   });
 

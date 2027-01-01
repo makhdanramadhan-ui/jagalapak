@@ -72,6 +72,18 @@ it("menolak kegagalan Data API meskipun Auth berhasil", async () => {
   await pastikanGagal();
 });
 
+it("membatasi Supabase Docker pada port dev yang tepat di luar Vercel", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+  await pastikanGagal();
+  vi.stubEnv("VERCEL_ENV", undefined);
+  vi.stubEnv("VERCEL", undefined);
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54322");
+  await pastikanGagal();
+  expect(ambil).not.toHaveBeenCalled();
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "http://127.0.0.1:54321");
+  expect((await GET()).status).toBe(200);
+});
+
 it("menolak HTTP 200 jika dokumen Data API tidak sesuai", async () => {
   ambil.mockResolvedValueOnce(Response.json({ disable_signup: true })).mockResolvedValueOnce(Response.json({}));
   await pastikanGagal();

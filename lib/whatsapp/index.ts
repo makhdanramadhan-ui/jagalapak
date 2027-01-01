@@ -66,7 +66,7 @@ async function bacaPesanan(pesananId: string): Promise<PesananUntukPesan> {
   return hasilWajib(
     await dbServer()
       .from("pesanan")
-      .select("*, item:pesanan_item(*), bukti:bukti_bayar(status), toko!inner(nama, alamat, qris_url, rekening, nama_penerima)")
+      .select("*, item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(status), toko!inner(nama, alamat, qris_url, rekening, nama_penerima)")
       .eq("id", pesananId)
       .maybeSingle<PesananUntukPesan>(),
     "Membaca pesanan",
