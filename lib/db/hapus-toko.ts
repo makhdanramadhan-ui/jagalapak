@@ -101,10 +101,10 @@ async function hapusPublicFallback(tokoId: string) {
     if (!q) return;
     const { error } = await q;
     if (error && error.code !== "42P01" && error.code !== "PGRST205") {
-      if (error.code === "23503") {
+      if (error.code === "23503" || error.code === "42501") {
         throw new GalatApi(
           "layanan_tidak_tersedia",
-          "Penghapusan akun perlu pembaruan database terbaru. Hubungi tim Kuelola.",
+          "Fitur hapus akun belum aktif di database. Minta admin menjalankan migrasi 20270113000000_hapus_toko.sql di Supabase.",
         );
       }
       throw new Error(`Menghapus ${tabel}: ${error.message}`);

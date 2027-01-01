@@ -73,3 +73,36 @@ $$;
 
 revoke all on function public.hapus_toko_permanen(uuid) from public, anon, authenticated;
 grant execute on function public.hapus_toko_permanen(uuid) to service_role;
+
+-- Fungsi transaksi untuk menghapus satu produk secara permanen jika belum pernah masuk pesanan atau reservasi.
+create or replace function public.hapus_produk_permanen(p_toko_id uuid, p_produk_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_ada uuid;
+begin
+  select id into v_ada
+  from public.produk
+  where toko_id = p_toko_id and id = p_produk_id
+  for update;
+
+  if v_ada is null then
+    raise exception 'tidak_ditemukan' using errcode = 'P0002';
+  end if;
+
+  if exists (select 1 from public.pesanan_item where produk_id = p_produk_id)
+     or exists (select 1 from public.reservasi where toko_id = p_toko_id and produk_id = p_produk_id) then
+    raise exception 'status_tidak_sesuai' using errcode = 'P0001';
+  end if;
+
+  delete from public.produk where toko_id = p_toko_id and id = p_produk_id;
+
+  return jsonb_build_object('terhapus', true, 'id', p_produk_id);
+end;
+$$;
+
+revoke all on function public.hapus_produk_permanen(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.hapus_produk_permanen(uuid, uuid) to service_role;

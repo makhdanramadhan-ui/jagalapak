@@ -66,28 +66,25 @@ it("menyimpan kue bertema mobil dan melewati pemeriksaan untuk stok", async () =
 });
 
 it("menolak hapus kue permanen jika sudah pernah ada transaksi", async () => {
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    if (String(url).includes("/rest/v1/produk") && init.method === "GET") return Response.json({ id: "p-1" });
-    if (String(url).includes("/rest/v1/pesanan_item")) return Response.json([{ id: "pi-1" }]);
-    if (String(url).includes("/rest/v1/reservasi")) return Response.json([]);
-    tulis(init.method);
-    return Response.json({ id: "p-1" });
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (String(url).includes("/rest/v1/rpc/hapus_produk_permanen")) {
+      return Response.json({ code: "P0001", message: "status_tidak_sesuai" }, { status: 400 });
+    }
+    tulis("unexpected");
+    return Response.json({});
   });
   await expect(hapusProduk("t", "p-1")).rejects.toMatchObject({ status: 409, code: "status_tidak_sesuai" });
   expect(tulis).not.toHaveBeenCalled();
 });
 
 it("menghapus kue permanen jika belum pernah ada pesanan atau reservasi", async () => {
-  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
-    if (String(url).includes("/rest/v1/produk") && init.method === "GET") return Response.json({ id: "p-2" });
-    if (String(url).includes("/rest/v1/pesanan_item")) return Response.json([]);
-    if (String(url).includes("/rest/v1/reservasi")) return Response.json([]);
-    if (String(url).includes("/rest/v1/produk") && init.method === "DELETE") {
-      tulis("DELETE");
-      return Response.json({ id: "p-2" });
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (String(url).includes("/rest/v1/rpc/hapus_produk_permanen")) {
+      tulis("RPC");
+      return Response.json({ terhapus: true, id: "p-2" });
     }
     return Response.json([]);
   });
   await expect(hapusProduk("t", "p-2")).resolves.toEqual({ terhapus: true, id: "p-2" });
-  expect(tulis).toHaveBeenCalledWith("DELETE");
+  expect(tulis).toHaveBeenCalledWith("RPC");
 });
