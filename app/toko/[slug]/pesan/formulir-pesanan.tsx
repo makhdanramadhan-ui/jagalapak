@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
+import { HargaKue } from "@/components/ui/harga-kue";
 import { Isian, IsianPanjang, IsianPilih, PilihSatu } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
@@ -13,6 +14,7 @@ import { tambahHari } from "@/lib/agen/tanggal";
 import { rupiah, tanggalPanjang, tulisJam } from "@/lib/format";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
+import { tulisJumlah } from "@/lib/satuan";
 import type { CaraTerima, Produk } from "@/lib/tipe";
 
 const BATAS_JUMLAH = 1000;
@@ -146,10 +148,10 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
                 <div className="min-w-0 flex-1">
                   <h2 className="font-serif text-xl leading-tight">{k.nama}</h2>
                   {k.deskripsi && <p className="mt-0.5 line-clamp-1 text-sm text-redup">{k.deskripsi}</p>}
-                  <p className="mt-1 font-semibold text-toko tabular-nums">{rupiah(k.harga)}</p>
+                  <HargaKue kue={k} className="mt-1 font-semibold text-toko" />
                   <p className="text-sm text-redup">
                     {k.cara_jual === "siap"
-                      ? `Sisa ${k.stok}`
+                      ? `Sisa ${tulisJumlah(k.stok, k)}`
                       : jarakPreorder > 0
                         ? `Pre-order minimal ${jarakPreorder} hari`
                         : "Dibuat setelah dipesan"}

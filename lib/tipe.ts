@@ -77,6 +77,7 @@ export type Produk = {
   nama: string;
   deskripsi: string;
   harga: number;
+  satuan: string;
   cara_jual: CaraJual;
   stok: number;
   stok_ditahan?: number;

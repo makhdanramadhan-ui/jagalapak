@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Isian, IsianPanjang, PilihSatu } from "@/components/ui/isian";
 import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
+import { SATUAN_UMUM } from "@/lib/satuan";
 import type { CaraJual, Produk } from "@/lib/tipe";
 
 const CARA_JUAL: { nilai: CaraJual; teks: string }[] = [
@@ -28,6 +29,8 @@ export function FormulirKue({ kue, onSelesai, onBatal }: {
 }) {
   const [nama, setNama] = useState(kue?.nama ?? "");
   const [harga, setHarga] = useState(kue ? String(kue.harga) : "");
+  const [satuan, setSatuan] = useState(kue?.satuan ?? "");
+  const idSatuan = useId();
   const [caraJual, setCaraJual] = useState<CaraJual>(kue?.cara_jual ?? "siap");
   const [stok, setStok] = useState(String(kue?.stok ?? ""));
   const [deskripsi, setDeskripsi] = useState(kue?.deskripsi ?? "");
@@ -43,6 +46,7 @@ export function FormulirKue({ kue, onSelesai, onBatal }: {
           const isi = {
             nama,
             harga: Number(harga),
+            satuan,
             cara_jual: caraJual,
             stok: Number(stok),
             deskripsi,
@@ -62,6 +66,20 @@ export function FormulirKue({ kue, onSelesai, onBatal }: {
         value={harga ? `Rp${Number(harga).toLocaleString("id-ID")}` : ""}
         onChange={(e) => setHarga(hanyaAngka(e.target.value))}
       />
+      <Isian
+        label="Harga itu untuk satu apa?"
+        required
+        maxLength={20}
+        list={idSatuan}
+        placeholder="Contoh: loyang, kotak, potong"
+        value={satuan}
+        onChange={(e) => setSatuan(e.target.value)}
+      />
+      <datalist id={idSatuan}>
+        {SATUAN_UMUM.map((pilihan) => (
+          <option key={pilihan} value={pilihan} />
+        ))}
+      </datalist>
       <PilihSatu label="Kuenya" nama="cara_jual" opsi={CARA_JUAL} nilai={caraJual} onPilih={setCaraJual} />
       {caraJual === "siap" && (
         <Isian
