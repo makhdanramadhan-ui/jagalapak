@@ -5,6 +5,7 @@ import { stokTersedia, type StokDitahan } from "@/lib/agen/stok";
 import { ambilTokoSaya } from ".";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
+import { rpcV2 } from "./v2";
 
 const BATAS_PESAN = 100;
 
@@ -127,6 +128,29 @@ export async function simpanPesanMasuk(
   if (error?.code === GANDA) return null;
   if (error) throw new Error(`Menyimpan pesan: ${error.message}`);
   return { id: data.id, waktu: data.waktu_kanal ?? data.diterima_pada };
+}
+
+export async function simpanPesanWeb(
+  tokoId: string,
+  pelangganId: string,
+  isi: string,
+  opsi: { kunci: string; sidik: string; akun: string; fotoMasuk?: boolean; waktu?: string },
+): Promise<SumberPesan | null> {
+  const hasil = await rpcV2<{ baru: boolean; id: string; waktu: string }>(
+    "simpan_pesan_web_v3",
+    {
+      p_toko_id: tokoId,
+      p_pelanggan_id: pelangganId,
+      p_isi: isi,
+      p_kunci: opsi.kunci,
+      p_sidik: opsi.sidik,
+      p_akun: opsi.akun,
+      p_foto_masuk: opsi.fotoMasuk ?? false,
+      p_waktu: opsi.waktu ?? null,
+    },
+    "Menyimpan pesan",
+  );
+  return hasil.baru ? { id: hasil.id, waktu: hasil.waktu } : null;
 }
 
 export type LacakPesanan = {

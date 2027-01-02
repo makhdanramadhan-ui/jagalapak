@@ -1,8 +1,9 @@
 import "server-only";
+import { prosesKiriman } from "@/lib/kiriman";
 import type { Pelanggan, Percakapan, Pesan } from "@/lib/tipe";
-import { kirimPesan } from "@/lib/whatsapp";
 import { hasilWajib } from "./galat";
 import { dbServer } from "./klien";
+import { rpcV2 } from "./v2";
 
 const BATAS_PELANGGAN = 100;
 const BATAS_PESAN = 60;
@@ -49,17 +50,14 @@ export async function daftarPercakapan(tokoId: string, hanyaPerluDibalas: boolea
     );
 }
 
-export async function balasPelanggan(tokoId: string, pelangganId: string, isi: string): Promise<Percakapan> {
-  const db = dbServer();
-  hasilWajib(
-    await db.from("pelanggan").select("id").eq("toko_id", tokoId).eq("id", pelangganId).maybeSingle<{ id: string }>(),
-    "Membaca pelanggan",
-  );
-  await kirimPesan({ pelangganId, isi });
-  hasilWajib(
-    await db.rpc("tutup_percakapan_v3", { p_toko_id: tokoId, p_pelanggan_id: pelangganId }),
-    "Menandai sudah dibalas",
-  );
+export async function balasPelanggan(tokoId: string, pelangganId: string, isi: string, kunci: string): Promise<Percakapan> {
+  await rpcV2("kirim_balasan_v3", {
+    p_toko_id: tokoId,
+    p_pelanggan_id: pelangganId,
+    p_isi: isi,
+    p_kunci: kunci,
+  }, "Mengantrekan balasan");
+  await prosesKiriman().catch(() => {});
   return susun(
     hasilWajib(await kueriPercakapan(tokoId).eq("id", pelangganId).maybeSingle<BarisPercakapan>(), "Membaca percakapan"),
   );

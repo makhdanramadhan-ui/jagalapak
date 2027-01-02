@@ -12,6 +12,7 @@ import { LabelPercobaan } from "@/components/label-status";
 import { Gagal, Kosong, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { waktuRingkas } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
+import { adalahHasilPasti, ambilAtauBuatKunciTertunda, hapusKunciTertunda, sidikAksi } from "@/lib/klien/tertunda";
 import { useAksi } from "@/lib/klien/use-aksi";
 import type { Kanal, Percakapan } from "@/lib/tipe";
 
@@ -51,9 +52,17 @@ function IsiPercakapan({
   const daftar = useGulirBawah<HTMLDivElement>(pesan.length);
 
   function kirimBalasan(isi: string) {
+    const ruang = `balas:${pelanggan.toko_id}:${pelanggan.id}`;
+    const kunci = ambilAtauBuatKunciTertunda(ruang, sidikAksi(isi.trim()));
     void jalankan(async () => {
-      await kirim("POST", `${ALAMAT}/${pelanggan.id}/balas`, { isi });
-      await onDibalas();
+      try {
+        await kirim("POST", `${ALAMAT}/${pelanggan.id}/balas`, { isi }, kunci);
+        hapusKunciTertunda(ruang, kunci);
+        await onDibalas();
+      } catch (g) {
+        if (adalahHasilPasti(g)) hapusKunciTertunda(ruang, kunci);
+        throw g;
+      }
     });
   }
 
