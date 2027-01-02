@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
@@ -122,7 +122,9 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
         </Tombol>
       )}
       {(pesanan.status === "siap_diambil" || pesanan.status === "siap_dikirim") && !batalTerbuka && sengketaTerbuka && (
-        <p className="rounded-xl bg-lembut p-4">Sengketa dana masih terbuka. Tutup sengketa di bawah sebelum menyelesaikan pesanan.</p>
+        <p className="rounded-xl bg-lembut p-4">
+          Pembayaran sedang ditahan karena ada kendala. Konfirmasi pembayaran beres di bawah sebelum menyelesaikan pesanan.
+        </p>
       )}
       {(pesanan.status === "siap_diambil" || pesanan.status === "siap_dikirim") && !batalTerbuka && !sengketaTerbuka && (
         <Tombol disabled={sibuk} onClick={() => lakukan("selesai")} className="w-full">
@@ -424,36 +426,88 @@ function PemeriksaanPembayaran({
         </div>
       )}
 
-      {bisaSengketa && (
-        <div className="space-y-3 rounded-2xl border border-garis-tegas p-4">
-          <p className="font-semibold">{sengketaAktif ? "Sengketa dana terbuka" : "Sengketa dana"}</p>
-          {sengketaAktif && <p className="text-sm text-redup">Alasan: {sengketaAktif.alasan}</p>}
-          <Isian
-            label={sengketaAktif ? "Alasan menutup sengketa" : "Alasan sengketa dana"}
-            maxLength={300}
-            value={alasanSengketa}
-            onChange={(e) => setAlasanSengketa(e.target.value)}
-          />
-          <Tombol
-            ragam={sengketaAktif ? "utama" : "garis"}
-            disabled={sibuk || !alasanSengketa.trim()}
-            className="w-full"
-            onClick={() =>
-              void jalankan(async () => {
-                await onBerubah(
-                  await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/sengketa`, {
-                    versi: pesanan.versi ?? 1,
-                    keputusan: sengketaAktif ? "tutup" : "buka",
-                    alasan: alasanSengketa,
-                  }),
-                );
-              })
-            }
-          >
-            {sengketaAktif ? "Tutup sengketa dana" : "Buka sengketa dana"}
-          </Tombol>
-        </div>
-      )}
+      {bisaSengketa &&
+        (sengketaAktif ? (
+          <div className="space-y-3 rounded-2xl bg-kunyit-muda/70 p-4">
+            <div>
+              <p className="font-semibold text-tinta">Pembayaran sedang ditahan</p>
+              <p className="mt-1 text-sm text-redup">Kendala: {sengketaAktif.alasan}</p>
+            </div>
+            <Isian
+              label="Catatan penyelesaian"
+              placeholder="Contoh: Uang sudah masuk dan sesuai"
+              maxLength={300}
+              value={alasanSengketa}
+              onChange={(e) => setAlasanSengketa(e.target.value)}
+            />
+            <Tombol
+              ragam="utama"
+              disabled={sibuk || !alasanSengketa.trim()}
+              className="w-full"
+              onClick={() =>
+                void jalankan(async () => {
+                  await onBerubah(
+                    await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/sengketa`, {
+                      versi: pesanan.versi ?? 1,
+                      keputusan: "tutup",
+                      alasan: alasanSengketa,
+                    }),
+                  );
+                  setAlasanSengketa("");
+                })
+              }
+            >
+              Pembayaran sudah beres
+            </Tombol>
+          </div>
+        ) : (
+          <details className="akordeon-faq group rounded-2xl bg-kertas">
+            <summary className="flex min-h-12 list-none items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left [&::-webkit-details-marker]:hidden">
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-tinta">Ada kendala pembayaran?</span>
+                <span className="block text-xs text-redup">Uang belum masuk atau nominal tidak sesuai</span>
+              </span>
+              <span
+                aria-hidden
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-putih text-redup transition-colors group-open:bg-lembut group-open:text-beri"
+              >
+                <ChevronDown className="size-4 transition-transform duration-200 group-open:rotate-180" />
+              </span>
+            </summary>
+            <div className="space-y-3 px-4 pb-4">
+              <p className="text-xs leading-relaxed text-redup">
+                Tahan dulu pesanan ini kalau uang transfer belum masuk atau jumlahnya kurang, supaya tidak tercatat
+                lunas sebelum beres.
+              </p>
+              <Isian
+                label="Ceritakan kendalanya"
+                placeholder="Contoh: Uang transfer belum masuk ke rekening"
+                maxLength={300}
+                value={alasanSengketa}
+                onChange={(e) => setAlasanSengketa(e.target.value)}
+              />
+              <Tombol
+                ragam="garis"
+                disabled={sibuk || !alasanSengketa.trim()}
+                className="w-full"
+                onClick={() =>
+                  void jalankan(async () => {
+                    await onBerubah(
+                      await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/sengketa`, {
+                        versi: pesanan.versi ?? 1,
+                        keputusan: "buka",
+                        alasan: alasanSengketa,
+                      }),
+                    );
+                    setAlasanSengketa("");
+                  })
+                }
+              >
+                Tahan pesanan
+              </Tombol>
+            </div>
+          </details>
+        ))}
     </div>
   );
 }
