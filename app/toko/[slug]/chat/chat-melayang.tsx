@@ -2,7 +2,7 @@
 
 import { MessageCircle, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Tombol } from "@/components/ui/tombol";
+import { TautanTombol, Tombol } from "@/components/ui/tombol";
 import { ObrolanPembeli, type IsiObrolan } from "./obrolan-pembeli";
 
 function JendelaChat({ onTutup, ...obrolan }: IsiObrolan & { onTutup: () => void }) {
@@ -32,8 +32,20 @@ function JendelaChat({ onTutup, ...obrolan }: IsiObrolan & { onTutup: () => void
   );
 }
 
-export function ChatMelayang(props: IsiObrolan) {
+export function ChatMelayang({ wajibMasuk = false, ...props }: IsiObrolan & { wajibMasuk?: boolean }) {
   const [terbuka, setTerbuka] = useState(false);
+  if (wajibMasuk) {
+    return (
+      <TautanTombol
+        ragam="toko"
+        href={`/toko/${props.slug}/masuk?lanjut=${encodeURIComponent(`/toko/${props.slug}/chat`)}`}
+        className="fixed inset-x-5 bottom-5 z-10 min-h-14 shadow-[0_10px_24px_-8px_rgb(59_23_32/0.5)] md:right-6 md:bottom-6 md:left-auto md:px-8"
+      >
+        <MessageCircle aria-hidden className="size-5" />
+        Tanya AI / pesan lewat chat
+      </TautanTombol>
+    );
+  }
   if (terbuka) return <JendelaChat {...props} onTutup={() => setTerbuka(false)} />;
   return (
     <Tombol

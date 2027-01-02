@@ -1,9 +1,10 @@
 import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { hariIniWib } from "@/lib/agen/tanggal";
 import { GalatApi } from "@/lib/db/galat";
+import { akunPembeliSaya } from "@/lib/db/pembeli";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
 import { gayaWarna } from "@/lib/warna";
 import { FormulirPesanan } from "./formulir-pesanan";
@@ -12,10 +13,17 @@ export const metadata: Metadata = { title: "Pesan" };
 
 export default async function HalamanPesan({ params, searchParams }: PageProps<"/toko/[slug]/pesan">) {
   const [{ slug }, { kue }] = await Promise.all([params, searchParams]);
-  const { toko } = await tokoUntukPengunjung(slug).catch((galat: unknown) => {
+  const { toko, milikSendiri } = await tokoUntukPengunjung(slug).catch((galat: unknown) => {
     if (galat instanceof GalatApi && galat.code === "tidak_ditemukan") notFound();
     throw galat;
   });
+  if (!milikSendiri) {
+    const { akun } = await akunPembeliSaya();
+    if (!akun) {
+      const tujuan = `/toko/${slug}/pesan${typeof kue === "string" ? `?kue=${encodeURIComponent(kue)}` : ""}`;
+      redirect(`/toko/${slug}/masuk?lanjut=${encodeURIComponent(tujuan)}`);
+    }
+  }
   const { produk } = await katalog(toko);
   const tersedia = produk.filter((p) => p.cara_jual === "preorder" || p.stok > 0);
   const dipilih = tersedia.find((p) => p.id === kue);

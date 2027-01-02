@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { ambilTokoSaya, klienPenjual } from "@/lib/db";
 import { buatTokenVerifHapus, MASA_VERIF_DETIK, NAMA_COOKIE_VERIF_HAPUS } from "@/lib/db/hapus-toko";
-import { tujuanSah } from "@/lib/db/masuk";
+import { tujuanSah, tujuanTokoSah } from "@/lib/db/masuk";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -36,8 +36,10 @@ export async function GET(request: Request) {
       });
       return hasil;
     }
-    const { nama } = await ambilTokoSaya();
     const tujuan = searchParams.get("lanjut");
+    const tujuanToko = tujuanTokoSah(tujuan);
+    if (tujuanToko) return arahkan(tujuanToko);
+    const { nama } = await ambilTokoSaya();
     const jalur = tujuan ? tujuanSah(tujuan) : "/";
     return arahkan(jalur + (nama === null ? "?masuk=google_baru" : "?masuk=google"));
   } catch {

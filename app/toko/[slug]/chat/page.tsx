@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { GalatApi } from "@/lib/db/galat";
+import { akunPembeliSaya } from "@/lib/db/pembeli";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
 import { saranChat } from "@/lib/saran-chat";
 import { ChatPembeli } from "./chat-pembeli";
@@ -13,7 +14,14 @@ export default async function HalamanChat({ params, searchParams }: PageProps<"/
     if (galat instanceof GalatApi && galat.code === "tidak_ditemukan") notFound();
     throw galat;
   });
-  const { toko } = kunjungan;
+  const { toko, milikSendiri } = kunjungan;
+  if (!milikSendiri) {
+    const { akun } = await akunPembeliSaya();
+    if (!akun) {
+      const tujuan = `/toko/${slug}/chat${typeof kue === "string" ? `?kue=${encodeURIComponent(kue)}` : ""}`;
+      redirect(`/toko/${slug}/masuk?lanjut=${encodeURIComponent(tujuan)}`);
+    }
+  }
   const { produk } = await katalog(toko);
   const dipilih = produk.find((p) => p.id === kue);
   return (
