@@ -80,3 +80,6 @@ jobs:
 
       - name: Uji regresi Fase 5.4-5.6
         run: node scripts/fase-5.7/uji.mjs
+
+      - name: Uji Phase 6.1
+        run: node scripts/fase-6.1/uji.mjs

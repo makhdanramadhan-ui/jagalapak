@@ -9,17 +9,28 @@ const BATAS_PESAN = 60;
 
 type BarisPercakapan = Pelanggan & { pesan: Pesan[] };
 
+const KOLOM_PELANGGAN = "id, toko_id, kanal, id_kanal, nama, perlu_dibalas, mode_percakapan, manual_sampai, balasan_penjual_pada";
+const KOLOM_PESAN = "id, pelanggan_id, arah, isi, wa_message_id, foto_url, status_kirim, dibuat_pada";
+
 function kueriPercakapan(tokoId: string) {
   return dbServer()
     .from("pelanggan")
-    .select("*, pesan!pesan_pelanggan_id_fkey!inner(*)")
+    .select(`${KOLOM_PELANGGAN}, pesan!pesan_pelanggan_id_fkey!inner(${KOLOM_PESAN})`)
     .eq("toko_id", tokoId)
+    .order("perlu_dibalas", { ascending: false })
+    .order("pesan_terakhir_pada", { ascending: false, nullsFirst: false })
+    .order("id")
     .order("dibuat_pada", { referencedTable: "pesan", ascending: false })
     .limit(BATAS_PESAN, { referencedTable: "pesan" });
 }
 
 function susun({ pesan, ...pelanggan }: BarisPercakapan): Percakapan {
-  return { pelanggan, pesan: pesan.toReversed() };
+  return {
+    pelanggan,
+    pesan: pesan.toReversed(),
+    mode_percakapan: pelanggan.mode_percakapan ?? (pelanggan.perlu_dibalas ? "menunggu_penjual" : "ai"),
+    manual_sampai: pelanggan.manual_sampai ?? null,
+  };
 }
 
 export async function daftarPercakapan(tokoId: string, hanyaPerluDibalas: boolean): Promise<Percakapan[]> {

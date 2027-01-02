@@ -380,7 +380,12 @@ export type PesananDetail = Pesanan & {
   revisi?: RevisiPesanan[];
 };
 
-export type Percakapan = { pelanggan: Pelanggan; pesan: Pesan[] };
+export type Percakapan = {
+  pelanggan: Pelanggan;
+  pesan: Pesan[];
+  mode_percakapan: ModePercakapan;
+  manual_sampai: string | null;
+};
 
 export type Ringkasan = {
   total_penjualan: number;

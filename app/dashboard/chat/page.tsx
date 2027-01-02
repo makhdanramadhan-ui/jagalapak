@@ -71,6 +71,20 @@ function IsiPercakapan({
         {pelanggan.perlu_dibalas && (
           <span className="rounded-full bg-beri px-2.5 py-1 text-xs font-semibold text-white">Perlu dibalas</span>
         )}
+        {percakapan.mode_percakapan === "menunggu_penjual" && !pelanggan.perlu_dibalas && (
+          <span className="rounded-full bg-beri/15 px-2.5 py-1 text-xs font-semibold text-beri">Menunggu penjual</span>
+        )}
+        {percakapan.mode_percakapan === "manual" && percakapan.manual_sampai && (
+          <span className="rounded-full bg-lembut px-2.5 py-1 text-xs font-semibold text-tinta">
+            Mode manual s.d.{" "}
+            {new Date(percakapan.manual_sampai).toLocaleTimeString("id-ID", {
+              hour: "2-digit",
+              minute: "2-digit",
+              timeZone: "Asia/Jakarta",
+            })}{" "}
+            WIB
+          </span>
+        )}
       </header>
 
       <div ref={daftar} className="flex-1 space-y-3 overflow-y-auto bg-lembut/60 p-4">

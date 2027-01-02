@@ -1,6 +1,7 @@
 import "server-only";
 import { jalankanAgen } from "@/lib/agen";
 import { bacaGambarMasuk, type Gambar } from "@/lib/db/gambar";
+import { dbServer } from "@/lib/db/klien";
 import { pelangganDari, simpanPesanMasuk, type SumberPesan } from "@/lib/db/publik";
 import { kabariPenjual } from "@/lib/notifikasi";
 import { terimaBukti, laporkanFoto } from "@/lib/pembayaran";
@@ -17,13 +18,22 @@ type PesanKanal = { id: string; dari: string; nama: string | undefined; teks: st
 
 export type LanjutkanBalasan = () => Promise<void>;
 
-export async function sampaikan(pelangganId: string, { balasan, fotoUrl, kejadian, pesananId }: HasilAgen): Promise<void> {
+export async function sampaikan(
+  pelangganId: string,
+  { balasan, fotoUrl, kejadian, pesananId }: HasilAgen,
+  periksaModeAi = false,
+): Promise<void> {
   if (kejadian) await kabariPenjual(pelangganId, kejadian, pesananId);
-  if (balasan) await kirimPesan({ pelangganId, isi: balasan, fotoUrl });
+  if (!balasan) return;
+  if (periksaModeAi && kejadian !== "perlu_dibalas") {
+    const { data, error } = await dbServer().rpc("boleh_balas_ai_v3", { p_pelanggan_id: pelangganId });
+    if (error || data !== true) return;
+  }
+  await kirimPesan({ pelangganId, isi: balasan, fotoUrl });
 }
 
 export async function jawabTeks(pelangganId: string, pesan: string): Promise<void> {
-  await sampaikan(pelangganId, await jalankanAgen({ pelangganId, pesan }));
+  await sampaikan(pelangganId, await jalankanAgen({ pelangganId, pesan }), true);
 }
 
 export async function jawabFoto(pelangganId: string, gambar: Gambar, sumber: SumberPesan): Promise<void> {
@@ -71,7 +81,13 @@ export async function catatPesanMasuk(
       return jawabFoto(pelanggan.id, gambar, sumber);
     }
     if (pesan.teks !== null) return jawabTeks(pelanggan.id, isi);
-    if (!pelanggan.perlu_dibalas) await kirimPesan({ pelangganId: pelanggan.id, isi: MINTA_KETIK });
+    const manualAktif =
+      pelanggan.mode_percakapan === "manual" &&
+      Boolean(pelanggan.manual_sampai) &&
+      Date.parse(pelanggan.manual_sampai!) > Date.now();
+    if (!pelanggan.perlu_dibalas && pelanggan.mode_percakapan !== "menunggu_penjual" && !manualAktif) {
+      await kirimPesan({ pelangganId: pelanggan.id, isi: MINTA_KETIK });
+    }
   };
 }
 
