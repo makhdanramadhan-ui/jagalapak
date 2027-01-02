@@ -1,5 +1,5 @@
 import "server-only";
-import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, ProdukPublik, Refund, Toko } from "@/lib/tipe";
+import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, ProdukPublik, Refund, StatusPesanan, Toko } from "@/lib/tipe";
 import { jadwalDariTeks } from "@/lib/agen/jadwal";
 import { stokTersedia, type StokDitahan } from "@/lib/agen/stok";
 import { ambilTokoSaya } from ".";
@@ -127,6 +127,26 @@ export async function simpanPesanMasuk(
   if (error?.code === GANDA) return null;
   if (error) throw new Error(`Menyimpan pesan: ${error.message}`);
   return { id: data.id, waktu: data.waktu_kanal ?? data.diterima_pada };
+}
+
+export type LacakPesanan = {
+  kode: string;
+  status: StatusPesanan;
+  tanggal_ambil: string;
+  jam_ambil: string | null;
+  cara_terima: "ambil" | "antar";
+  ongkir: number;
+  total: number;
+  toko: Pick<Toko, "nama" | "slug" | "alamat" | "jam_buka" | "warna">;
+  item: Pick<PesananItem, "nama_produk" | "harga_satuan" | "jumlah" | "detail">[];
+  token_nota: string | null;
+};
+
+export async function bacaLacak(token: string): Promise<LacakPesanan | null> {
+  if (!token || token.length < 32) return null;
+  const { data, error } = await dbServer().rpc("lacak_pesanan_v2", { p_token: token });
+  if (error) throw new Error(`Membaca pelacakan: ${error.message}`);
+  return (data as LacakPesanan | null) ?? null;
 }
 
 export type Nota = Pesanan & {

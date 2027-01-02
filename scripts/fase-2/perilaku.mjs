@@ -150,7 +150,7 @@ try {
     assert.equal(stokSiap(), 8, "produksi memotong stok fisik sekali");
     assert.equal(sql(`select status from public.reservasi where pesanan_id = '${d1.id}'`), "digunakan");
     assert.equal(sql(`select count(*) from public.mutasi_penjualan where pesanan_id = '${d1.id}'`), "0", "belum ada omzet sebelum selesai");
-    assert.equal(sql(`select count(*) from private.akses_dokumen where pesanan_id = '${d1.id}'`), "0", "nota belum terbit sebelum selesai");
+    assert.equal(sql(`select count(*) from private.akses_dokumen where pesanan_id = '${d1.id}' and jenis = 'nota'`), "0", "nota belum terbit sebelum selesai");
     lulus("bukti cocok memulai produksi tanpa omzet lebih awal");
 
     gagal(`public.hapus_toko_permanen('${toko}')`, 'masih_ada_pesanan_aktif');
@@ -297,7 +297,7 @@ try {
     assert.equal(selesaiU.status, "selesai");
     assert.equal(selesaiU.pembayaran_status, "lunas");
     assert.equal(sql(`select count(*) from public.mutasi_penjualan where pesanan_id = '${dU.id}'`), "0", "kanal uji tidak membuat omzet");
-    assert.equal(sql(`select count(*) from private.akses_dokumen where pesanan_id = '${dU.id}'`), "0", "kanal uji tidak menerbitkan nota");
+    assert.equal(sql(`select count(*) from private.akses_dokumen where pesanan_id = '${dU.id}' and jenis = 'nota'`), "0", "kanal uji tidak menerbitkan nota");
     lulus("kanal uji memakai durasi 120 detik tanpa reservasi, omzet, dan nota");
   }
 

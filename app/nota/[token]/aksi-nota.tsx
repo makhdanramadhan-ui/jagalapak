@@ -10,10 +10,12 @@ export function AksiNota({
   slug,
   namaToko,
   ringkasan,
+  pdfUrl,
 }: {
   slug: string | null;
   namaToko: string;
   ringkasan: string;
+  pdfUrl?: string;
 }) {
   const [status, setStatus] = useState<StatusSalin>("diam");
   const [pengumuman, setPengumuman] = useState("");
@@ -53,6 +55,11 @@ export function AksiNota({
           <Printer aria-hidden className="size-5" />
           Simpan / Cetak
         </Tombol>
+        {pdfUrl && (
+          <TautanTombol ragam="garis" href={pdfUrl}>
+            Unduh PDF
+          </TautanTombol>
+        )}
         <Tombol ragam="garis" onClick={() => void salinRingkasan()}>
           {status === "tersalin" ? <Check aria-hidden className="size-5" /> : <Copy aria-hidden className="size-5" />}
           {status === "tersalin" ? "Tersalin" : "Salin ringkasan"}
