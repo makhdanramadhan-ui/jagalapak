@@ -19,8 +19,8 @@
 | 5.3 Revisi dan pembatalan | Selesai & masuk `main` (PR #54), migrasi 19 & audit 0 anomali di production. | Selesai. |
 | 5.4 Bukti dan sengketa | Selesai & masuk `main` (PR #57), migrasi 20 & audit 0 anomali di production. | Selesai. |
 | 5.5 Pengembalian dana | Selesai & masuk `main` (PR #61), migrasi 21 siap/diterapkan di production. | Selesai. |
-| 5.6 Pelacakan dan nota | Migrasi 22, `/lacak/[token]`, `/nota/[token]/pdf`, header aman, terbit ulang nota, tes unit, dan audit SQL ditulis di `backend/fase-5-6`. | Uji lokal, push PR, migrasi 22 ke production, lalu lanjut 5.7. |
-| 5.7 Integrasi dan serah terima | Belum difinalkan. | Rekonsiliasi seluruh jalur dan laporkan kesiapan. |
+| 5.6 Pelacakan dan nota | Selesai & masuk `main` (PR #66), migrasi 22 siap diterapkan di production. | Selesai. |
+| 5.7 Integrasi dan serah terima | Matriks 13 tindakan, uji regresi `scripts/fase-5.7/uji.mjs` (ditambah ke CI), `docs/fase-5.md`, dan `docs/handoff-ai-fase-5.md` selesai di `backend/fase-5-7`. | Uji lokal, push PR, dan merge ke `main`. |
 
 Setelah tiap subfase, perbarui tabel ini dan laporan ringkas per subfase. Catat berkas berubah, keputusan, risiko, migrasi baru, status Git/CI, apa yang belum diverifikasi dan langkah pertama berikutnya. Jika sesi perlu diringkas, simpan posisi terakhir di sini terlebih dahulu. Board `sw_d99a11c0` hanya pelengkap. Bila board tidak aktif, lanjutkan dengan dokumen ini dan laporkan langsung ke pengguna.
 

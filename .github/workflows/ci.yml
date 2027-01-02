@@ -77,3 +77,6 @@ jobs:
 
       - name: Uji database Fase 4.1
         run: node scripts/fase-4.1/uji.mjs
+
+      - name: Uji regresi Fase 5.4-5.6
+        run: node scripts/fase-5.7/uji.mjs
