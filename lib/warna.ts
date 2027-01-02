@@ -46,6 +46,14 @@ function campurPutih(hex: string, rasio = 0.12): string {
   return `#${c(r)}${c(g)}${c(b)}`;
 }
 
+function campurHitam(hex: string, rasio = 0.2): string {
+  const r = Number.parseInt(hex.slice(1, 3), 16);
+  const g = Number.parseInt(hex.slice(3, 5), 16);
+  const b = Number.parseInt(hex.slice(5, 7), 16);
+  const c = (n: number) => Math.round(n * (1 - rasio)).toString(16).padStart(2, "0");
+  return `#${c(r)}${c(g)}${c(b)}`;
+}
+
 export function gayaWarna(warna: string): CSSProperties {
   const bawaan = PETA_WARNA.get(warna.toLowerCase());
   if (bawaan) {
@@ -54,6 +62,21 @@ export function gayaWarna(warna: string): CSSProperties {
   const hex = normalisasiWarna(warna);
   if (!hex) return {};
   return { "--toko": hex, "--toko-muda": campurPutih(hex) } as CSSProperties;
+}
+
+export function gayaTemaDashboard(warna?: string | null): CSSProperties {
+  if (!warna) return {};
+  const bawaan = PETA_WARNA.get(warna.toLowerCase());
+  const utama = bawaan ? bawaan.hex : normalisasiWarna(warna);
+  if (!utama) return {};
+  const muda = bawaan ? bawaan.muda : campurPutih(utama);
+  return {
+    "--toko": utama,
+    "--toko-muda": muda,
+    "--tema-beri": utama,
+    "--tema-beri-tua": campurHitam(utama, 0.22),
+    "--tema-lembut": muda,
+  } as CSSProperties;
 }
 
 export function labelWarna(warna: string): string {
