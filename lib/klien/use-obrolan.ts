@@ -1,6 +1,6 @@
 import { useState } from "react";
 import useSWR, { useSWRConfig } from "swr";
-import type { Pendampingan } from "@/lib/tipe";
+import type { KunciLangkah, Pendampingan } from "@/lib/tipe";
 import { api, kirim } from "./api";
 import { useAksi } from "./use-aksi";
 
@@ -31,5 +31,12 @@ export function useObrolan(aktif = true) {
     });
   }
 
-  return { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua };
+  function mundurKe(langkah: KunciLangkah) {
+    void jalankan(async () => {
+      await mutate(await kirim<Pendampingan>("PATCH", ALAMAT, { langkah }), { revalidate: false });
+      void segarkan((kunci) => kunci !== ALAMAT);
+    });
+  }
+
+  return { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua, mundurKe };
 }
