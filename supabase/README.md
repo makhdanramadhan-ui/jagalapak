@@ -2,6 +2,10 @@
 
 [Migrasi awal](migrations/20261231060000_jagalapak.sql) mengikuti [kontrak tim](../docs/kontrak.md) dan desain fase 0 di commit `89909d7`. Satu transaksi membuat 10 tabel aplikasi, hak akses, trigger, fungsi, bucket foto dan publikasi Realtime. Migrasi [Instagram](migrations/20270101000000_instagram.sql) menambah kanal `instagram` dan kolom `toko.ig_account_id`. Data uji hanya ada di folder `uji`.
 
+## Rekonsiliasi Phase 4.1
+
+Lihat [hasil audit produksi](../docs/fase-4.1.md) sebelum menggunakan CLI. Berkas `audit-*.sql` hanya membaca data. Berkas `editor-*.sql` memasang perubahan yang telah dijalankan manual pada produksi. Jangan mengulanginya pada proyek yang sudah sesuai atau memasukkannya ke folder migrasi.
+
 ## Uji tanpa menyentuh proyek Supabase
 
 Jalankan dari akar repo dengan Node 24 dan PostgreSQL yang menyediakan `initdb`, `pg_ctl` dan `psql`. Contoh PowerShell untuk PostgreSQL 18 di Windows
