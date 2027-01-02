@@ -36,7 +36,7 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
     "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan pembeli bisa membayar lewat apa saja dan sebutkan boleh lebih dari satu. Tombol: QRIS; Transfer bank; GoPay, DANA, atau OVO; Semuanya. Lalu urus tiap metode satu per satu. QRIS: minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Transfer bank: tanyakan bank apa saja, lalu nomor rekening dan atas nama siapa untuk tiap bank. E-wallet: tanyakan nomor dan atas nama siapa untuk tiap e-wallet. Memilih QRIS bukan berarti melewati langkah ini.",
   aturan:
     "Tanyakan satu per satu. Pertama, pesanan diambil sendiri atau bisa diantar. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu. Kalau bisa diantar, JANGAN PERNAH mengarang angka ongkir atau radius; tanyakan semua yang belum disebut penjual satu per satu: (1) apakah ada batas maksimal radius/jarak antar dari toko (berapa km/meter, area mana saja, atau tanpa batas), (2) apakah ada ongkir atau gratis (Tombol: Gratis; Ada ongkir), (3) kalau ada ongkir, tanyakan sistemnya fleksibel sesuai mau penjual — apakah dipatok satu harga sama semua, bertingkat per radius/zona (misalnya <=1 km 10rb, >1 km 20rb), atau per satuan jarak (misalnya 1rb per 100 meter atau 5rb per km) beserta nominalnya. Simpan persis sesuai sistem penjual lewat simpan_pengantaran (pakai ongkir untuk tarif tetap/gratis, tarif untuk tarif bertingkat, atau aturan_tarif untuk tarif per meter/km). Jangan menolak atau membatasi sistem ongkir penjual. Setelah itu tanyakan bagaimana kalau pembeli batal dan simpan lewat simpan_pengetahuan. Boleh dilewati.",
-  coba: "Lakukan tiga hal satu per satu. Pertama, kalau warna toko belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Hijau; Biru; Ungu; Pink. Kedua, kalau belum pernah menanyakan bot Telegram, tanyakan apakah penjual juga mau mengaktifkan link chat bot Telegram 24 jam (@Kuelolabot) untuk ditaruh di bio Instagram, atau cukup chat di website katalog saja. Tombol: Aktifkan Telegram; Chat web saja. Kalau penjual mau Telegram, berikan link Telegram tokonya dari KEADAAN SEKARANG agar bisa langsung disalin dan ditempel di bio Instagram. Ketiga, ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
+  coba: "Lakukan tiga hal satu per satu. Pertama, kalau warna toko belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink. Kedua, kalau belum pernah menanyakan bot Telegram, tanyakan apakah penjual juga mau mengaktifkan link chat bot Telegram 24 jam (@Kuelolabot) untuk ditaruh di bio Instagram, atau cukup chat di website katalog saja. Tombol: Aktifkan Telegram; Chat web saja. Kalau penjual mau Telegram, berikan link Telegram tokonya dari KEADAAN SEKARANG agar bisa langsung disalin dan ditempel di bio Instagram. Ketiga, ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
 function tanpaDaftarTombol(balasan: string): string {
@@ -111,7 +111,7 @@ function langkahCoba(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string 
   if (kemajuan.berikutnya !== "coba") return null;
   const sudahTanyaWarna = obrolan.some((p) => p.dari === "agen" && TANYA_WARNA.test(p.isi));
   if (!sudahTanyaWarna) {
-    return "Langkah sekarang: coba (pilih warna). Tanyakan penjual mau warna apa untuk tampilan tokonya (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Hijau; Biru; Ungu; Pink.";
+    return "Langkah sekarang: coba (pilih warna). Tanyakan penjual mau warna apa untuk tampilan tokonya (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink.";
   }
   const sudahInfoTele = obrolan.some((p) => p.dari === "agen" && INFO_TELEGRAM.test(p.isi));
   if (!sudahInfoTele && toko.slug) {
@@ -224,11 +224,13 @@ export async function dampingiPenjual(
   });
 
   if (hasil.status === "selesai") {
-    const pilihan = pertanyaanTeksBebas(hasil.balasan)
-      ? []
-      : samping.pilihan.length > 0
-        ? samping.pilihan
-        : pilihanBawaan(hasil.balasan);
+    const pilihan = (
+      pertanyaanTeksBebas(hasil.balasan)
+        ? []
+        : samping.pilihan.length > 0
+          ? samping.pilihan
+          : pilihanBawaan(hasil.balasan)
+    ).slice(0, 4);
     return { balasan: tanpaDaftarTombol(hasil.balasan), pilihan, tersimpan: samping.tersimpan };
   }
   return {

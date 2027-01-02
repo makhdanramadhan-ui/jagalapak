@@ -69,7 +69,7 @@ const PEMBUKA_LANGKAH: Record<KunciLangkah, { isi: string; pilihan: string[] }> 
   },
   coba: {
     isi: "Oke Kak, kita atur ulang warna toko dan link bot Telegram. Mau pilih warna apa untuk tampilan toko? Boleh warna apa saja atau kode hex seperti #7c3aed.",
-    pilihan: ["Cokelat", "Merah", "Hijau", "Biru", "Ungu", "Pink"],
+    pilihan: ["Cokelat", "Merah", "Ungu", "Pink"],
   },
 };
 
@@ -148,6 +148,12 @@ export async function kirimObrolan(
     status === "aktif"
       ? await bantuOwner(kebutuhan, { tokoId, pesan })
       : await dampingiPenjual(kebutuhan, { tokoId, pesan, fokusLangkah });
-  await penyimpanan.simpanPesanPendamping({ toko_id: tokoId, dari: "agen", isi: balasan, pilihan, tersimpan });
+  await penyimpanan.simpanPesanPendamping({
+    toko_id: tokoId,
+    dari: "agen",
+    isi: balasan,
+    pilihan: pilihan.slice(0, 4),
+    tersimpan,
+  });
   return bacaObrolan(penyimpanan, tokoId);
 }
