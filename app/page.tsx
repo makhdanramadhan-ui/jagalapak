@@ -1,8 +1,10 @@
 import { ArrowRight, Bell, Bot, Check, ChefHat, ChevronDown, Clock, LayoutDashboard, Store } from "lucide-react";
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import logo from "@/app/icon.svg";
 import { HeaderBeranda } from "@/components/beranda/header-beranda";
+import { PilihanAwal } from "@/components/beranda/pilihan-awal";
 import { Gelembung } from "@/components/chat/gelembung";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
@@ -125,6 +127,9 @@ function Jendela({ foto, sizes, className, segera }: { foto: Foto; sizes: string
 export default function HalamanDepan() {
   return (
     <>
+      <Suspense fallback={null}>
+        <PilihanAwal />
+      </Suspense>
       <div className="bg-lembut pb-2 sm:pb-3.5">
         <Tenda />
       </div>
