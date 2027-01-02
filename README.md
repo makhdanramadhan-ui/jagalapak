@@ -19,9 +19,9 @@ Proyek ini dibuat untuk Tech League 2026 GDG on Campus IPB University, cabang So
 
 ## Fitur
 
-- **Satu percakapan, tiga hasil.** Penjual menjawab pertanyaan AI Builder (misalnya "Brownies Panggang Rp55.000"), lalu data yang sama muncul di katalog pembeli, bisa diubah di dashboard admin, dan dipakai agen AI toko.
-- **Website katalog & pesan langsung.** Pembeli bisa melihat menu, harga, sisa stok, memesan lewat formulir katalog, atau mengobrol dengan agen AI di chat web tanpa membuat akun.
-- **DM Instagram (akun uji).** Agen toko juga mendukung DM Instagram khusus untuk akun uji Kue Bunda (`@kue.bunda20`) dan belum otomatis tersedia untuk semua toko.
+- **Satu percakapan, tiga hasil.** Penjual menjawab pertanyaan AI Builder (nama toko, warna tampilan bebas/hex, daftar kue beserta satuan & spesifikasi isi/ukuran, jadwal, ongkir fleksibel per radius/jarak, dan cara bayar), lalu data yang sama muncul di katalog pembeli, menyelaraskan tema dashboard admin, dan dipakai agen AI toko.
+- **Website katalog, akun pembeli Google OAuth & Pesanan Saya.** Pembeli bebas melihat menu, harga, dan sisa stok; saat memesan, mengobrol, atau membuka **Pesanan Saya**, pembeli masuk dengan Google OAuth dan memilih username unik untuk memantau status pesanan, membatalkan pesanan sesuai batas waktu dari owner, atau mengajukan refund.
+- **Bot Telegram 24 jam (`@Kuelolabot`) & DM Instagram (akun uji).** Setiap toko otomatis mendapat link bot Telegram (`t.me/Kuelolabot?start=<slug>`) untuk ditaruh di bio Instagram/media sosial dengan verifikasi akun 1-klik; DM Instagram langsung didukung khusus untuk akun uji Kue Bunda (`@kue.bunda20`).
 - **Kue siap ambil dan pre-order,** lengkap dengan hari buka, hari tutup mingguan, tanggal libur, jam ambil/antar, ongkir, dan batas pesanan per hari.
 - **Kalender jadwal:** siapa yang mengambil atau diantar, jam berapa, dan kue apa saja.
 - **Pembayaran QRIS atau transfer.** Setelah penjual menerima pesanan, stok ditahan dan tagihan dikirim (batas 3 jam sejak tagihan dikirim). Agen membantu mencocokkan nominal, penerima, dan waktu di foto bukti bayar.
@@ -66,7 +66,7 @@ Skema database, daftar tool, dan endpoint ada di [docs/kontrak.md](docs/kontrak.
 - **App:** Next.js 16, React 19, TypeScript, Tailwind CSS 4
 - **Backend:** Supabase (PostgreSQL, Auth, Storage, Realtime)
 - **AI:** Gemini API, fallback ke Groq
-- **Integrasi:** Instagram API, Web Push
+- **Integrasi:** Telegram Bot API (`@Kuelolabot`), Instagram API (akun uji), Web Push
 - **Testing:** Vitest
 - **Deploy:** Vercel
 
@@ -114,6 +114,7 @@ Perintah pertama mengisi dua toko contoh. Aplikasinya terbuka di http://localhos
 | `GROQ_API_KEY`, `GROQ_MODEL` | Model fallback |
 | `APP_URL` | URL aplikasi. Harus HTTPS supaya notifikasi terkirim |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Web Push. Buat dengan `npx web-push generate-vapid-keys` |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `NEXT_PUBLIC_TELEGRAM_BOT_USERNAME` | Bot Telegram 24 jam (`@Kuelolabot`) |
 | `IG_ACCESS_TOKEN` | DM Instagram untuk akun uji (`@kue.bunda20`), opsional |
 
 ### Login Google (opsional)
