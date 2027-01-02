@@ -61,6 +61,37 @@ function satuanDisebut(satuan: string | undefined, namaKue: string, ucapan: stri
   return disebut ? satuan : undefined;
 }
 
+const SLANG_ONGKIR: Record<number, RegExp> = {
+  5000: /\bgoceng\b/i,
+  10000: /\bceban\b/i,
+  50000: /\b(gocap|goban)\b/i,
+  100000: /\bcepek\b/i,
+};
+
+function ongkirDisebut(ongkir: number, ucapan: string[]): boolean {
+  const gabungan = ucapan.join(" ").toLowerCase();
+  if (ongkir === 0) {
+    return /\b(gratis|free|nol|0)\b|(tanpa|tidak ada|gak ada|ga ada|nggak ada)\s+ongkir/i.test(gabungan);
+  }
+  const slang = SLANG_ONGKIR[ongkir];
+  if (slang?.test(gabungan)) return true;
+  const penuh = String(ongkir);
+  if (ucapan.some((u) => u.replace(/\D/g, "").includes(penuh))) return true;
+  if (ongkir % 1000 === 0) {
+    const ribuan = ongkir / 1000;
+    const polaRibuan = new RegExp(`\\b${ribuan}(?:[.,]0+)?\\s*(?:rb|ribu|k)\\b`, "i");
+    if (polaRibuan.test(gabungan)) return true;
+  }
+  return false;
+}
+
+function wilayahDisebut(ucapan: string[]): boolean {
+  const gabungan = ucapan.join(" ").toLowerCase();
+  return /\b(\d+\s*(?:km|kilometer|m|meter)|radius|jarak|sekitar|kecamatan|kelurahan|kota|wilayah|area|bebas|semua alamat|tanpa batas|tidak ada batas|ga ada batas|gak ada batas|nggak ada batas|paling jauh|maksimal|maks)\b/i.test(
+    gabungan,
+  );
+}
+
 export function buatAlatPendamping(
   penyimpanan: Penyimpanan,
   tokoId: string,
@@ -284,19 +315,39 @@ export function buatAlatPendamping(
     buatAlat({
       nama: "simpan_pengantaran",
       deskripsi:
-        "Simpan apakah pesanan bisa diantar, ongkirnya, dan sejauh mana. Hanya mendukung gratis atau satu ongkir untuk semua alamat.",
+        "Simpan apakah pesanan bisa diantar, ongkirnya, dan batas maksimal radius/jangkauan antar. Hanya panggil setelah penjual menyebut sendiri ongkir (atau gratis) DAN batas radius/wilayah antar.",
       skema: z.object({
         bisa_antar: z.boolean(),
-        ongkir: z.number().int().min(0).max(1_000_000).optional().describe("Rupiah penuh, 0 = gratis. Wajib kalau bisa antar"),
-        wilayah: z.string().trim().max(120).optional().describe('Batas antar sesuai jawaban penjual, contoh "Paling jauh 5 km"'),
+        ongkir: z.number().int().min(0).max(1_000_000).optional().describe("Rupiah penuh, 0 = gratis. Wajib disebut penjual kalau bisa antar"),
+        wilayah: z
+          .string()
+          .trim()
+          .max(120)
+          .optional()
+          .describe('Batas maksimal radius/wilayah antar serta aturan jarak (jika ada), contoh "Maksimal radius 2 km dari toko" atau "Tanpa batas jarak"'),
       }),
       jalankan: async ({ bisa_antar, ongkir, wilayah = "" }) => {
         await tokoPersiapan();
         if (bisa_antar && ongkir === undefined) {
-          throw new GalatAlat("masukan_tidak_valid", "Tanyakan dulu ongkirnya gratis atau berapa.");
+          throw new GalatAlat(
+            "masukan_tidak_valid",
+            "Tanyakan dulu apakah ada ongkir atau gratis, sistem ongkirnya sama semua atau tergantung radius/jarak, dan berapa nominalnya.",
+          );
         }
         if (ongkir && ongkir < HARGA_JANGGAL) {
           throw new GalatAlat("masukan_tidak_valid", `Tanyakan apakah maksudnya ${rupiah(ongkir * 1000)}.`);
+        }
+        if (bisa_antar && ongkir !== undefined && !ongkirDisebut(ongkir, ucapanPenjual)) {
+          throw new GalatAlat(
+            "masukan_tidak_valid",
+            "Penjual belum menyebut besaran ongkir atau gratis. Jangan mengarang angka ongkir; tanyakan dulu apakah ada ongkir atau gratis, sistemnya sama semua atau tergantung jarak/radius, dan berapa nominalnya.",
+          );
+        }
+        if (bisa_antar && (!wilayah || !wilayahDisebut(ucapanPenjual))) {
+          throw new GalatAlat(
+            "masukan_tidak_valid",
+            "Penjual belum menyebut batas maksimal radius atau jangkauan pengantaran. Tanyakan dulu apakah ada batas maksimal radius dari toko (berapa km/meter atau area mana saja).",
+          );
         }
         await penyimpanan.ubahToko(tokoId, {
           ongkir: bisa_antar ? (ongkir ?? null) : null,

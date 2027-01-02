@@ -135,3 +135,33 @@ it.each([
   const { panggil } = siapkan({ toko: tokoContoh() });
   await expect(panggil(nama, masukan)).rejects.toMatchObject({ code: "toko_sudah_aktif" });
 });
+
+it("menolak simpan_pengantaran jika model mengarang ongkir yang belum disebut penjual", async () => {
+  const { panggil } = siapkan({}, ["bisa diantar maksimal radius 2 km dari toko saja yah"]);
+  await expect(
+    panggil("simpan_pengantaran", { bisa_antar: true, ongkir: 10_000, wilayah: "Maksimal radius 2 km dari toko" }),
+  ).rejects.toMatchObject({ code: "masukan_tidak_valid" });
+});
+
+it("menolak simpan_pengantaran jika batas radius/wilayah belum disebut penjual", async () => {
+  const { panggil } = siapkan({}, ["bisa diantar, ongkir 10rb"]);
+  await expect(panggil("simpan_pengantaran", { bisa_antar: true, ongkir: 10_000, wilayah: "" })).rejects.toMatchObject({
+    code: "masukan_tidak_valid",
+  });
+});
+
+it("menyimpan pengantaran jika ongkir dan batas radius sama-sama disebut penjual", async () => {
+  const { isi, panggil } = siapkan({}, ["bisa diantar maksimal radius 2 km dari toko", "ongkir 10rb sama semua"]);
+  await panggil("simpan_pengantaran", {
+    bisa_antar: true,
+    ongkir: 10_000,
+    wilayah: "Maksimal radius 2 km dari toko",
+  });
+  expect(isi.toko).toMatchObject({ ongkir: 10_000, wilayah_antar: "Maksimal radius 2 km dari toko" });
+});
+
+it("menyimpan pengantaran gratis jika penjual menyebut gratis dan radius", async () => {
+  const { isi, panggil } = siapkan({}, ["bisa diantar gratis maksimal 3 km"]);
+  await panggil("simpan_pengantaran", { bisa_antar: true, ongkir: 0, wilayah: "Maksimal 3 km" });
+  expect(isi.toko).toMatchObject({ ongkir: 0, wilayah_antar: "Maksimal 3 km" });
+});
