@@ -1,9 +1,11 @@
 "use client";
 
-import { ArrowLeft, Bot, LayoutDashboard, RotateCcw, Store } from "lucide-react";
+import { ArrowLeft, Bot, Check, ChevronDown, ChevronLeft, ChevronRight, LayoutDashboard, RotateCcw, Store } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import useSWR from "swr";
+import logo from "@/app/icon.svg";
 import { Gelembung, SedangMengetik } from "@/components/chat/gelembung";
 import { KolomTulis } from "@/components/chat/kolom-tulis";
 import { GelembungPendamping } from "@/components/chat/pesan-pendamping";
@@ -11,7 +13,7 @@ import { useGulirBawah } from "@/components/chat/use-gulir-bawah";
 import { Gagal, Memuat, PesanGalat } from "@/components/ui/keadaan";
 import { KabarMasuk } from "@/components/ui/kabar-masuk";
 import { Merek } from "@/components/ui/merek";
-import { TautanTombol, Tombol } from "@/components/ui/tombol";
+import { Tombol } from "@/components/ui/tombol";
 import { metodeBelumLengkap } from "@/lib/agen/rekening";
 import { api } from "@/lib/klien/api";
 import { useObrolan } from "@/lib/klien/use-obrolan";
@@ -81,6 +83,25 @@ function Langkah({
   sibuk: boolean;
   onPilih: (kunci: KunciLangkah) => void;
 }) {
+  const [daftarTerbuka, setDaftarTerbuka] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!daftarTerbuka) return;
+    const klikLuar = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) setDaftarTerbuka(false);
+    };
+    const tekanEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDaftarTerbuka(false);
+    };
+    document.addEventListener("mousedown", klikLuar);
+    window.addEventListener("keydown", tekanEsc);
+    return () => {
+      document.removeEventListener("mousedown", klikLuar);
+      window.removeEventListener("keydown", tekanEsc);
+    };
+  }, [daftarTerbuka]);
+
   const jumlah = kemajuan.langkah.length;
   const batas = kemajuan.berikutnya
     ? kemajuan.langkah.findIndex((l) => l.kunci === kemajuan.berikutnya)
@@ -93,40 +114,164 @@ function Langkah({
       ? "Semua langkah selesai"
       : `Langkah ${sekarang + 1} dari ${jumlah} · ${infoAktif.judul}${infoAktif.opsional ? " (opsional)" : ""}`;
 
+  const bisaMundur = sekarang > 0;
+  const bisaMaju = sekarang >= 0 && sekarang < batas;
+
   return (
-    <div className="px-4 pb-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-beri">{teks}</p>
-        <p className="text-xs text-redup max-sm:hidden">Klik langkah yang sudah dibuka untuk pindah</p>
+    <div className="border-t border-garis/70 px-4 pt-2.5 pb-3 sm:border-t-0 sm:pt-0">
+      {/* Mobile: Opsi 1 — Bar Progres 7 Segmen + Tombol ‹ › + Dropdown 7 Langkah */}
+      <div ref={dropdownRef} className="relative sm:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            aria-expanded={daftarTerbuka}
+            aria-haspopup="listbox"
+            onClick={() => setDaftarTerbuka((v) => !v)}
+            className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            <span className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-beri px-2.5 text-xs font-bold text-white tabular-nums">
+              {sekarang < 0 ? `${jumlah}/${jumlah}` : `${sekarang + 1}/${jumlah}`}
+            </span>
+            <span className="truncate text-sm font-bold text-tinta">
+              {infoAktif ? infoAktif.judul : "Semua selesai"}
+            </span>
+            {infoAktif?.opsional && (
+              <span className="shrink-0 rounded-full bg-kertas px-2 py-0.5 text-[11px] font-semibold text-redup">
+                Opsional
+              </span>
+            )}
+            <ChevronDown
+              aria-hidden
+              className={`size-4 shrink-0 text-beri transition-transform duration-150 ${daftarTerbuka ? "rotate-180" : ""}`}
+            />
+          </button>
+
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              disabled={sibuk || !bisaMundur}
+              onClick={() => bisaMundur && onPilih(kemajuan.langkah[sekarang - 1].kunci)}
+              aria-label="Langkah sebelumnya"
+              className="grid size-8 place-items-center rounded-full bg-lembut text-beri transition-colors hover:bg-beri hover:text-white disabled:bg-kertas disabled:text-garis-tegas/50"
+            >
+              <ChevronLeft aria-hidden className="size-4" />
+            </button>
+            <button
+              type="button"
+              disabled={sibuk || !bisaMaju}
+              onClick={() => bisaMaju && onPilih(kemajuan.langkah[sekarang + 1].kunci)}
+              aria-label="Langkah berikutnya"
+              className="grid size-8 place-items-center rounded-full bg-lembut text-beri transition-colors hover:bg-beri hover:text-white disabled:bg-kertas disabled:text-garis-tegas/50"
+            >
+              <ChevronRight aria-hidden className="size-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* 7-segment progress bar */}
+        <div aria-hidden className="mt-2.5 grid grid-cols-7 gap-1.5">
+          {kemajuan.langkah.map((l, i) => {
+            const selesai = l.selesai || l.dilewati;
+            const aktif = l.kunci === aktifKunci;
+            const warna = aktif
+              ? "bg-beri"
+              : selesai
+                ? "bg-beri/45"
+                : i <= batas
+                  ? "bg-lembut"
+                  : "bg-garis";
+            return <span key={l.kunci} className={`h-1.5 rounded-full transition-colors duration-300 ${warna}`} />;
+          })}
+        </div>
+
+        {daftarTerbuka && (
+          <ol
+            role="listbox"
+            aria-label="Daftar langkah persiapan toko"
+            className="muncul absolute inset-x-0 top-full z-20 mt-2 space-y-1 rounded-3xl border border-garis bg-putih p-2 shadow-[0_16px_36px_-14px_rgb(59_23_32/0.35)]"
+          >
+            {kemajuan.langkah.map((l, i) => {
+              const selesai = l.selesai || l.dilewati;
+              const aktif = l.kunci === aktifKunci;
+              const bisaDiklik = i <= batas;
+              const info = LABEL_LANGKAH[l.kunci];
+              return (
+                <li key={l.kunci} role="option" aria-selected={aktif}>
+                  <button
+                    type="button"
+                    disabled={sibuk || !bisaDiklik}
+                    onClick={() => {
+                      onPilih(l.kunci);
+                      setDaftarTerbuka(false);
+                    }}
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-2xl px-3 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      aktif
+                        ? "bg-lembut font-bold text-beri"
+                        : bisaDiklik
+                          ? "font-medium text-tinta hover:bg-kertas"
+                          : "text-redup"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <span
+                        className={`inline-grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold tabular-nums ${
+                          aktif
+                            ? "bg-beri text-white"
+                            : selesai
+                              ? "bg-lembut text-beri"
+                              : "bg-kertas text-redup"
+                        }`}
+                      >
+                        {selesai && !aktif ? <Check aria-hidden className="size-3.5" /> : i + 1}
+                      </span>
+                      <span className="truncate">{info.judul}</span>
+                    </span>
+                    {info.opsional && (
+                      <span className="shrink-0 text-xs font-normal text-redup">Opsional</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
       </div>
-      <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-7">
-        {kemajuan.langkah.map((l, i) => {
-          const selesai = l.selesai || l.dilewati;
-          const aktif = l.kunci === aktifKunci;
-          const bisaDiklik = i <= batas;
-          const gaya = aktif
-            ? "bg-beri text-white"
-            : selesai
-              ? "bg-pandan-muda text-pandan hover:ring-2 hover:ring-pandan/40"
-              : bisaDiklik
-                ? "border border-beri/50 bg-kertas text-beri hover:border-beri"
-                : "border border-garis bg-kertas text-redup/60 cursor-not-allowed";
-          return (
-            <li key={l.kunci} aria-current={aktif ? "step" : undefined}>
-              <button
-                type="button"
-                disabled={sibuk || !bisaDiklik}
-                onClick={() => onPilih(l.kunci)}
-                title={bisaDiklik ? `Pindah ke langkah: ${LABEL_LANGKAH[l.kunci].judul}` : "Selesaikan langkah sebelumnya dulu"}
-                className={`flex min-h-8 w-full items-center justify-center rounded-full px-2 text-xs font-semibold transition-all duration-200 disabled:opacity-60 ${gaya}`}
-              >
-                {i + 1}. {LABEL_LANGKAH[l.kunci].pendek}
-                {selesai && " ✓"}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+
+      {/* Desktop: 7 kolom sejajar */}
+      <div className="hidden sm:block">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <p className="text-sm font-semibold text-beri">{teks}</p>
+          <p className="text-xs text-redup">Klik langkah yang sudah dibuka untuk pindah</p>
+        </div>
+        <ol className="grid grid-cols-7 gap-1.5">
+          {kemajuan.langkah.map((l, i) => {
+            const selesai = l.selesai || l.dilewati;
+            const aktif = l.kunci === aktifKunci;
+            const bisaDiklik = i <= batas;
+            const gaya = aktif
+              ? "bg-beri text-white"
+              : selesai
+                ? "bg-lembut text-beri hover:ring-2 hover:ring-beri/30"
+                : bisaDiklik
+                  ? "border border-beri/50 bg-kertas text-beri hover:border-beri"
+                  : "border border-garis bg-kertas text-redup/60 cursor-not-allowed";
+            return (
+              <li key={l.kunci} aria-current={aktif ? "step" : undefined}>
+                <button
+                  type="button"
+                  disabled={sibuk || !bisaDiklik}
+                  onClick={() => onPilih(l.kunci)}
+                  title={bisaDiklik ? `Pindah ke langkah: ${LABEL_LANGKAH[l.kunci].judul}` : "Selesaikan langkah sebelumnya dulu"}
+                  className={`flex min-h-8 w-full items-center justify-center rounded-full px-2 text-xs font-semibold transition-all duration-200 disabled:opacity-60 ${gaya}`}
+                >
+                  {i + 1}. {LABEL_LANGKAH[l.kunci].pendek}
+                  {selesai && " ✓"}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </div>
   );
 }
@@ -220,22 +365,36 @@ export function Wawancara() {
 
   return (
     <div className="flex h-dvh flex-col bg-lembut">
-      <header className="bg-putih">
+      <header className="bg-putih shadow-[0_6px_20px_-14px_rgb(59_23_32/0.25)]">
         <div className="mx-auto max-w-2xl">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-            <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-between gap-2 px-4 py-2.5">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
               <Link
                 href="/"
                 aria-label="Kembali ke halaman utama"
-                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-garis bg-kertas px-2.5 text-xs font-semibold text-tinta transition-colors hover:border-beri hover:text-beri"
+                className="inline-flex size-9 shrink-0 items-center justify-center gap-1 rounded-full bg-kertas text-xs font-semibold text-tinta transition-colors hover:bg-lembut hover:text-beri sm:w-auto sm:border sm:border-garis sm:px-2.5"
               >
-                <ArrowLeft aria-hidden className="size-3.5" />
+                <ArrowLeft aria-hidden className="size-4 sm:size-3.5" />
                 <span className="max-sm:hidden">Beranda</span>
               </Link>
-              <Merek />
-              <span className="rounded-full bg-lembut px-2.5 py-0.5 text-xs font-semibold text-beri">AI Builder</span>
+
+              {/* Mobile: compact 1-row brand + AI Builder subtitle */}
+              <Link href="/" className="flex min-w-0 items-center gap-2 sm:hidden">
+                <Image src={logo} alt="" className="size-8 shrink-0" />
+                <span className="min-w-0 leading-none">
+                  <span className="block font-serif text-lg text-beri">Kuelola</span>
+                  <span className="block text-[11px] font-semibold text-redup">AI Builder</span>
+                </span>
+              </Link>
+
+              {/* Desktop: standard brand + badge */}
+              <div className="hidden items-center gap-2.5 sm:flex">
+                <Merek />
+                <span className="rounded-full bg-lembut px-2.5 py-0.5 text-xs font-semibold text-beri">AI Builder</span>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               {data && !sudahBuka && (
                 konfirmasiUlang ? (
                   <div className="flex items-center gap-1.5">
@@ -254,7 +413,7 @@ export function Wawancara() {
                     <button
                       type="button"
                       onClick={() => setKonfirmasiUlang(false)}
-                      className="inline-flex min-h-9 items-center rounded-full border border-garis bg-putih px-3 text-xs font-semibold text-tinta"
+                      className="inline-flex min-h-9 items-center rounded-full bg-kertas px-3 text-xs font-semibold text-tinta"
                     >
                       Batal
                     </button>
@@ -264,16 +423,27 @@ export function Wawancara() {
                     type="button"
                     disabled={sibuk}
                     onClick={() => setKonfirmasiUlang(true)}
-                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-garis bg-kertas px-3 text-xs font-semibold text-redup transition-colors hover:border-beri hover:text-beri disabled:opacity-60"
+                    aria-label="Ulang dari awal"
+                    title="Ulang awal"
+                    className="inline-flex size-9 items-center justify-center gap-1.5 rounded-full bg-kertas text-xs font-semibold text-redup transition-colors hover:bg-lembut hover:text-beri disabled:opacity-60 sm:w-auto sm:border sm:border-garis sm:px-3"
                   >
-                    <RotateCcw aria-hidden className="size-3.5" />
-                    Ulang awal
+                    <RotateCcw aria-hidden className="size-4 sm:size-3.5" />
+                    <span className="max-sm:hidden">Ulang awal</span>
                   </button>
                 )
               )}
-              <TautanTombol ragam="polos" href={menu.alamat}>
-                {menu.teks}
-              </TautanTombol>
+              {!konfirmasiUlang && (
+                <Link
+                  href={menu.alamat}
+                  className={`inline-flex min-h-9 items-center justify-center rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition-colors sm:min-h-10 sm:px-4 sm:text-sm ${
+                    data?.kemajuan.siap_dibuka && !sudahBuka
+                      ? "bg-beri text-white hover:bg-beri-tua"
+                      : "bg-kertas text-tinta hover:bg-lembut hover:text-beri"
+                  }`}
+                >
+                  {menu.teks}
+                </Link>
+              )}
             </div>
           </div>
           {data && !sudahBuka && (
