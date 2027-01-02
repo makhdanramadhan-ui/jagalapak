@@ -155,7 +155,7 @@ try {
     "--locale=C", "-E", "UTF8", "--no-sync"], opsi);
   unlinkSync(sandi);
   execFileSync(prog("pg_ctl"), ["-D", data, "-l", join(sementara, "postgres.log"),
-    "-o", `-p ${port} -h 127.0.0.1`, "-w", "start"], { ...opsi, stdio: "ignore" });
+    "-o", `-p ${port} -h 127.0.0.1${process.platform === "win32" ? "" : ` -k ${sementara}`}`, "-w", "start"], { ...opsi, stdio: "ignore" });
   psql("postgres", lingkungan);
 
   const hasil = new Map();
