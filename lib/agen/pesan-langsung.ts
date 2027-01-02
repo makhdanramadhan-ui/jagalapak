@@ -1,6 +1,6 @@
 import type { CaraTerima, HasilAgen } from "@/lib/tipe";
 import { rupiah, waktuTerima } from "@/lib/format";
-import { buatAlatToko, type HasilSampingToko, type KonteksToko } from "./alat-toko";
+import { siapkanDraf } from "./alat-toko";
 import { hariDari } from "./hari-buka";
 import { jamWib } from "./jam";
 import type { Penyimpanan, PesananBerisi } from "./penyimpanan";
@@ -13,15 +13,15 @@ export type MasukanPesanan = {
   cara_terima: CaraTerima;
   alamat_antar?: string;
   catatan?: string;
+  total_dikonfirmasi: number;
 };
 
-export type HasilPesanLangsung = HasilAgen & { ringkasan: string };
-
-async function pakaiAlat(konteks: KonteksToko, nama: string, masukan: unknown): Promise<HasilSampingToko> {
-  const { alat, samping } = buatAlatToko(konteks);
-  await alat.find((a) => a.nama === nama)?.jalankan(masukan);
-  return samping;
-}
+export type HasilPesanLangsung = HasilAgen & {
+  ringkasan: string;
+  kode: string;
+  versi: number;
+  status: "menunggu";
+};
 
 function tulisRingkasan({ item, ...pesanan }: PesananBerisi, catatan?: string): string {
   const baris = item.map((i) => {
@@ -36,22 +36,31 @@ function tulisRingkasan({ item, ...pesanan }: PesananBerisi, catatan?: string): 
 
 export async function pesanLangsung(
   { penyimpanan, sekarang = new Date() }: { penyimpanan: Penyimpanan; sekarang?: Date },
-  { pelangganId, ...masukan }: MasukanPesanan & { pelangganId: string },
+  { pelangganId, kunci, ...masukan }: MasukanPesanan & { pelangganId: string; kunci: string },
 ): Promise<HasilPesanLangsung> {
   const pelanggan = await penyimpanan.ambilPelanggan(pelangganId);
   const toko = await penyimpanan.ambilToko(pelanggan.toko_id);
   const konteks = { penyimpanan, toko, pelanggan, hariIni: hariIniWib(sekarang), jamSekarang: jamWib(sekarang) };
 
-  const { pesananId } = await pakaiAlat(konteks, "simpan_draf", {
-    ...masukan,
+  const { draf, versiLama } = await siapkanDraf(konteks, {
+    item: masukan.item,
+    tanggal_ambil: masukan.tanggal_ambil,
     hari_ambil: hariDari(masukan.tanggal_ambil),
+    jam_ambil: masukan.jam_ambil,
+    cara_terima: masukan.cara_terima,
+    alamat_antar: masukan.alamat_antar,
+    catatan: masukan.catatan,
   });
-  await pakaiAlat(konteks, "ajukan_pesanan", { pesanan_id: pesananId });
-
-  const pesanan = (await penyimpanan.pesananPelanggan(pelangganId, 1)).find((p) => p.id === pesananId);
-  if (!pesanan) throw new Error(`Pesanan ${pesananId} tidak terbaca setelah diajukan`);
+  const pesanan = await penyimpanan.ajukanPesananLangsung(draf, {
+    kunci,
+    totalDikonfirmasi: masukan.total_dikonfirmasi,
+    versi: versiLama,
+  });
   return {
-    pesananId,
+    pesananId: pesanan.id,
+    kode: pesanan.kode,
+    versi: pesanan.versi ?? 1,
+    status: "menunggu",
     ringkasan: tulisRingkasan(pesanan, masukan.catatan),
     balasan: `Pesanan ${pesanan.kode} sudah masuk, Kak. Totalnya ${rupiah(pesanan.total)}. Owner cek dulu ya, nanti saya kabari di sini.`,
     kejadian: "pesanan_baru",

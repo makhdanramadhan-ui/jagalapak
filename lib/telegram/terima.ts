@@ -7,6 +7,16 @@ import type { UpdateTelegram } from "./webhook";
 
 const PESAN_BELUM_PILIH_TOKO =
   "Halo Kak! Buka bot ini dari link toko kue Kuelola (misalnya di bio Instagram toko) supaya terhubung ke toko yang tepat ya.";
+const PESAN_RIWAYAT_TOKO_BELUM_JELAS =
+  "Maaf Kak, saya belum bisa memastikan toko mana yang Kakak maksud. Silakan buka lagi link toko kue yang ingin dipesan ya.";
+const PESAN_TOKO_TIDAK_AKTIF =
+  "Maaf Kak, toko yang terakhir Kakak buka sedang tidak aktif. Silakan buka link toko kue lain yang ingin dipesan ya.";
+
+type KandidatTokoTelegram = {
+  toko_id: string;
+  terakhir_pesan: string;
+  toko: { status: string };
+};
 
 export async function tanganiUpdateTelegram(update: UpdateTelegram): Promise<LanjutkanBalasan | null> {
   const db = dbServer();
@@ -30,7 +40,15 @@ export async function tanganiUpdateTelegram(update: UpdateTelegram): Promise<Lan
       };
     }
     const pelanggan = await pelangganDari(toko.id, "telegram", update.chatId, update.nama);
-    await db.from("pelanggan").update({ terakhir_pesan: new Date().toISOString() }).eq("id", pelanggan.id);
+    const { data: diubah, error: galatUbah } = await db
+      .from("pelanggan")
+      .update({ terakhir_pesan: update.waktu ?? new Date().toISOString() })
+      .eq("id", pelanggan.id)
+      .eq("toko_id", toko.id)
+      .select("id")
+      .maybeSingle<{ id: string }>();
+    if (galatUbah) throw new Error(`Memperbarui toko terakhir Telegram: ${galatUbah.message}`);
+    if (!diubah) throw new Error("Pelanggan Telegram tidak ditemukan saat memperbarui toko terakhir");
     const namaToko = toko.nama ?? "toko kue ini";
     return async () => {
       await kirimTelegram(
@@ -40,20 +58,34 @@ export async function tanganiUpdateTelegram(update: UpdateTelegram): Promise<Lan
     };
   }
 
-  const { data: terakhir, error } = await db
+  const { data: kandidat, error } = await db
     .from("pelanggan")
-    .select("toko_id, toko!inner(status)")
+    .select("toko_id, terakhir_pesan, toko!inner(status)")
     .eq("kanal", "telegram")
     .eq("id_kanal", update.chatId)
-    .eq("toko.status", "aktif")
+    .not("terakhir_pesan", "is", null)
     .order("terakhir_pesan", { ascending: false })
-    .limit(1)
-    .maybeSingle<{ toko_id: string }>();
+    .limit(2)
+    .returns<KandidatTokoTelegram[]>();
   if (error) throw new Error(`Mencari toko terakhir Telegram: ${error.message}`);
 
+  const [terakhir, sebelumnya] = kandidat ?? [];
   if (!terakhir) {
     return async () => {
       await kirimTelegram(update.chatId, PESAN_BELUM_PILIH_TOKO);
+    };
+  }
+  if (
+    sebelumnya &&
+    new Date(sebelumnya.terakhir_pesan).getTime() === new Date(terakhir.terakhir_pesan).getTime()
+  ) {
+    return async () => {
+      await kirimTelegram(update.chatId, PESAN_RIWAYAT_TOKO_BELUM_JELAS);
+    };
+  }
+  if (terakhir.toko?.status !== "aktif") {
+    return async () => {
+      await kirimTelegram(update.chatId, PESAN_TOKO_TIDAK_AKTIF);
     };
   }
 

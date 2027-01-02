@@ -7,6 +7,7 @@ export type UpdateTelegram =
       chatId: string;
       nama?: string;
       slug: string;
+      waktu?: string;
     }
   | {
       jenis: "pesan";
@@ -54,16 +55,23 @@ export function bacaUpdateTelegram(payload: unknown): UpdateTelegram | null {
   if (!chatId || !id) return null;
 
   const nama = namaPengirim(pesan.from);
+  const waktu = typeof pesan.date === "number" ? new Date(pesan.date * 1000).toISOString() : undefined;
   const teksMentah = pesan.text?.trim();
   if (teksMentah) {
     const cocokStart = /^\/start(?:@\w+)?(?:\s+([a-z0-9-]+))?$/i.exec(teksMentah);
     if (cocokStart) {
-      return { jenis: "mulai", id, chatId, nama, slug: (cocokStart[1] ?? "").toLowerCase() };
+      return {
+        jenis: "mulai",
+        id,
+        chatId,
+        nama,
+        slug: (cocokStart[1] ?? "").toLowerCase(),
+        ...(waktu ? { waktu } : {}),
+      };
     }
   }
 
   const fotoTerbesar = pesan.photo?.length ? pesan.photo[pesan.photo.length - 1]?.file_id : undefined;
-  const waktu = typeof pesan.date === "number" ? new Date(pesan.date * 1000).toISOString() : undefined;
   const teks = teksMentah ?? (fotoTerbesar ? pesan.caption?.trim() ?? null : null);
 
   return { jenis: "pesan", id, chatId, nama, teks, fileId: fotoTerbesar, waktu };

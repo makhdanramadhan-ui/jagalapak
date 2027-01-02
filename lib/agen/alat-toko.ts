@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { tulisJam } from "@/lib/format";
 import type { CaraTerima, Pelanggan, Produk, Toko } from "@/lib/tipe";
@@ -7,7 +8,7 @@ import { NAMA_HARI, wajibHariCocok } from "./hari-buka";
 import { jamSah, rentangJam } from "./jam";
 import type { ItemBaru, Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
-import { perluDibayar, buktiDiperiksa, tulisTagihan } from "./tagihan";
+import { perluDibayar, tulisTagihan } from "./tagihan";
 import {
   alasanTanggalDitolak,
   batasCari,
@@ -37,6 +38,7 @@ export type KonteksToko = {
   pelanggan: Pelanggan;
   hariIni: string;
   jamSekarang: string;
+  kunciPesan?: string;
 };
 
 export type HasilSampingToko = { pesananId?: string; diteruskan: boolean; diajukan: boolean; tagihan?: string };
@@ -80,6 +82,10 @@ function susunItem(
   produk: Produk[],
 ): ItemBaru {
   const p = ambilProduk(produk, masukan.produk_id);
+  const namaDetail = masukan.detail.map((d) => d.nama.trim().toLowerCase());
+  if (new Set(namaDetail).size !== namaDetail.length) {
+    throw new GalatAlat("masukan_tidak_valid", `Detail ${p.nama} ada yang ganda. Cukup satu isian untuk tiap detail.`);
+  }
   const detail = Object.fromEntries(
     masukan.detail.map((d) => {
       const wajib = p.detail_wajib.find((w) => w.toLowerCase() === d.nama.trim().toLowerCase());
@@ -116,6 +122,72 @@ function susunTerima(
   return { cara_terima, alamat_antar, ongkir: toko.ongkir };
 }
 
+type KonteksDraf = Pick<KonteksToko, "penyimpanan" | "toko" | "pelanggan" | "hariIni" | "jamSekarang">;
+
+export type MasukanDraf = {
+  item: { produk_id: string; jumlah: number; detail: { nama: string; isi: string }[] }[];
+  tanggal_ambil: string;
+  hari_ambil: string;
+  jam_ambil: string;
+  cara_terima: CaraTerima;
+  alamat_antar?: string;
+  catatan?: string;
+};
+
+async function periksaTanggal(konteks: KonteksDraf, diminta: string, adaPreorder: boolean) {
+  const { penyimpanan, toko, hariIni } = konteks;
+  const mulai = diminta < hariIni ? hariIni : diminta;
+  const jadwal = await penyimpanan.jadwal(toko.id, hariIni, batasCari(mulai));
+  const aturan = { toko, adaPreorder, hariIni, jadwal };
+  return { alasan: alasanTanggalDitolak(diminta, aturan), terdekat: tanggalTerdekat(diminta, aturan) };
+}
+
+async function wajibTanggalBisa(konteks: KonteksDraf, diminta: string, adaPreorder: boolean) {
+  const { alasan, terdekat } = await periksaTanggal(konteks, diminta, adaPreorder);
+  if (!alasan) return;
+  const { code, pesan } = GALAT_TANGGAL[alasan];
+  const saran = terdekat ? ` Tanggal terdekat yang bisa: ${namaTanggal(terdekat)} (${terdekat}).` : "";
+  throw new GalatAlat(code, `${namaTanggal(diminta)} tidak bisa: ${pesan}.${saran}`);
+}
+
+function wajibJamBisa(konteks: KonteksDraf, diminta: string, jam: string) {
+  const { toko, hariIni, jamSekarang } = konteks;
+  const buka = rentangJam(toko.jam_buka);
+  if (buka && (jam < buka.buka || jam > buka.tutup)) {
+    const rentang = `${tulisJam(buka.buka)} sampai ${tulisJam(buka.tutup)}`;
+    throw new GalatAlat("jam_tidak_bisa", `${tulisJam(jam)} di luar jam buka. Bisa ${rentang}.`);
+  }
+  if (diminta === hariIni && jam <= jamSekarang) {
+    throw new GalatAlat("jam_tidak_bisa", `${tulisJam(jam)} hari ini sudah lewat. Pilih jam lain.`);
+  }
+}
+
+export async function siapkanDraf(konteks: KonteksDraf, masukan: MasukanDraf) {
+  const { penyimpanan, toko, pelanggan, hariIni, jamSekarang } = konteks;
+  wajibHariCocok(masukan.tanggal_ambil, masukan.hari_ambil);
+  const produk = await penyimpanan.produkAktif(toko.id);
+  const item = masukan.item.map((i) => susunItem(i, produk));
+  periksaStok(item, produk);
+  await wajibTanggalBisa(konteks, masukan.tanggal_ambil, item.some((i) => i.cara_jual === "preorder"));
+  wajibJamBisa(konteks, masukan.tanggal_ambil, masukan.jam_ambil);
+  const terima = {
+    tanggal_ambil: masukan.tanggal_ambil,
+    jam_ambil: masukan.jam_ambil,
+    ...susunTerima(toko, masukan),
+  };
+  const lama = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find((p) => p.status === "draf");
+  const tidakBerubah = lama !== undefined && sidikIsi(lama) === sidikIsi({ ...terima, item });
+  const draf = {
+    toko_id: toko.id,
+    pelanggan_id: pelanggan.id,
+    ...terima,
+    catatan: masukan.catatan?.trim() || lama?.catatan || null,
+    total: hitungTotal(item) + terima.ongkir,
+    item,
+  };
+  return { draf, tidakBerubah, versiLama: lama?.versi ?? null };
+}
+
 type IsiPesanan = WaktuDanCaraTerima & { item: ItemBaru[] };
 
 function sidikIsi({ tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, item }: IsiPesanan): string {
@@ -128,35 +200,14 @@ function sidikIsi({ tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir,
 }
 
 export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: HasilSampingToko } {
-  const { penyimpanan, toko, pelanggan, hariIni, jamSekarang } = konteks;
+  const { penyimpanan, toko, pelanggan, hariIni, jamSekarang, kunciPesan } = konteks;
   const samping: HasilSampingToko = { diteruskan: false, diajukan: false };
   let drafBelumDibaca: string | null = null;
-
-  async function periksaTanggal(diminta: string, adaPreorder: boolean) {
-    const mulai = diminta < hariIni ? hariIni : diminta;
-    const jadwal = await penyimpanan.jadwal(toko.id, hariIni, batasCari(mulai));
-    const aturan = { toko, adaPreorder, hariIni, jadwal };
-    return { alasan: alasanTanggalDitolak(diminta, aturan), terdekat: tanggalTerdekat(diminta, aturan) };
-  }
-
-  async function wajibTanggalBisa(diminta: string, adaPreorder: boolean) {
-    const { alasan, terdekat } = await periksaTanggal(diminta, adaPreorder);
-    if (!alasan) return;
-    const { code, pesan } = GALAT_TANGGAL[alasan];
-    const saran = terdekat ? ` Tanggal terdekat yang bisa: ${namaTanggal(terdekat)} (${terdekat}).` : "";
-    throw new GalatAlat(code, `${namaTanggal(diminta)} tidak bisa: ${pesan}.${saran}`);
-  }
-
-  function wajibJamBisa(diminta: string, jam: string) {
-    const buka = rentangJam(toko.jam_buka);
-    if (buka && (jam < buka.buka || jam > buka.tutup)) {
-      const rentang = `${tulisJam(buka.buka)} sampai ${tulisJam(buka.tutup)}`;
-      throw new GalatAlat("jam_tidak_bisa", `${tulisJam(jam)} di luar jam buka. Bisa ${rentang}.`);
-    }
-    if (diminta === hariIni && jam <= jamSekarang) {
-      throw new GalatAlat("jam_tidak_bisa", `${tulisJam(jam)} hari ini sudah lewat. Pilih jam lain.`);
-    }
-  }
+  const revisiBaru = new Set<string>();
+  const kunciOperasi = (nama: string, masukan: unknown) =>
+    kunciPesan
+      ? createHash("sha256").update(`${kunciPesan}|${nama}|${JSON.stringify(masukan)}`).digest("hex")
+      : randomUUID();
 
   async function ambilPesanan(id: string): Promise<PesananBerisi> {
     const pesanan = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find(
@@ -196,7 +247,7 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
         wajibHariCocok(masukan.tanggal, masukan.hari);
         const produk = await penyimpanan.produkAktif(toko.id);
         const adaPreorder = masukan.produk_id.some((id) => ambilProduk(produk, id).cara_jual === "preorder");
-        const { alasan, terdekat } = await periksaTanggal(masukan.tanggal, adaPreorder);
+        const { alasan, terdekat } = await periksaTanggal(konteks, masukan.tanggal, adaPreorder);
         return { bisa: alasan === null, alasan, tanggal_terdekat: terdekat };
       },
     }),
@@ -228,41 +279,20 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
         catatan: z.string().optional().describe("Hanya permintaan khusus yang ditulis pelanggan"),
       }),
       jalankan: async (masukan) => {
-        wajibHariCocok(masukan.tanggal_ambil, masukan.hari_ambil);
-        const produk = await penyimpanan.produkAktif(toko.id);
-        const item = masukan.item.map((i) => susunItem(i, produk));
-        periksaStok(item, produk);
-        await wajibTanggalBisa(masukan.tanggal_ambil, item.some((i) => i.cara_jual === "preorder"));
-
-        wajibJamBisa(masukan.tanggal_ambil, masukan.jam_ambil);
-        const terima = {
-          tanggal_ambil: masukan.tanggal_ambil,
-          jam_ambil: masukan.jam_ambil,
-          ...susunTerima(toko, masukan),
-        };
-
-        const lama = (await penyimpanan.pesananPelanggan(pelanggan.id, RIWAYAT_PESANAN)).find((p) => p.status === "draf");
-        const tidakBerubah = lama !== undefined && sidikIsi(lama) === sidikIsi({ ...terima, item });
-        const pesanan = await penyimpanan.simpanDraf({
-          toko_id: toko.id,
-          pelanggan_id: pelanggan.id,
-          ...terima,
-          catatan: masukan.catatan?.trim() || lama?.catatan || null,
-          total: hitungTotal(item) + terima.ongkir,
-          item,
-        });
+        const { draf, tidakBerubah } = await siapkanDraf(konteks, masukan);
+        const pesanan = await penyimpanan.simpanDraf(draf, kunciOperasi("simpan_draf", draf));
         samping.pesananId = pesanan.id;
         if (!tidakBerubah) drafBelumDibaca = pesanan.id;
         return {
           pesanan_id: pesanan.id,
           kode: pesanan.kode,
-          item,
+          item: draf.item,
           total: pesanan.total,
           tanggal_ambil: namaTanggal(pesanan.tanggal_ambil),
           jam_ambil: tulisJam(masukan.jam_ambil),
-          cara_terima: terima.cara_terima,
-          alamat_antar: terima.alamat_antar,
-          ongkir: terima.ongkir,
+          cara_terima: draf.cara_terima,
+          alamat_antar: draf.alamat_antar,
+          ongkir: draf.ongkir,
         };
       },
     }),
@@ -281,14 +311,18 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
         }
         const produk = await penyimpanan.produkAktif(toko.id);
         periksaStok(pesanan.item, produk);
-        await wajibTanggalBisa(pesanan.tanggal_ambil, pesanan.item.some((i) => i.cara_jual === "preorder"));
+        await wajibTanggalBisa(konteks, pesanan.tanggal_ambil, pesanan.item.some((i) => i.cara_jual === "preorder"));
         if (!pesanan.jam_ambil) {
           throw new GalatAlat("masukan_tidak_valid", "Jamnya belum ada. Tanyakan jamnya, lalu simpan draf lagi.");
         }
-        wajibJamBisa(pesanan.tanggal_ambil, pesanan.jam_ambil.slice(0, 5));
+        wajibJamBisa(konteks, pesanan.tanggal_ambil, pesanan.jam_ambil.slice(0, 5));
         let diajukan;
         try {
-          diajukan = await penyimpanan.ajukanPesanan(pesanan.id, pesanan.versi ?? 1);
+          diajukan = await penyimpanan.ajukanPesanan(
+            pesanan.id,
+            pesanan.versi ?? 1,
+            kunciOperasi("ajukan_pesanan", { pesanan_id: pesanan.id, versi: pesanan.versi ?? 1 }),
+          );
         } catch (galat) {
           if (galat instanceof GalatAlat) throw galat;
           throw new GalatAlat("status_tidak_sesuai", "Pesanan ini sudah pernah diajukan atau dibatalkan.");
@@ -316,21 +350,102 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
       },
     }),
     buatAlat({
-      nama: "batalkan_pesanan",
-      deskripsi: "Batalkan pesanan pelanggan ini yang masih draf atau menunggu keputusan penjual.",
-      skema: z.object({ pesanan_id: z.string() }),
-      jalankan: async ({ pesanan_id }) => {
-        const pesanan = await ambilPesanan(pesanan_id);
-        if (buktiDiperiksa(pesanan)) {
-          throw new GalatAlat("status_tidak_sesuai", "Bukti bayar pesanan ini sedang diperiksa. Teruskan ke penjual.");
+      nama: "usul_revisi",
+      deskripsi:
+        "Usulkan perubahan isi pesanan yang masih menunggu keputusan penjual. Panggil hanya setelah pelanggan menyebut perubahan lengkap. Tampilkan rincian dan total baru dari hasil alat ini, lalu tunggu pelanggan menyatakan setuju sebelum memanggil jawab_revisi.",
+      skema: z.object({
+        kode: z.string().describe("Kode pesanan, contoh JL-0001"),
+        versi: z.number().int().min(1).describe("Versi pesanan saat ini dari data pesanan"),
+        rincian: z
+          .array(
+            z.object({
+              produk_id: z.string(),
+              jumlah,
+              detail: z
+                .array(z.object({ nama: z.string().min(1), isi: z.string().min(1) }))
+                .default([]),
+            }),
+          )
+          .min(1)
+          .describe("Daftar lengkap produk pengganti, bukan hanya yang berubah"),
+      }),
+      jalankan: async ({ kode, versi, rincian }) => {
+        const pesanan = await ambilPesanan(kode);
+        if (pesanan.status !== "menunggu") {
+          throw new GalatAlat("status_tidak_sesuai", "Perubahan isi hanya bisa diusulkan saat pesanan menunggu keputusan penjual.");
         }
-        await penyimpanan.tandaiPerluDibalas(pelanggan.id);
-        samping.pesananId = pesanan.id;
-        samping.diteruskan = true;
-        throw new GalatAlat(
-          "status_tidak_sesuai",
-          "Pembatalan oleh agen belum dibuka. Teruskan ke penjual untuk membatalkan pesanan ini.",
+        const produk = await penyimpanan.produkAktif(toko.id);
+        const item = rincian.map((i) => susunItem(i, produk));
+        periksaStok(item, produk);
+        const hasil = await penyimpanan.usulRevisi(
+          pelanggan.id,
+          pesanan.id,
+          versi,
+          item.map((i) => ({ produk_id: i.produk_id, jumlah: i.jumlah, detail: i.detail })),
+          kunciOperasi("usul_revisi", { pesanan_id: pesanan.id, versi, rincian }),
         );
+        revisiBaru.add(hasil.revisi_id);
+        samping.pesananId = pesanan.id;
+        return {
+          ...hasil,
+          ketentuan:
+            "Tampilkan rincian dan total baru. Jangan menerapkan sebelum pelanggan menyatakan setuju di pesan berikutnya.",
+        };
+      },
+    }),
+    buatAlat({
+      nama: "jawab_revisi",
+      deskripsi:
+        "Terapkan atau buang usulan revisi sesuai jawaban pelanggan. terima = pelanggan menyatakan setuju setelah melihat rincian dan total baru; buang = pelanggan menolak atau membatalkan usulan.",
+      skema: z.object({
+        revisi_id: z.string().describe("revisi_id dari hasil usul_revisi"),
+        versi: z.number().int().min(1).describe("versi dari hasil usul_revisi"),
+        keputusan: z.enum(["terima", "buang"]),
+      }),
+      jalankan: async ({ revisi_id, versi, keputusan }) => {
+        if (revisiBaru.has(revisi_id)) {
+          throw new GalatAlat(
+            "status_tidak_sesuai",
+            "Pelanggan belum melihat usulan ini. Tampilkan rincian dan total barunya, lalu tunggu jawabannya.",
+          );
+        }
+        try {
+          return await penyimpanan.jawabRevisi(
+            pelanggan.id,
+            revisi_id,
+            versi,
+            keputusan,
+            kunciOperasi("jawab_revisi", { revisi_id, versi, keputusan }),
+          );
+        } catch (galat) {
+          if (galat instanceof GalatAlat) throw galat;
+          throw new GalatAlat("status_tidak_sesuai", "Usulan revisi ini sudah diputuskan atau versinya sudah berubah.");
+        }
+      },
+    }),
+    buatAlat({
+      nama: "batalkan_pesanan",
+      deskripsi:
+        "Batalkan pesanan hanya setelah pelanggan menyatakan konfirmasi pembatalan dengan jelas. Sebutkan kode dan versi pesanan saat ini. Pesanan yang sudah dibayar atau diproses akan diteruskan ke penjual, bukan langsung dibatalkan.",
+      skema: z.object({
+        kode: z.string().describe("Kode pesanan, contoh JL-0001"),
+        versi: z.number().int().min(1).describe("Versi pesanan saat ini dari data pesanan"),
+      }),
+      jalankan: async ({ kode, versi }) => {
+        const pesanan = await ambilPesanan(kode);
+        const hasil = await penyimpanan.batalkanPesanan(
+          pelanggan.id,
+          pesanan.id,
+          versi,
+          kunciOperasi("batalkan_pesanan", { pesanan_id: pesanan.id, versi }),
+        );
+        samping.pesananId = pesanan.id;
+        return {
+          ...hasil,
+          keterangan: hasil.kasus
+            ? "Permintaan pembatalan sudah diteruskan ke penjual untuk diputuskan. Jangan janjikan pesanan sudah dibatalkan."
+            : "Pesanan sudah dibatalkan.",
+        };
       },
     }),
     buatAlat({

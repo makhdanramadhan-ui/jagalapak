@@ -29,8 +29,13 @@ export async function api<T>(alamat: string, opsi?: RequestInit): Promise<T> {
   throw new GalatPermintaan(respons.status, isi?.error?.message ?? "Sedang ada gangguan. Coba lagi sebentar lagi.");
 }
 
-export function kirim<T>(metode: "POST" | "PATCH" | "PUT" | "DELETE", alamat: string, isi?: object): Promise<T> {
-  const headers: Record<string, string> = { "Idempotency-Key": crypto.randomUUID() };
+export function kirim<T>(
+  metode: "POST" | "PATCH" | "PUT" | "DELETE",
+  alamat: string,
+  isi?: object,
+  kunci?: string,
+): Promise<T> {
+  const headers: Record<string, string> = { "Idempotency-Key": kunci ?? crypto.randomUUID() };
   if (isi) headers["Content-Type"] = "application/json";
   return api<T>(alamat, {
     method: metode,

@@ -16,7 +16,9 @@ export function jalankanAgen(input: { pelangganId: string; pesan: string }): Pro
   return layaniPelanggan({ penyimpanan: penyimpananSupabase(), penyedia: penyediaDariEnv() }, input);
 }
 
-export function ajukanLangsung(input: MasukanPesanan & { pelangganId: string }): Promise<HasilPesanLangsung> {
+export function ajukanLangsung(
+  input: MasukanPesanan & { pelangganId: string; kunci: string },
+): Promise<HasilPesanLangsung> {
   return pesanLangsung({ penyimpanan: penyimpananSupabase() }, input);
 }
 

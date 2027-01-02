@@ -17,6 +17,7 @@ export type PesananBerisi = Pesanan & {
   item: PesananItem[];
   bukti: Pick<BuktiBayar, "status">[];
   pembayaran?: Pembayaran | null;
+  revisiTerbuka?: { id: string; versi_dasar: number; total: number } | null;
 };
 export type ItemBaru = Omit<PesananItem, "id" | "pesanan_id">;
 export type WaktuDanCaraTerima = Pick<
@@ -25,6 +26,17 @@ export type WaktuDanCaraTerima = Pick<
 >;
 export type DrafBaru = Pick<Pesanan, "toko_id" | "pelanggan_id" | "total" | "catatan"> & WaktuDanCaraTerima & {
   item: ItemBaru[];
+};
+export type ItemRevisi = Pick<PesananItem, "produk_id" | "jumlah" | "detail">;
+export type HasilRevisi = { revisi_id: string; versi: number; total: number; status: string };
+export type HasilPembatalan = {
+  id: string;
+  kode: string;
+  status: string;
+  versi: number;
+  langsung: boolean;
+  kasus: boolean;
+  kasus_id?: string;
 };
 export type IsiProduk = Pick<Produk, "nama" | "deskripsi" | "harga" | "satuan" | "cara_jual" | "stok" | "detail_wajib">;
 export type PerubahanToko = Partial<Omit<Toko, "id" | "pemilik_id" | "status">>;
@@ -41,8 +53,32 @@ export interface Penyimpanan {
   riwayatPelanggan(pelangganId: string, batas: number): Promise<Pesan[]>;
   hitungPesanMasuk(pelangganId: string, sejak: string): Promise<number>;
   pesananPelanggan(pelangganId: string, batas: number): Promise<PesananBerisi[]>;
-  simpanDraf(draf: DrafBaru): Promise<PesananBerisi>;
-  ajukanPesanan(pesananId: string, versi: number): Promise<PesananBerisi>;
+  simpanDraf(draf: DrafBaru, kunci?: string): Promise<PesananBerisi>;
+  ajukanPesanan(pesananId: string, versi: number, kunci?: string): Promise<PesananBerisi>;
+  ajukanPesananLangsung(
+    draf: DrafBaru,
+    opsi: { kunci: string; totalDikonfirmasi: number; versi: number | null },
+  ): Promise<PesananBerisi>;
+  usulRevisi(
+    pelangganId: string,
+    pesananId: string,
+    versi: number,
+    item: ItemRevisi[],
+    kunci: string,
+  ): Promise<HasilRevisi>;
+  jawabRevisi(
+    pelangganId: string,
+    revisiId: string,
+    versi: number,
+    keputusan: "terima" | "buang",
+    kunci: string,
+  ): Promise<HasilRevisi>;
+  batalkanPesanan(
+    pelangganId: string,
+    pesananId: string,
+    versi: number,
+    kunci: string,
+  ): Promise<HasilPembatalan>;
   tandaiPerluDibalas(pelangganId: string): Promise<void>;
 
   riwayatPendamping(tokoId: string, batas: number): Promise<PesanPendamping[]>;

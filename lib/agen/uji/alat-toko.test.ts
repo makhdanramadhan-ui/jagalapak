@@ -223,18 +223,19 @@ describe("ajukan dan batalkan", () => {
   it("tidak menyentuh pesanan pelanggan lain", async () => {
     const milikLain = pesananContoh({ pelanggan_id: "orang-lain", status: "menunggu" });
     const { sesi } = siapkan({ pesanan: [milikLain] });
-    await expect(sesi().panggil("batalkan_pesanan", { pesanan_id: milikLain.id })).rejects.toMatchObject({
+    await expect(sesi().panggil("batalkan_pesanan", { kode: milikLain.kode, versi: 1 })).rejects.toMatchObject({
       code: "tidak_ditemukan",
     });
     expect(milikLain.status).toBe("menunggu");
   });
 
-  it("tidak membatalkan pesanan yang sudah disetujui", async () => {
+  it("mengajukan pembatalan pesanan disetujui menjadi kasus penjual", async () => {
     const pesanan = pesananContoh({ status: "disetujui" });
-    const { sesi } = siapkan({ pesanan: [pesanan] });
-    await expect(sesi().panggil("batalkan_pesanan", { pesanan_id: pesanan.id })).rejects.toMatchObject({
-      code: "status_tidak_sesuai",
-    });
+    const { isi, sesi } = siapkan({ pesanan: [pesanan] });
+    const hasil = await sesi().panggil("batalkan_pesanan", { kode: pesanan.kode, versi: 1 });
+    expect(hasil).toMatchObject({ kasus: true, langsung: false });
+    expect(pesanan.status).toBe("disetujui");
+    expect(isi.kasus).toHaveLength(1);
   });
 });
 
@@ -247,6 +248,8 @@ it("hanya menyediakan alat yang ada di kontrak", () => {
     "simpan_draf",
     "ajukan_pesanan",
     "kirim_tagihan",
+    "usul_revisi",
+    "jawab_revisi",
     "batalkan_pesanan",
     "teruskan_ke_pemilik",
   ]);

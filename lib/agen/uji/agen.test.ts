@@ -274,7 +274,7 @@ describe("pembayaran di muka", () => {
   it.each(["cocok", "belum_dicek"] as const)("tidak menagih atau membatalkan pesanan yang buktinya %s", async (status) => {
     naskah = berurutan(
       { alat: ["kirim_tagihan", { pesanan_id: "p1" }] },
-      { alat: ["batalkan_pesanan", { pesanan_id: "p1" }] },
+      { alat: ["batalkan_pesanan", { kode: "JL-0001", versi: 1 }] },
       { teks: "Owner sedang mengecek, Kak." },
     );
     const pesanan = { ...draf(), status: "menunggu" as const, bukti: [{ status }] };
