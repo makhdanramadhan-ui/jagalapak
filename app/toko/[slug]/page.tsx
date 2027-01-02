@@ -1,4 +1,4 @@
-import { ArrowLeft, Clock, MapPin, MessageCircle } from "lucide-react";
+import { ArrowLeft, Clock, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -8,6 +8,7 @@ import { LogoToko } from "@/components/ui/logo-toko";
 import { Tenda } from "@/components/ui/tenda";
 import { TautanTombol } from "@/components/ui/tombol";
 import { GalatApi } from "@/lib/db/galat";
+import { akunPembeliSaya } from "@/lib/db/pembeli";
 import { katalog, tokoUntukPengunjung } from "@/lib/db/publik";
 import { saranChat } from "@/lib/saran-chat";
 import { tulisJumlah } from "@/lib/satuan";
@@ -79,7 +80,7 @@ function Etalase({ judul, kue, toko }: { judul: string; kue: Produk[]; toko: Kat
 
 export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]">) {
   const { slug } = await params;
-  const isi = await bacaKatalog(slug);
+  const [isi, { akun }] = await Promise.all([bacaKatalog(slug), akunPembeliSaya()]);
   if (!isi) notFound();
   const { toko, produk, milikSendiri, aktif, terimaFoto } = isi;
 
@@ -97,7 +98,7 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
               Halaman utama<span className="max-sm:hidden"> Kuelola</span>
             </span>
           </TautanTombol>
-          {milikSendiri && (
+          {milikSendiri ? (
             <div className="contents items-center gap-x-4 sm:flex">
               <span className="max-sm:order-last max-sm:w-full max-sm:pb-3">{aktif ? "Ini website katalog untuk pembeli" : "Toko Anda belum dibuka"}</span>
               <TautanTombol ragam="polos" href={aktif ? "/dashboard" : "/mulai"}>
@@ -111,6 +112,11 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
                 )}
               </TautanTombol>
             </div>
+          ) : (
+            <TautanTombol ragam="polos" href={akun ? `/toko/${slug}/pesanan-saya` : `/toko/${slug}/masuk`}>
+              <ShoppingBag aria-hidden className="size-4" />
+              <span>{akun ? `Pesanan saya (@${akun.username})` : "Masuk / Pesanan saya"}</span>
+            </TautanTombol>
           )}
         </div>
       </div>
@@ -156,6 +162,7 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
           nama={toko.nama ?? ""}
           terimaFoto={terimaFoto}
           saran={saranChat(produk)}
+          wajibMasuk={!milikSendiri && !akun}
         />
       )}
     </div>

@@ -473,6 +473,7 @@ function RefundPenjual({
     ),
   );
   const [alasanAjukan, setAlasanAjukan] = useState("");
+  const [bukaForm, setBukaForm] = useState(false);
   const [transferPada, setTransferPada] = useState(() => new Date().toISOString().slice(0, 16));
   const [foto, setFoto] = useState<File | null>(null);
   const [alasanBatal, setAlasanBatal] = useState("");
@@ -561,9 +562,20 @@ function RefundPenjual({
         </div>
       ))}
 
-      {bisaAjukan && (
+      {bisaAjukan && !bukaForm && (
+        <Tombol ragam="garis" className="w-full" onClick={() => setBukaForm(true)}>
+          Catat pengembalian dana (jika pembeli telanjur bayar)
+        </Tombol>
+      )}
+
+      {bisaAjukan && bukaForm && (
         <div className="space-y-3 rounded-2xl border border-garis-tegas p-4">
-          <p className="font-semibold">Ajukan pengembalian dana</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-semibold">Catat pengembalian dana</p>
+            <button type="button" onClick={() => setBukaForm(false)} className="text-xs font-semibold text-redup hover:text-tinta">
+              Tutup
+            </button>
+          </div>
           <div className="grid grid-cols-2 gap-3">
             <Isian label="Dana diterima" type="number" min={1} value={dana} onChange={(e) => setDana(e.target.value)} />
             <Isian label="Nominal refund" type="number" min={1} value={nominal} onChange={(e) => setNominal(e.target.value)} />
@@ -583,6 +595,7 @@ function RefundPenjual({
                     alasan: alasanAjukan,
                   }),
                 );
+                setBukaForm(false);
               })
             }
           >

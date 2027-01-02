@@ -62,6 +62,16 @@ export type Toko = {
   jarak_antar_maks_km?: number | null;
   lokasi_lat?: number | null;
   lokasi_lng?: number | null;
+  batas_batal_menit?: number | null;
+};
+
+export type AkunPembeli = {
+  user_id: string;
+  email: string;
+  nama: string;
+  username: string;
+  telegram_chat_id: string | null;
+  dibuat_pada: string;
 };
 
 export type Pengetahuan = {
@@ -98,6 +108,7 @@ export type Pelanggan = {
   toko_id: string;
   kanal: Kanal;
   id_kanal: string;
+  user_id?: string | null;
   nama: string | null;
   perlu_dibalas: boolean;
   terakhir_pesan?: string | null;

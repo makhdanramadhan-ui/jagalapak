@@ -1,40 +1,51 @@
 import "server-only";
-import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
+import { z } from "zod";
 import type { Pelanggan, Toko } from "@/lib/tipe";
-import { sidikIp, wajibKuota } from "./kuota";
+import { wajibKuota, sidikIp } from "./kuota";
+import { akunPembeliSaya, pelangganWebPembeli, wajibAkunPembeli } from "./pembeli";
 import { pelangganDari, percakapanSesi, tokoUntukPengunjung } from "./publik";
 
-const UMUR_DETIK = { web: 30 * 24 * 60 * 60, uji: 60 * 60 };
+const UMUR_UJI_DETIK = 60 * 60;
 
-type Sesi = { toko: Toko; kanal: "web" | "uji"; id: string | undefined; kue: string };
+type SesiUji = { toko: Toko; id: string | undefined; kue: string };
 
-async function bacaSesi(slug: string): Promise<Sesi> {
-  const { toko, milikSendiri } = await tokoUntukPengunjung(slug);
-  const kanal = milikSendiri ? "uji" : "web";
-  const kue = `${milikSendiri ? "coba" : "sesi"}_${toko.id}`;
-  return { toko, kanal, id: z.uuidv4().safeParse((await cookies()).get(kue)?.value).data, kue };
+async function bacaSesiUji(toko: Toko): Promise<SesiUji> {
+  const kue = `coba_${toko.id}`;
+  return { toko, id: z.uuidv4().safeParse((await cookies()).get(kue)?.value).data, kue };
 }
 
 export async function bacaChat(slug: string) {
-  const { toko, kanal, id } = await bacaSesi(slug);
-  return id ? percakapanSesi(toko.id, kanal, id) : [];
+  const { toko, milikSendiri } = await tokoUntukPengunjung(slug);
+  if (milikSendiri) {
+    const sesi = await bacaSesiUji(toko);
+    return sesi.id ? percakapanSesi(toko.id, "uji", sesi.id) : [];
+  }
+  const { akun } = await akunPembeliSaya();
+  if (!akun) return [];
+  return percakapanSesi(toko.id, "web", akun.user_id);
 }
 
 export async function mulaiChat(slug: string, request: Request): Promise<Pelanggan> {
-  const sesi = await bacaSesi(slug);
+  const { toko, milikSendiri } = await tokoUntukPengunjung(slug);
   await wajibKuota(`chat-ip:${sidikIp(request)}`, 40, 60);
-  const id = sesi.id ?? randomUUID();
-  if (sesi.kanal === "uji" || !sesi.id) {
+
+  if (milikSendiri) {
+    const sesi = await bacaSesiUji(toko);
+    const id = sesi.id ?? randomUUID();
     (await cookies()).set(sesi.kue, id, {
       httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",
-      maxAge: UMUR_DETIK[sesi.kanal],
+      maxAge: UMUR_UJI_DETIK,
     });
+    await wajibKuota(`chat:${toko.id}:${id}`, 15, 60);
+    return pelangganDari(toko.id, "uji", id);
   }
-  await wajibKuota(`chat:${sesi.toko.id}:${id}`, 15, 60);
-  return pelangganDari(sesi.toko.id, sesi.kanal, id);
+
+  const akun = await wajibAkunPembeli();
+  await wajibKuota(`chat:${toko.id}:${akun.user_id}`, 15, 60);
+  return pelangganWebPembeli(toko.id, akun);
 }

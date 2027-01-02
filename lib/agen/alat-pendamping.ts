@@ -3,6 +3,7 @@ import type { Kemajuan, Toko } from "@/lib/tipe";
 import { normalisasiWarna } from "@/lib/warna";
 import { temukanProduk } from "./cari-produk";
 import { rupiah } from "@/lib/format";
+import { ekstrakBatasBatalMenit } from "@/lib/pembeli";
 import { skemaSatuan, tulisHarga } from "@/lib/satuan";
 import { rapikanNama, slugDariNama } from "./format";
 import { GalatAlat } from "./galat";
@@ -447,6 +448,12 @@ export function buatAlatPendamping(
           (p) => p.topik.toLowerCase() === topik.toLowerCase(),
         );
         const pengetahuan = await penyimpanan.simpanPengetahuan(tokoId, lama?.topik ?? topik, isi);
+        if (/batal|cancel/i.test(`${topik} ${isi}`)) {
+          const menit = ekstrakBatasBatalMenit(isi);
+          if (menit !== null) {
+            await penyimpanan.ubahToko(tokoId, { batas_batal_menit: menit }).catch(() => {});
+          }
+        }
         samping.tersimpan.push(`${pengetahuan.topik}: ${pengetahuan.isi}`);
         return {
           pengetahuan: { topik: pengetahuan.topik, isi: pengetahuan.isi },

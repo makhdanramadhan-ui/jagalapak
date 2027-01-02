@@ -22,7 +22,12 @@ export async function googleAktif(): Promise<boolean> {
 }
 
 const TUJUAN_SAH = /^(\/|\/(mulai|dashboard)(\/[\w-]+)*)$/;
+const TUJUAN_TOKO_SAH = /^\/toko\/[a-z0-9-]+(?:\/(?:masuk|pesan|chat|pesanan-saya))?(?:\?[a-zA-Z0-9_=&%-]{1,200})?$/;
 
 export function tujuanSah(tujuan: unknown): string {
   return typeof tujuan === "string" && TUJUAN_SAH.test(tujuan) ? tujuan : "/dashboard";
+}
+
+export function tujuanTokoSah(tujuan: unknown): string | null {
+  return typeof tujuan === "string" && TUJUAN_TOKO_SAH.test(tujuan) ? tujuan : null;
 }
