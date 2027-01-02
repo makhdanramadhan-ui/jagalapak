@@ -10,13 +10,14 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [/(cara|metode) (bayar|pembayaran) (lain|lagi)/, ["Tambah cara bayar", "Sudah semua"]],
   [/(cara|metode) (bayar|pembayaran) apa/, ["GoPay", "DANA", "OVO", "Sudah semua"]],
   [/qris.*transfer|transfer.*qris|bayar.*lewat apa/, ["QRIS", "Transfer bank", "GoPay, DANA, atau OVO", "Semuanya"]],
-  [/ongkir|ongkos/, ["Gratis", "Rp10.000", "Rp15.000"]],
+  [/untuk satu apa|satuan/, ["Loyang", "Kotak", "Toples", "Buah"]],
+  [/ongkir|ongkos/, ["Gratis", "Tarif tetap", "Sesuai jarak/radius"]],
   [/bayar/, ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"]],
   [/diantar|dikirim|diambil sendiri/, ["Diambil sendiri", "Bisa diantar", "Lewati dulu"]],
 ];
 
 const PERTANYAAN_BEBAS =
-  /\b(nama (usaha|toko|kue|produk)|harganya|berapa harga|stoknya berapa|nomor rekening|nomor (gopay|dana|ovo)|atas nama|alamat|jam berapa)\b/i;
+  /\b(nama (usaha|toko|kue|produk)|harganya|berapa harga|stoknya berapa|nomor rekening|nomor (gopay|dana|ovo)|atas nama|alamat|jam berapa|berapa pesanan|sanggup.*berapa)\b/i;
 
 export function pertanyaanTeksBebas(balasan: string): boolean {
   const pertanyaan = (balasan.toLowerCase().match(/[^.!?\n]+\?/g) ?? []).at(-1);

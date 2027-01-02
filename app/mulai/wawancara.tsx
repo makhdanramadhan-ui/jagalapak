@@ -29,10 +29,10 @@ const LABEL_LANGKAH: Record<
     pilihan: [],
   },
   produk: {
-    pendek: "Kue",
-    judul: "Daftar kue",
-    petunjuk: 'Tulis kue yang mau ditambah atau diubah harganya, misalnya "Brownies 55rb".',
-    pilihan: [],
+    pendek: "Katalog",
+    judul: "Katalog & tampilan web",
+    petunjuk: 'Atur warna tampilan website katalog (bebas warna atau kode hex #7c3aed) dan daftar kue yang dijual.',
+    pilihan: ["Cokelat", "Merah", "Ungu", "Pink"],
   },
   foto: {
     pendek: "Foto",
@@ -63,9 +63,9 @@ const LABEL_LANGKAH: Record<
   },
   coba: {
     pendek: "Coba",
-    judul: "Coba jadi pembeli",
-    petunjuk: "Pilih warna toko bebas (nama warna atau kode hex seperti #7c3aed) atau coba chat pembeli.",
-    pilihan: ["Cokelat", "Merah", "Ungu", "Pink"],
+    judul: "Coba agen AI",
+    petunjuk: 'Tekan "Coba jadi pembeli" di bawah untuk tes agen AI toko, atau salin link bot Telegram untuk bio IG.',
+    pilihan: ["Lewati dulu", "Nanti saya coba"],
     opsional: true,
   },
 };
@@ -180,6 +180,7 @@ export function Wawancara() {
   const { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua } = useObrolan();
   const [konfirmasiUlang, setKonfirmasiUlang] = useState(false);
   const [fokusLangkah, setFokusLangkah] = useState<KunciLangkah | null>(null);
+  const [sudahKirimDiFokus, setSudahKirimDiFokus] = useState(false);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const sudahBuka = toko.data?.status === "aktif";
   const daftar = useGulirBawah<HTMLDivElement>(`${data?.pesan.length}-${sibuk}-${data?.kemajuan.berikutnya}`);
@@ -188,15 +189,28 @@ export function Wawancara() {
   const langkah = fokusLangkah ?? data?.kemajuan.berikutnya;
   const kemajuanAktif = data ? { ...data.kemajuan, berikutnya: langkah ?? null } : null;
   const ucapan = data?.pesan.filter((p) => p.dari === "penjual").map((p) => p.isi) ?? [];
+  const qrisTerpasang = Boolean(toko.data?.qris_url);
   const menungguQris =
-    toko.data?.cara_bayar === "di_muka" && !sudahBuka && metodeBelumLengkap(ucapan, toko.data).includes("QRIS");
+    !sudahBuka &&
+    ((toko.data?.cara_bayar === "di_muka" && metodeBelumLengkap(ucapan, toko.data).includes("QRIS")) ||
+      (fokusLangkah === "bayar" && toko.data?.cara_bayar === "di_muka"));
   const membahasFoto = langkah === "foto" && (fokusLangkah === "foto" || /foto/i.test(terakhir?.isi ?? ""));
   const pilihan =
     sibuk || langkah === null
       ? []
-      : fokusLangkah
+      : fokusLangkah && !sudahKirimDiFokus
         ? LABEL_LANGKAH[fokusLangkah].pilihan
         : (terakhir?.pilihan ?? []);
+
+  function pilihFokus(kunci: KunciLangkah | null) {
+    setFokusLangkah(kunci);
+    setSudahKirimDiFokus(false);
+  }
+
+  function kirim(teks: string) {
+    if (fokusLangkah) setSudahKirimDiFokus(true);
+    void kirimPesan(teks, fokusLangkah);
+  }
 
   const menu = sudahBuka
     ? { alamat: "/dashboard", teks: "Ke dashboard" }
@@ -230,7 +244,7 @@ export function Wawancara() {
                       disabled={sibuk}
                       onClick={() => {
                         setKonfirmasiUlang(false);
-                        setFokusLangkah(null);
+                        pilihFokus(null);
                         ulangSemua();
                       }}
                       className="inline-flex min-h-9 items-center rounded-full bg-bahaya px-3 text-xs font-semibold text-white disabled:opacity-60"
@@ -267,7 +281,7 @@ export function Wawancara() {
               kemajuan={data.kemajuan}
               fokus={fokusLangkah}
               sibuk={sibuk}
-              onPilih={(kunci) => setFokusLangkah(kunci === data.kemajuan.berikutnya ? null : kunci)}
+              onPilih={(kunci) => pilihFokus(kunci === data.kemajuan.berikutnya ? null : kunci)}
             />
           )}
         </div>
@@ -297,7 +311,7 @@ export function Wawancara() {
               </div>
               <button
                 type="button"
-                onClick={() => setFokusLangkah(null)}
+                onClick={() => pilihFokus(null)}
                 className="shrink-0 rounded-full border border-garis-tegas bg-putih px-3 py-1 text-xs font-semibold text-tinta hover:border-beri hover:text-beri"
               >
                 Kembali ke langkah terkini
@@ -309,10 +323,12 @@ export function Wawancara() {
             <PanelLangkah
               kemajuan={kemajuanAktif}
               membahasFoto={membahasFoto}
+              tampilSemuaFoto={fokusLangkah === "foto"}
               menungguQris={menungguQris}
+              qrisTerpasang={qrisTerpasang}
               onBerubah={() => mutate()}
-              onFotoLengkap={() => kirimPesan("Fotonya sudah semua", fokusLangkah)}
-              onQrisTerpasang={() => kirimPesan("Foto QRIS sudah saya pasang", fokusLangkah)}
+              onFotoLengkap={() => kirim("Fotonya sudah semua")}
+              onQrisTerpasang={() => kirim("Foto QRIS sudah saya pasang")}
             />
           )}
           {pilihan.length > 0 && (
@@ -320,13 +336,13 @@ export function Wawancara() {
               {pilihan
                 .filter((p) => !(membahasFoto && /tambah(kan)? foto/i.test(p)))
                 .map((p) => (
-                  <Tombol key={p} ragam="garis" onClick={() => kirimPesan(p, fokusLangkah)}>
+                  <Tombol key={p} ragam="garis" onClick={() => kirim(p)}>
                     {p}
                   </Tombol>
                 ))}
             </div>
           )}
-          {data && <KolomTulis label="Tulis Jawaban Sendiri" sibuk={sibuk} onKirim={(teks) => kirimPesan(teks, fokusLangkah)} />}
+          {data && <KolomTulis label="Tulis Jawaban Sendiri" sibuk={sibuk} onKirim={kirim} />}
         </div>
       </div>
     </div>
