@@ -1,4 +1,4 @@
-import type { Pendampingan, PesanPendamping } from "@/lib/tipe";
+import type { KunciLangkah, Pendampingan, PesanPendamping } from "@/lib/tipe";
 import { bantuOwner, PILIHAN_ASISTEN, SAPAAN_ASISTEN } from "./agen-asisten";
 import { dampingiPenjual, SAPAAN, sesiTerbaru } from "./agen-pendamping";
 import type { KebutuhanAgen } from "./agen-toko";
@@ -40,6 +40,90 @@ export async function bacaObrolan(penyimpanan: Penyimpanan, tokoId: string): Pro
   const riwayat = toko.status === "aktif" ? riwayatMentah : sesiTerbaru(riwayatMentah);
   const pesan = riwayat.length < BATAS_TAMPIL ? [pesanSapaan(tokoId, toko.status === "aktif", riwayat[0]), ...riwayat] : riwayat;
   return { pesan, kemajuan };
+}
+
+const PEMBUKA_LANGKAH: Record<KunciLangkah, { isi: string; pilihan: string[] }> = {
+  nama: {
+    isi: 'Oke Kak, kita ulang langkah nama toko ya. Nama usahanya apa? Contohnya "Kue Bunda".',
+    pilihan: [],
+  },
+  produk: {
+    isi: 'Oke Kak, kita atur ulang daftar kuenya ya. Kue apa yang mau dijual dan berapa harganya? Contohnya "Brownies 55rb".',
+    pilihan: [],
+  },
+  foto: {
+    isi: "Oke Kak, kita kembali ke langkah foto kue. Silakan tekan tombol kamera di bawah untuk memasang foto, atau lewati dulu.",
+    pilihan: ["Lewati dulu", "Tambah kue lain"],
+  },
+  jadwal: {
+    isi: "Oke Kak, kita atur ulang jadwal tokonya. Toko Kakak buka hari apa saja?",
+    pilihan: ["Setiap hari", "Senin-Sabtu", "Senin-Jumat"],
+  },
+  bayar: {
+    isi: "Oke Kak, kita atur ulang pembayarannya. Pembeli bayar di muka sebelum kue dibuat, atau bayar saat kue diambil?",
+    pilihan: ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"],
+  },
+  aturan: {
+    isi: "Oke Kak, kita atur ulang pengantaran dan aturannya. Pesanan nanti diambil sendiri atau bisa diantar?",
+    pilihan: ["Diambil sendiri", "Bisa diantar", "Lewati dulu"],
+  },
+  coba: {
+    isi: "Oke Kak, kita atur ulang warna toko dan link bot Telegram. Mau pilih warna apa untuk tampilan toko? Boleh warna apa saja atau kode hex seperti #7c3aed.",
+    pilihan: ["Cokelat", "Merah", "Hijau", "Biru", "Ungu", "Pink"],
+  },
+};
+
+export async function mundurLangkah(
+  penyimpanan: Penyimpanan,
+  tokoId: string,
+  langkah: KunciLangkah,
+): Promise<Pendampingan> {
+  const toko = await penyimpanan.ambilToko(tokoId);
+  if (toko.status === "aktif") {
+    throw new GalatAlat("status_tidak_sesuai", "Toko yang sudah buka bisa diubah langsung di menu Toko.");
+  }
+  const dilewati = toko.langkah_dilewati.filter((l) => l !== langkah);
+
+  if (langkah === "nama") {
+    await penyimpanan.ubahToko(tokoId, { nama: null, slug: null, langkah_dilewati: dilewati });
+  } else if (langkah === "produk") {
+    const produk = await penyimpanan.produkAktif(tokoId);
+    await Promise.all(produk.map((p) => penyimpanan.nonaktifkanProduk(tokoId, p.id)));
+    await penyimpanan.ubahToko(tokoId, { langkah_dilewati: dilewati });
+  } else if (langkah === "foto") {
+    await penyimpanan.ubahToko(tokoId, { langkah_dilewati: dilewati });
+  } else if (langkah === "jadwal") {
+    await penyimpanan.ubahToko(tokoId, {
+      jam_buka: "",
+      minimal_hari_pesan: null,
+      kapasitas_harian: null,
+      langkah_dilewati: dilewati,
+    });
+  } else if (langkah === "bayar") {
+    await penyimpanan.ubahToko(tokoId, {
+      cara_bayar: null,
+      qris_url: null,
+      rekening: "",
+      nama_penerima: "",
+      langkah_dilewati: dilewati,
+    });
+  } else if (langkah === "aturan") {
+    const pengetahuan = await penyimpanan.daftarPengetahuan(tokoId);
+    await Promise.all(pengetahuan.map((p) => penyimpanan.hapusPengetahuan(tokoId, p.id)));
+    await penyimpanan.ubahToko(tokoId, { ongkir: null, wilayah_antar: "", langkah_dilewati: dilewati });
+  } else if (langkah === "coba") {
+    await penyimpanan.ubahToko(tokoId, { langkah_dilewati: dilewati });
+  }
+
+  const pembuka = PEMBUKA_LANGKAH[langkah];
+  await penyimpanan.simpanPesanPendamping({
+    toko_id: tokoId,
+    dari: "agen",
+    isi: pembuka.isi,
+    pilihan: pembuka.pilihan,
+    tersimpan: [],
+  });
+  return bacaObrolan(penyimpanan, tokoId);
 }
 
 export async function ulangObrolan(penyimpanan: Penyimpanan, tokoId: string): Promise<Pendampingan> {

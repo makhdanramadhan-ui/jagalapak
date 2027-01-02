@@ -126,7 +126,7 @@ function KartuBuilder() {
 }
 
 export function Wawancara() {
-  const { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua } = useObrolan();
+  const { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua, mundurKe } = useObrolan();
   const [konfirmasiUlang, setKonfirmasiUlang] = useState(false);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const sudahBuka = toko.data?.status === "aktif";
@@ -207,7 +207,7 @@ export function Wawancara() {
             <Langkah
               kemajuan={data.kemajuan}
               sibuk={sibuk}
-              onPilih={(kunci) => kirimPesan(LABEL_LANGKAH[kunci].ulang)}
+              onPilih={(kunci) => mundurKe(kunci)}
             />
           )}
         </div>
