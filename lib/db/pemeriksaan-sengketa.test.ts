@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 
+vi.mock("server-only", () => ({}));
+
 const { rpcV2Mock, detailPesananMock, kirimPesanMock } = vi.hoisted(() => ({
   rpcV2Mock: vi.fn(),
   detailPesananMock: vi.fn(),
@@ -26,22 +28,46 @@ vi.mock("@/lib/db/bukti", () => ({
 }));
 
 vi.mock("@/lib/db/klien", () => ({
-  dbServer: () => {
-    const rantai = {
-      select: () => rantai,
-      eq: () => rantai,
-      neq: () => rantai,
-      or: () => rantai,
-      in: () => rantai,
-      match: () => rantai,
-      is: () => rantai,
-      order: () => rantai,
-      limit: () => rantai,
-      maybeSingle: () => detailPesananMock(),
-      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
-    };
-    return { from: () => rantai, rpc: () => Promise.resolve({ data: [], error: null }) };
-  },
+  dbServer: () => ({
+    from: (tabel: string) => {
+      const rantai = {
+        select: () => rantai,
+        eq: () => rantai,
+        neq: () => rantai,
+        or: () => rantai,
+        in: () => rantai,
+        match: () => rantai,
+        is: () => rantai,
+        order: () => rantai,
+        limit: () => rantai,
+        maybeSingle: () =>
+          tabel === "pembayaran"
+            ? Promise.resolve({
+                data: {
+                  id: "66666666-6666-4666-8666-666666666666",
+                  toko_id: "11111111-1111-4111-8111-111111111111",
+                  pesanan_id: "22222222-2222-4222-8222-222222222222",
+                  metode: "di_muka",
+                  status: "menunggu_bayar",
+                  nominal: 100000,
+                  dana_diterima: null,
+                  tujuan_snapshot: { qris_url: null, rekening: "BCA 123", nama_penerima: "Kue" },
+                  durasi_detik: 10800,
+                  instruksi_terkirim_pada: "2027-01-02T00:01:00Z",
+                  kedaluwarsa_pada: "2027-01-02T03:01:00Z",
+                  lunas_pada: null,
+                  dibuat_pada: "2027-01-02T00:01:00Z",
+                  diperbarui_pada: "2027-01-02T00:01:00Z",
+                },
+                error: null,
+              })
+            : detailPesananMock(),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
+      };
+      return rantai;
+    },
+    rpc: () => Promise.resolve({ data: [], error: null }),
+  }),
 }));
 
 import { POST as postKirimInstruksi } from "@/app/api/pesanan/[id]/kirim-instruksi/route";
@@ -55,7 +81,10 @@ const BUKTI_ID = "33333333-3333-4333-8333-333333333333";
 const PESAN_ID = "44444444-4444-4444-8444-444444444444";
 
 function buatReq(body: unknown, kunci: string | null = randomUUID()) {
-  const headers: Record<string, string> = { "content-type": "application/json" };
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    origin: "http://localhost",
+  };
   if (kunci) headers["idempotency-key"] = kunci;
   return new Request(`http://localhost/api/pesanan/${PESANAN_ID}`, {
     method: "POST",
