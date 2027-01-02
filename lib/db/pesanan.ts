@@ -223,6 +223,45 @@ export async function setujuiPesanan(
   return detailPesanan(tokoId, id);
 }
 
+export type MasukanPutusanPembatalan = {
+  versi: number;
+  keputusan: "tolak" | "jadwal_ulang" | "batalkan";
+  alasan: string;
+  tanggal_ambil?: string;
+  jam_ambil?: string;
+  pesan_persetujuan_id?: string;
+  dana_diterima?: number;
+  nominal_refund?: number;
+};
+
+export async function putuskanPembatalan(
+  tokoId: string,
+  id: string,
+  masukan: MasukanPutusanPembatalan,
+  kunci: string = kunciBaru(),
+): Promise<PesananDetail> {
+  await rpcV2(
+    "putuskan_pembatalan_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_keputusan: masukan.keputusan,
+      p_alasan: masukan.alasan,
+      p_dana_diterima: masukan.keputusan === "batalkan" ? masukan.dana_diterima : null,
+      p_nominal_refund: masukan.keputusan === "batalkan" ? masukan.nominal_refund : null,
+      p_tanggal_ambil: masukan.keputusan === "jadwal_ulang" ? masukan.tanggal_ambil : null,
+      p_jam_ambil: masukan.keputusan === "jadwal_ulang" ? masukan.jam_ambil : null,
+      p_pesan_persetujuan_id:
+        masukan.keputusan === "jadwal_ulang" ? masukan.pesan_persetujuan_id : null,
+    },
+    "Memutuskan pembatalan pesanan",
+  );
+  return detailPesanan(tokoId, id);
+}
+
 export async function tolakPesanan(
   tokoId: string,
   id: string,

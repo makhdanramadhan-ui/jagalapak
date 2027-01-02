@@ -1,4 +1,4 @@
-import type { Pelanggan, Pengetahuan, Pesan, PesanPendamping, Produk, Toko } from "@/lib/tipe";
+import type { Kasus, Pelanggan, Pengetahuan, Pesan, PesanPendamping, Produk, RevisiPesanan, Toko } from "@/lib/tipe";
 import type { JejakBaru, Penyimpanan, PesananBerisi } from "../penyimpanan";
 
 export type IsiMemori = {
@@ -9,6 +9,8 @@ export type IsiMemori = {
   pesan: Pesan[];
   pesanPendamping: PesanPendamping[];
   pesanan: PesananBerisi[];
+  revisi: RevisiPesanan[];
+  kasus: Kasus[];
   tanggalTutup: string[];
   slugLain: string[];
   jejak: JejakBaru[];
@@ -124,6 +126,8 @@ export function isiMemori(ubah: Partial<IsiMemori> = {}): IsiMemori {
     pesan: [],
     pesanPendamping: [],
     pesanan: [],
+    revisi: [],
+    kasus: [],
     tanggalTutup: [],
     slugLain: [],
     jejak: [],
@@ -161,7 +165,20 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
     riwayatPelanggan: async (id, batas) => isi.pesan.filter((p) => p.pelanggan_id === id).slice(-batas),
     hitungPesanMasuk: async (id, sejak) =>
       isi.pesan.filter((p) => p.pelanggan_id === id && p.arah === "masuk" && p.dibuat_pada >= sejak).length,
-    pesananPelanggan: async (id, batas) => isi.pesanan.filter((p) => p.pelanggan_id === id).slice(-batas).reverse(),
+    pesananPelanggan: async (id, batas) =>
+      isi.pesanan
+        .filter((p) => p.pelanggan_id === id)
+        .slice(-batas)
+        .reverse()
+        .map((p) => {
+          const r = isi.revisi.find((x) => x.pesanan_id === p.id && x.status === "diusulkan");
+          return {
+            ...p,
+            revisiTerbuka: r
+              ? { id: r.id, versi_dasar: r.versi_dasar, total: Number((r.rincian as { total?: unknown }).total ?? 0) }
+              : null,
+          };
+        }),
     simpanDraf: async ({ item, ...draf }) => {
       const barisItem = (pesananId: string) => item.map((i) => ({ ...i, id: idBaru("item"), pesanan_id: pesananId }));
       const lama = isi.pesanan.find((p) => p.pelanggan_id === draf.pelanggan_id && p.status === "draf");
@@ -179,6 +196,133 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
       pesanan.versi = (pesanan.versi ?? 1) + 1;
       pesanan.diajukan_pada = new Date().toISOString();
       return pesanan;
+    },
+    ajukanPesananLangsung: async ({ item, ...draf }, { totalDikonfirmasi, versi }) => {
+      if (draf.total !== totalDikonfirmasi) throw new Error("harga_berubah");
+      const lama = isi.pesanan.find((p) => p.pelanggan_id === draf.pelanggan_id && p.status === "draf");
+      if (lama && (versi === null || (lama.versi ?? 1) !== versi)) throw new Error("versi_berubah");
+      if (!lama && versi !== null) throw new Error("versi_wajib");
+      const barisItem = (pesananId: string) => item.map((i) => ({ ...i, id: idBaru("item"), pesanan_id: pesananId }));
+      const pesanan = lama ?? pesananContoh(draf);
+      Object.assign(pesanan, draf, {
+        item: barisItem(pesanan.id),
+        status: "menunggu",
+        versi: lama ? (lama.versi ?? 1) + 1 : (pesanan.versi ?? 1) + 1,
+        diajukan_pada: new Date().toISOString(),
+      });
+      if (!lama) isi.pesanan.push(pesanan);
+      return pesanan;
+    },
+    usulRevisi: async (pelangganId, pesananId, versi, item) => {
+      const pesanan = wajib(
+        isi.pesanan.find((p) => p.id === pesananId && p.pelanggan_id === pelangganId),
+        "Pesanan",
+      );
+      if (pesanan.status !== "menunggu") throw new Error("status_tidak_sesuai");
+      if ((pesanan.versi ?? 1) !== versi) throw new Error("versi_berubah");
+      if (isi.revisi.some((r) => r.pesanan_id === pesananId && r.status === "diusulkan")) {
+        throw new Error("revisi_tertunda");
+      }
+      let total = pesanan.ongkir;
+      const rincianItem = item.map((i) => {
+        const produk = wajib(isi.produk.find((p) => p.id === i.produk_id && p.toko_id === pesanan.toko_id), "Produk");
+        total += produk.harga * i.jumlah;
+        return {
+          produk_id: i.produk_id,
+          jumlah: i.jumlah,
+          detail: i.detail,
+          nama_produk: produk.nama,
+          harga_satuan: produk.harga,
+          cara_jual: produk.cara_jual,
+        };
+      });
+      const revisi: RevisiPesanan = {
+        id: idBaru("revisi"),
+        toko_id: pesanan.toko_id,
+        pesanan_id: pesananId,
+        versi_dasar: versi + 1,
+        rincian: { item: rincianItem, total, ongkir: pesanan.ongkir },
+        status: "diusulkan",
+        dikonfirmasi_pada: null,
+        dibuat_pada: new Date().toISOString(),
+      };
+      isi.revisi.push(revisi);
+      pesanan.versi = versi + 1;
+      return { revisi_id: revisi.id, versi: revisi.versi_dasar, total, status: "diusulkan" };
+    },
+    jawabRevisi: async (pelangganId, revisiId, versi, keputusan) => {
+      const revisi = wajib(isi.revisi.find((r) => r.id === revisiId), "Revisi");
+      const pesanan = wajib(
+        isi.pesanan.find((p) => p.id === revisi.pesanan_id && p.pelanggan_id === pelangganId),
+        "Pesanan",
+      );
+      if (revisi.status !== "diusulkan" || revisi.versi_dasar !== versi) throw new Error("versi_berubah");
+      if (keputusan === "terima") {
+        const item = revisi.rincian.item as {
+          produk_id: string;
+          jumlah: number;
+          detail: Record<string, string>;
+          nama_produk: string;
+          harga_satuan: number;
+          cara_jual: "siap" | "preorder";
+        }[];
+        pesanan.item = item.map((i) => ({ ...i, id: idBaru("item"), pesanan_id: pesanan.id }));
+        pesanan.total = Number(revisi.rincian.total);
+        pesanan.versi = versi + 1;
+        revisi.status = "diterapkan";
+        revisi.dikonfirmasi_pada = new Date().toISOString();
+        return { revisi_id: revisi.id, versi: pesanan.versi, total: pesanan.total, status: "diterapkan" };
+      }
+      revisi.status = "gugur";
+      return { revisi_id: revisi.id, versi, total: pesanan.total, status: "gugur" };
+    },
+    batalkanPesanan: async (pelangganId, pesananId, versi) => {
+      const pesanan = wajib(
+        isi.pesanan.find((p) => p.id === pesananId && p.pelanggan_id === pelangganId),
+        "Pesanan",
+      );
+      if ((pesanan.versi ?? 1) !== versi) throw new Error("versi_berubah");
+      if (pesanan.status === "dibatalkan") {
+        return { id: pesanan.id, kode: pesanan.kode, status: pesanan.status, versi, langsung: true, kasus: false };
+      }
+      if (pesanan.status === "selesai" || pesanan.status === "ditolak") throw new Error("status_tidak_sesuai");
+      const langsung =
+        pesanan.status === "draf" ||
+        (pesanan.status === "menunggu" && pesanan.bukti.length === 0) ||
+        (pesanan.status === "disetujui" &&
+          pesanan.pembayaran?.metode === "di_muka" &&
+          ["belum_ditagih", "menunggu_bayar", "kedaluwarsa"].includes(pesanan.pembayaran.status) &&
+          pesanan.bukti.length === 0);
+      if (langsung) {
+        const awal = pesanan.status;
+        pesanan.status = "dibatalkan";
+        pesanan.alasan_batal = "pembatalan_pembeli";
+        pesanan.dibatalkan_pada = new Date().toISOString();
+        pesanan.versi = versi + 1;
+        if (pesanan.pembayaran) pesanan.pembayaran.status = "dibatalkan";
+        for (const r of isi.revisi) {
+          if (r.pesanan_id === pesananId && r.status === "diusulkan") r.status = "gugur";
+        }
+        void awal;
+        return { id: pesanan.id, kode: pesanan.kode, status: pesanan.status, versi: pesanan.versi, langsung: true, kasus: false };
+      }
+      let kasus = isi.kasus.find((k) => k.pesanan_id === pesananId && k.jenis === "pembatalan" && k.status === "terbuka");
+      if (!kasus) {
+        kasus = {
+          id: idBaru("kasus"),
+          toko_id: pesanan.toko_id,
+          pesanan_id: pesananId,
+          jenis: "pembatalan",
+          status: "terbuka",
+          alasan: "permintaan_pembeli",
+          dana_diterima: null,
+          dibuat_pada: new Date().toISOString(),
+          ditutup_pada: null,
+        };
+        isi.kasus.push(kasus);
+        pesanan.versi = versi + 1;
+      }
+      return { id: pesanan.id, kode: pesanan.kode, status: pesanan.status, versi: pesanan.versi ?? versi, langsung: false, kasus: true, kasus_id: kasus.id };
     },
     tandaiPerluDibalas: async (id) => {
       wajib(isi.pelanggan.find((p) => p.id === id), "Pelanggan").perlu_dibalas = true;

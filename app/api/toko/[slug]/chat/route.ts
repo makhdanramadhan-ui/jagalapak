@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { percakapanSesi, simpanPesanMasuk } from "@/lib/db/publik";
-import { bacaBody, jawab, periksaAsal } from "@/lib/db/respons";
+import { bacaBody, jawab, kunciIdempotensi, periksaAsal } from "@/lib/db/respons";
 import { bacaChat, mulaiChat } from "@/lib/db/sesi-chat";
 import { jawabTeks } from "@/lib/pesan-masuk";
 
@@ -15,10 +15,15 @@ export function GET(_: Request, { params }: RouteContext<"/api/toko/[slug]/chat"
 export function POST(request: Request, { params }: RouteContext<"/api/toko/[slug]/chat">) {
   return jawab(async () => {
     periksaAsal(request);
+    const kunci = kunciIdempotensi(request);
     const { pesan } = await bacaBody(request, skema);
     const { id, toko_id, kanal, id_kanal } = await mulaiChat((await params).slug, request);
-    await simpanPesanMasuk(id, pesan);
-    await jawabTeks(id, pesan);
+    const sumber = await simpanPesanMasuk(id, pesan, {
+      id: `pesan:${kunci}`,
+      waktu: new Date().toISOString(),
+      akun: "web:chat",
+    });
+    if (sumber) await jawabTeks(id, pesan);
     return percakapanSesi(toko_id, kanal, id_kanal);
   });
 }

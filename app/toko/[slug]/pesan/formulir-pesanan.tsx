@@ -2,7 +2,7 @@
 
 import { Minus, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
 import { HargaKue } from "@/components/ui/harga-kue";
 import { Isian, IsianPanjang, IsianPilih, PilihSatu } from "@/components/ui/isian";
@@ -91,6 +91,7 @@ function PengaturJumlah({ kue, jumlah, onUbah }: { kue: Produk; jumlah: number; 
 export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBuka, ongkir, wilayahAntar }: Props) {
   const router = useRouter();
   const { sibuk, galat, jalankan } = useAksi();
+  const percobaan = useRef<{ sidik: string; kunci: string } | null>(null);
   const [pilihan, setPilihan] = useState<Pilihan>(awal ? { [awal]: { jumlah: 1, detail: {} } } : {});
   const [tanggal, setTanggal] = useState("");
   const [pilihLain, setPilihLain] = useState(false);
@@ -118,7 +119,7 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
   function pesan(e: FormEvent) {
     e.preventDefault();
     void jalankan(async () => {
-      await kirim("POST", `/api/toko/${slug}/pesan`, {
+      const isi = {
         item: dipesan.map((d) => ({
           produk_id: d.kue.id,
           jumlah: d.jumlah,
@@ -129,7 +130,15 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
         cara_terima: cara,
         alamat_antar: diantar ? alamat : undefined,
         catatan: catatan || undefined,
-      });
+        total_dikonfirmasi: total,
+      };
+      const sidik = JSON.stringify(isi);
+      let kunci = percobaan.current?.sidik === sidik ? percobaan.current.kunci : undefined;
+      if (!kunci) {
+        kunci = crypto.randomUUID();
+        percobaan.current = { sidik, kunci };
+      }
+      await kirim("POST", `/api/toko/${slug}/pesan`, isi, kunci);
       router.push(`/toko/${slug}/chat`);
     });
   }

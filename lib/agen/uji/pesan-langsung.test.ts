@@ -12,17 +12,24 @@ function siapkan(toko = tokoContoh()) {
       produkContoh({ id: "ultah", nama: "Kue Ulang Tahun", harga: 150_000, cara_jual: "preorder", detail_wajib: ["rasa"] }),
     ],
   });
-  const pesan = (item: { produk_id: string; jumlah: number; detail?: { nama: string; isi: string }[] }[]) =>
-    pesanLangsung(
+  const pesan = (item: { produk_id: string; jumlah: number; detail?: { nama: string; isi: string }[] }[]) => {
+    const total = item.reduce(
+      (jumlah, i) => jumlah + (isi.produk.find((p) => p.id === i.produk_id)?.harga ?? 0) * i.jumlah,
+      0,
+    );
+    return pesanLangsung(
       { penyimpanan: penyimpananMemori(isi), sekarang: SEKARANG },
       {
         pelangganId: isi.pelanggan[0].id,
+        kunci: "uji-pesan-langsung",
         item: item.map((i) => ({ detail: [], ...i })),
         tanggal_ambil: "2027-01-12",
         jam_ambil: "13:00",
         cara_terima: "ambil",
+        total_dikonfirmasi: total,
       },
     );
+  };
   return { isi, pesan };
 }
 

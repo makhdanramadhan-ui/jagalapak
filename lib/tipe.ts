@@ -100,6 +100,7 @@ export type Pelanggan = {
   id_kanal: string;
   nama: string | null;
   perlu_dibalas: boolean;
+  terakhir_pesan?: string | null;
   mode_percakapan?: ModePercakapan;
   manual_sampai?: string | null;
   balasan_penjual_pada?: string | null;

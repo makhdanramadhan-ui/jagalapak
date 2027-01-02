@@ -76,6 +76,33 @@ export function penyimpananSupabase(): Penyimpanan {
     return daftar.map((p) => ({ ...p, pembayaran: peta.get(p.id) ?? null }));
   }
 
+  async function lampirkanRevisi(daftar: PesananBerisi[]): Promise<PesananBerisi[]> {
+    if (daftar.length === 0) return daftar;
+    const revisi = wajib<
+      { id: string; pesanan_id: string; versi_dasar: number; rincian: { total?: number } }[]
+    >(
+      await db
+        .from("revisi_pesanan")
+        .select("id, pesanan_id, versi_dasar, rincian")
+        .in(
+          "pesanan_id",
+          daftar.map((p) => p.id),
+        )
+        .eq("status", "diusulkan"),
+      "Membaca revisi terbuka",
+    );
+    const peta = new Map(revisi.map((r) => [r.pesanan_id, r]));
+    return daftar.map((p) => {
+      const r = peta.get(p.id);
+      return {
+        ...p,
+        revisiTerbuka: r
+          ? { id: r.id, versi_dasar: r.versi_dasar, total: Number(r.rincian?.total ?? 0) }
+          : null,
+      };
+    });
+  }
+
   return {
     async ambilToko(tokoId) {
       return wajib(await db.from("toko").select("*").eq("id", tokoId).single<Toko>(), "Membaca toko");
@@ -166,10 +193,10 @@ export function penyimpananSupabase(): Penyimpanan {
           .returns<PesananBerisi[]>(),
         "Membaca pesanan pelanggan",
       );
-      return lampirkanPembayaran(daftar);
+      return lampirkanRevisi(await lampirkanPembayaran(daftar));
     },
 
-    async simpanDraf({ item, ...pesanan }) {
+    async simpanDraf({ item, ...pesanan }, kunci) {
       const lama = await db
         .from("pesanan")
         .select("id, versi")
@@ -184,7 +211,7 @@ export function penyimpananSupabase(): Penyimpanan {
           p_toko_id: pesanan.toko_id,
           p_pelanggan_id: pesanan.pelanggan_id,
           p_aktor: `agen:${pesanan.pelanggan_id}`,
-          p_kunci: randomUUID(),
+          p_kunci: kunci ?? randomUUID(),
           p_tanggal_ambil: pesanan.tanggal_ambil,
           p_jam_ambil: pesanan.jam_ambil,
           p_cara_terima: pesanan.cara_terima,
@@ -199,7 +226,7 @@ export function penyimpananSupabase(): Penyimpanan {
       return bacaPesanan(hasil.id);
     },
 
-    async ajukanPesanan(pesananId, versi) {
+    async ajukanPesanan(pesananId, versi, kunci) {
       const pesanan = wajib(
         await db
           .from("pesanan")
@@ -214,12 +241,147 @@ export function penyimpananSupabase(): Penyimpanan {
           p_toko_id: pesanan.toko_id,
           p_pesanan_id: pesananId,
           p_aktor: `agen:${pesanan.pelanggan_id}`,
-          p_kunci: randomUUID(),
+          p_kunci: kunci ?? randomUUID(),
           p_versi: versi,
         },
         "Mengajukan pesanan",
       );
       return bacaPesanan(pesananId);
+    },
+
+    async ajukanPesananLangsung({ item, ...pesanan }, { kunci, totalDikonfirmasi, versi }) {
+      const draf = await db
+        .from("pesanan")
+        .select("versi")
+        .eq("toko_id", pesanan.toko_id)
+        .eq("pelanggan_id", pesanan.pelanggan_id)
+        .eq("status", "draf")
+        .maybeSingle<{ versi: number }>();
+      if (draf.error) throw new Error(`Membaca draf: ${draf.error.message}`);
+      const hasil = await rpcV2<{ id: string }>(
+        "ajukan_pesanan_langsung_v2",
+        {
+          p_toko_id: pesanan.toko_id,
+          p_pelanggan_id: pesanan.pelanggan_id,
+          p_aktor: `agen:${pesanan.pelanggan_id}`,
+          p_kunci: kunci,
+          p_tanggal_ambil: pesanan.tanggal_ambil,
+          p_jam_ambil: pesanan.jam_ambil,
+          p_cara_terima: pesanan.cara_terima,
+          p_alamat_antar: pesanan.alamat_antar ?? null,
+          p_catatan: pesanan.catatan ?? null,
+          p_item: item.map((i) => ({ produk_id: i.produk_id, jumlah: i.jumlah, detail: i.detail ?? {} })),
+          p_ongkir: pesanan.ongkir ?? 0,
+          p_versi: draf.data?.versi ?? versi,
+          p_total_dikonfirmasi: totalDikonfirmasi,
+        },
+        "Mengajukan pesanan langsung",
+      );
+      return bacaPesanan(hasil.id);
+    },
+
+    async usulRevisi(pelangganId, pesananId, versi, item, kunci) {
+      const pesanan = wajib(
+        await db
+          .from("pesanan")
+          .select("toko_id")
+          .eq("id", pesananId)
+          .eq("pelanggan_id", pelangganId)
+          .single<{ toko_id: string }>(),
+        "Membaca pesanan",
+      );
+      return rpcV2<{ revisi_id: string; versi: number; total: number; status: string }>(
+        "revisi_pesanan_v2",
+        {
+          p_toko_id: pesanan.toko_id,
+          p_pesanan_id: pesananId,
+          p_aktor: `agen:${pelangganId}`,
+          p_kunci: kunci,
+          p_versi: versi,
+          p_aksi: "usul",
+          p_item: item,
+          p_revisi_id: null,
+        },
+        "Mengusulkan revisi pesanan",
+      );
+    },
+
+    async jawabRevisi(pelangganId, revisiId, versi, keputusan, kunci) {
+      const revisi = wajib(
+        await db
+          .from("revisi_pesanan")
+          .select("toko_id, pesanan_id")
+          .eq("id", revisiId)
+          .single<{ toko_id: string; pesanan_id: string }>(),
+        "Membaca revisi",
+      );
+      await wajib(
+        await db
+          .from("pesanan")
+          .select("id")
+          .eq("id", revisi.pesanan_id)
+          .eq("toko_id", revisi.toko_id)
+          .eq("pelanggan_id", pelangganId)
+          .single<{ id: string }>(),
+        "Memeriksa pemilik pesanan",
+      );
+      const hasil = await rpcV2<{ revisi_id: string; versi: number; total?: number; status: string }>(
+        "revisi_pesanan_v2",
+        {
+          p_toko_id: revisi.toko_id,
+          p_pesanan_id: revisi.pesanan_id,
+          p_aktor: `agen:${pelangganId}`,
+          p_kunci: kunci,
+          p_versi: versi,
+          p_aksi: keputusan === "terima" ? "terapkan" : "buang",
+          p_item: null,
+          p_revisi_id: revisiId,
+        },
+        "Menjawab revisi pesanan",
+      );
+      if (typeof hasil.total === "number") return { ...hasil, total: hasil.total };
+      const pesanan = wajib(
+        await db
+          .from("pesanan")
+          .select("total")
+          .eq("toko_id", revisi.toko_id)
+          .eq("id", revisi.pesanan_id)
+          .single<{ total: number }>(),
+        "Membaca total pesanan",
+      );
+      return { ...hasil, total: pesanan.total };
+    },
+
+    async batalkanPesanan(pelangganId, pesananId, versi, kunci) {
+      const pesanan = wajib(
+        await db
+          .from("pesanan")
+          .select("toko_id")
+          .eq("id", pesananId)
+          .eq("pelanggan_id", pelangganId)
+          .single<{ toko_id: string }>(),
+        "Membaca pesanan",
+      );
+      return rpcV2<{
+        id: string;
+        kode: string;
+        status: string;
+        versi: number;
+        langsung: boolean;
+        kasus: boolean;
+        kasus_id?: string;
+      }>(
+        "batalkan_pesanan_v2",
+        {
+          p_toko_id: pesanan.toko_id,
+          p_pesanan_id: pesananId,
+          p_pelanggan_id: pelangganId,
+          p_aktor: `agen:${pelangganId}`,
+          p_kunci: kunci,
+          p_versi: versi,
+        },
+        "Membatalkan pesanan",
+      );
     },
 
     async tandaiPerluDibalas(pelangganId) {
