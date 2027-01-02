@@ -9,9 +9,9 @@
   --color-redup: #76545a;
   --color-garis: #f0dcd8;
   --color-garis-tegas: #ab7f82;
-  --color-lembut: #fbe8e8;
-  --color-beri: #a1264b;
-  --color-beri-tua: #7f1a39;
+  --color-lembut: var(--tema-lembut, #fbe8e8);
+  --color-beri: var(--tema-beri, #a1264b);
+  --color-beri-tua: var(--tema-beri-tua, #7f1a39);
   --color-mentega: #ffe7ad;
   --color-pandan: #2b6243;
   --color-pandan-muda: #e2efdf;
