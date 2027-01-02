@@ -341,16 +341,25 @@ export type PesananTerjadwal = Pick<
   item: Pick<PesananItem, "nama_produk" | "jumlah" | "detail">[];
 };
 
+export type KandidatBukti = {
+  pesan_id: string;
+  foto_url: string | null;
+  dikirim_pada: string;
+  alasan: string;
+};
+
 export type PesananDetail = Pesanan & {
   gangguan_kiriman?: string;
   pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
   item: PesananItem[];
   bukti: (Pick<BuktiBayar, "id" | "status" | "temuan" | "dibuat_pada"> & {
     foto_url: string | null;
+    pesan_id?: string | null;
     tepat_waktu?: boolean | null;
     nomor_percobaan?: number | null;
     dikirim_pada?: string | null;
   })[];
+  kandidat_bukti?: KandidatBukti[];
   pesan: Pick<Pesan, "id" | "arah" | "isi" | "dibuat_pada" | "foto_url">[];
   jejak: JejakAgen[];
   pembayaran?: Pembayaran | null;

@@ -2,6 +2,7 @@ import "server-only";
 import type {
   BuktiBayar,
   JejakAgen,
+  KandidatBukti,
   Kasus,
   Pelanggan,
   Pembayaran,
@@ -15,8 +16,9 @@ import type {
   RevisiPesanan,
   StatusPesanan,
 } from "@/lib/tipe";
+import { susunInstruksi } from "@/lib/kiriman";
 import { alamatBukti } from "./bukti";
-import { kirimKedaluwarsa } from "@/lib/whatsapp";
+import { kirimKedaluwarsa, kirimPesan } from "@/lib/whatsapp";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
 import { aktorPenjual, aktorSistem, kunciBaru, panggilPesanana, rpcV2 } from "./v2";
@@ -54,7 +56,7 @@ type BarisPesanan = {
 type BarisDetail = Omit<BarisPesanan, "pelanggan" | "pesanan_item" | "bukti"> & {
   pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
   item: PesananItem[];
-  bukti: Pick<BuktiBayar, "id" | "status" | "foto" | "dihapus_pada" | "temuan" | "dibuat_pada" | "tepat_waktu" | "nomor_percobaan" | "dikirim_pada">[];
+  bukti: (Pick<BuktiBayar, "id" | "status" | "foto" | "dihapus_pada" | "temuan" | "dibuat_pada" | "tepat_waktu" | "nomor_percobaan" | "dikirim_pada"> & { pesan_id: string | null })[];
 };
 
 function dtoPembayaran(baris: Pembayaran, percobaan = 0): Pembayaran {
@@ -148,7 +150,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     await db
       .from("pesanan")
       .select(
-        "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(id, nama, kanal), item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(id, status, foto, dihapus_pada, temuan, dibuat_pada, tepat_waktu, nomor_percobaan, dikirim_pada)",
+        "id, toko_id, kode, pelanggan_id, status, versi, perlu_rekonsiliasi, tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir, diajukan_pada, selesai_pada, dibatalkan_pada, alasan_batal, total, catatan, alasan_tolak, nota_terkirim, dibuat_pada, diputuskan_pada, pelanggan!inner(id, nama, kanal), item:pesanan_item!pesanan_item_pesanan_id_fkey(*), bukti:bukti_bayar(id, status, foto, pesan_id, dihapus_pada, temuan, dibuat_pada, tepat_waktu, nomor_percobaan, dikirim_pada)",
       )
       .eq("toko_id", tokoId)
       .eq("id", id)
@@ -157,11 +159,14 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     "Membaca pesanan",
   );
   const pelanggan = pesanan.pelanggan;
-  const [bukti, pesan, jejak, bayar, kasus, refund, reservasi, revisi, gangguan] = await Promise.all([
+  const [bukti, pesan, jejak, bayar, kasus, refund, reservasi, revisi, gangguan, kandidat] = await Promise.all([
     Promise.all(
       pesanan.bukti
         .toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada))
-        .map(async ({ foto, dihapus_pada, ...sisa }) => ({ ...sisa, foto_url: dihapus_pada ? null : await alamatBukti(tokoId, id, foto) })),
+        .map(async ({ foto, dihapus_pada, ...sisa }) => ({
+          ...sisa,
+          foto_url: dihapus_pada ? null : await alamatBukti(tokoId, id, foto, sisa.pesan_id),
+        })),
     ),
     db.from("pesan").select("id, arah, isi, dibuat_pada, foto_url").eq("pelanggan_id", pelanggan.id).order("dibuat_pada", { ascending: false }).limit(BATAS_PESAN),
     db
@@ -181,6 +186,7 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
       .in("kategori", ["kirim_instruksi_ditolak", "kirim_instruksi_periksa", "kirim_instruksi_tak_pasti",
         "kirim_nota_ditolak", "kirim_nota_periksa", "kirim_nota_tak_pasti"])
       .is("selesai_pada", null).order("dibuat_pada", { ascending: false }).limit(1),
+    db.rpc("kandidat_bukti_v2", { p_toko_id: tokoId, p_pesanan_id: id }),
   ]);
   const daftarBukti = bukti;
   const { pelanggan: _pelanggan, item, bukti: _bukti, ...sisaPesanan } = pesanan;
@@ -206,6 +212,18 @@ export async function detailPesanan(tokoId: string, id: string): Promise<Pesanan
     }))),
     reservasi: reservasi.error ? [] : (reservasi.data as Reservasi[]),
     revisi: revisi.error ? [] : (revisi.data as RevisiPesanan[]),
+    kandidat_bukti: kandidat.error
+      ? []
+      : await Promise.all(
+          ((kandidat.data ?? []) as { pesan_id: string; foto: string | null; dikirim_pada: string; alasan: string }[]).map(
+            async (k): Promise<KandidatBukti> => ({
+              pesan_id: k.pesan_id,
+              foto_url: await alamatBukti(tokoId, k.pesan_id, k.foto),
+              dikirim_pada: k.dikirim_pada,
+              alasan: k.alasan,
+            }),
+          ),
+        ),
   };
 }
 
@@ -299,6 +317,111 @@ export async function kirimUlangNota(
   await rpcV2("antre_nota_v2", {
     p_toko_id: tokoId, p_pesanan_id: id, p_versi: versi, p_terbit_ulang: terbitUlang, p_kunci: kunci,
   }, "Mengantrekan nota");
+  return detailPesanan(tokoId, id);
+}
+
+export async function kirimUlangInstruksi(
+  tokoId: string, id: string, versi: number, kunci: string,
+): Promise<PesananDetail> {
+  const pesanan = await detailPesanan(tokoId, id);
+  if ((pesanan.versi ?? 1) !== versi) throw new GalatApi("versi_berubah");
+  const bayar = pesanan.pembayaran;
+  if (
+    pesanan.status !== "disetujui" ||
+    !bayar ||
+    bayar.metode !== "di_muka" ||
+    !["belum_ditagih", "menunggu_bayar", "perlu_cek"].includes(bayar.status)
+  ) {
+    throw new GalatApi("status_tidak_sesuai");
+  }
+  const snap = bayar.tujuan_snapshot;
+  const tujuan = {
+    qris_url: typeof snap.qris_url === "string" ? snap.qris_url : null,
+    rekening: typeof snap.rekening === "string" ? snap.rekening : "",
+    nama_penerima: typeof snap.nama_penerima === "string" ? snap.nama_penerima : "",
+  };
+  const { isi, foto } = susunInstruksi(pesanan.kode, bayar.nominal, bayar.durasi_detik, tujuan);
+  await kirimPesan({ pelangganId: pesanan.pelanggan.id, isi, fotoUrl: foto });
+  await rpcV2(
+    "catat_instruksi_v2",
+    {
+      p_toko_id: tokoId,
+      p_pembayaran_id: bayar.id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_berhasil: true,
+      p_terkirim_pada: new Date().toISOString(),
+    },
+    "Mencatat pengiriman instruksi",
+  );
+  return detailPesanan(tokoId, id);
+}
+
+export async function kaitkanBukti(
+  tokoId: string,
+  id: string,
+  masukan: { versi: number; pesan_id: string; keputusan: "kaitkan" | "keluarkan"; alasan: string },
+  kunci: string,
+): Promise<PesananDetail> {
+  await rpcV2(
+    "kaitkan_bukti_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_pesan_id: masukan.pesan_id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_keputusan: masukan.keputusan,
+      p_alasan: masukan.alasan,
+    },
+    "Mengaitkan bukti pembayaran",
+  );
+  return detailPesanan(tokoId, id);
+}
+
+export async function periksaBukti(
+  tokoId: string,
+  id: string,
+  masukan: { versi: number; bukti_id: string; keputusan: "terima" | "tolak"; alasan: string },
+  kunci: string,
+): Promise<PesananDetail> {
+  await rpcV2(
+    "periksa_bukti_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_bukti_id: masukan.bukti_id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_keputusan: masukan.keputusan,
+      p_alasan: masukan.alasan,
+    },
+    "Memeriksa bukti pembayaran",
+  );
+  return detailPesanan(tokoId, id);
+}
+
+export async function putuskanSengketa(
+  tokoId: string,
+  id: string,
+  masukan: { versi: number; keputusan: "buka" | "tutup"; alasan: string },
+  kunci: string,
+): Promise<PesananDetail> {
+  await rpcV2(
+    "sengketa_dana_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_keputusan: masukan.keputusan,
+      p_alasan: masukan.alasan,
+    },
+    "Memproses sengketa dana",
+  );
   return detailPesanan(tokoId, id);
 }
 
