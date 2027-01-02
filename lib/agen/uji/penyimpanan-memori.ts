@@ -213,6 +213,10 @@ export function penyimpananMemori(isi: IsiMemori): Penyimpanan {
       isi.pengetahuan.push(baru);
       return baru;
     },
+    hapusPengetahuan: async (_, id) => {
+      const idx = isi.pengetahuan.findIndex((p) => p.id === id);
+      if (idx >= 0) isi.pengetahuan.splice(idx, 1);
+    },
     catatJejak: async (jejak) => {
       isi.jejak.push(jejak);
     },

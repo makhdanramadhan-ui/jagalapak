@@ -43,9 +43,15 @@ function tanpaDaftarTombol(balasan: string): string {
   return balasan.replace(/(^|[.?!]\s*)tombol\s*:.*$/gim, "$1").trim() || balasan;
 }
 
+export function sesiTerbaru(riwayat: PesanPendamping[]): PesanPendamping[] {
+  const awal = riwayat.findLastIndex((p) => p.dari === "agen" && p.isi === SAPAAN);
+  return awal >= 0 ? riwayat.slice(awal + 1) : riwayat;
+}
+
 export function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string, sapaan = SAPAAN): PesanModel[] {
-  const terakhir = riwayat.at(-1);
-  const sebelumnya = terakhir?.dari === "penjual" && terakhir.isi === pesanBaru ? riwayat.slice(0, -1) : riwayat;
+  const aktif = sesiTerbaru(riwayat);
+  const terakhir = aktif.at(-1);
+  const sebelumnya = terakhir?.dari === "penjual" && terakhir.isi === pesanBaru ? aktif.slice(0, -1) : aktif;
   return [
     ...(sebelumnya.length < BATAS_RIWAYAT ? [{ role: "assistant" as const, content: sapaan }] : []),
     ...sebelumnya.map((p) => ({ role: p.dari === "penjual" ? ("user" as const) : ("assistant" as const), content: p.isi })),
@@ -116,6 +122,7 @@ CARA BICARA
 - Untuk pertanyaan bebas seperti nama dan harga, sertakan contoh jawaban.
 - Jangan memakai istilah teknis seperti preorder, stok minimum, kapasitas, slug, data, atau sistem. Katakan "dibuat setelah dipesan" dan "sanggup berapa pesanan sehari".
 - Kalau penjual bingung, jelaskan dengan cara lain yang lebih sederhana. Jangan mengulang kalimat yang sama.
+- Kalau penjual minta mengulang atau mengubah langkah sebelumnya (misalnya ubah nama, kue, foto, jadwal, bayar, aturan, atau warna), langsung layani permintaan ubah langkah itu dulu sebelum lanjut ke langkah berikutnya.
 
 MENYIMPAN JAWABAN
 - Yang tersimpan hanya yang kamu simpan lewat alat. Menulis "sudah saya catat" tanpa memanggil alat berarti datanya hilang.
@@ -157,9 +164,12 @@ export async function dampingiPenjual(
     penyimpanan.riwayatPendamping(input.tokoId, BATAS_RIWAYAT),
   ]);
   const kemajuan = susunKemajuan({ toko, produk, pengetahuan, adaPesananUji });
-  const terakhir = riwayat.at(-1);
+  const riwayatAktif = sesiTerbaru(riwayat);
+  const terakhir = riwayatAktif.at(-1);
   const obrolan: Ucapan[] =
-    terakhir?.dari === "penjual" && terakhir.isi === input.pesan ? riwayat : [...riwayat, { dari: "penjual", isi: input.pesan }];
+    terakhir?.dari === "penjual" && terakhir.isi === input.pesan
+      ? riwayatAktif
+      : [...riwayatAktif, { dari: "penjual", isi: input.pesan }];
   const { alat, samping } = buatAlatPendamping(
     penyimpanan,
     toko.id,

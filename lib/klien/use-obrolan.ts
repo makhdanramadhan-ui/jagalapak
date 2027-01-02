@@ -24,5 +24,12 @@ export function useObrolan(aktif = true) {
     });
   }
 
-  return { data, error, mutate, terkirim, sibuk, galat, kirimPesan };
+  function ulangSemua() {
+    void jalankan(async () => {
+      await mutate(await kirim<Pendampingan>("DELETE", ALAMAT), { revalidate: false });
+      void segarkan((kunci) => kunci !== ALAMAT);
+    });
+  }
+
+  return { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua };
 }
