@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +13,10 @@ const prog = (nama) => (binPg ? join(binPg, nama) : nama);
 const sementara = mkdtempSync(join(tmpdir(), "kuelola-fase63-"));
 const data = join(sementara, "pg");
 const log = join(sementara, "postgres.log");
-const port = String(47400 + Math.floor(Math.random() * 500));
+const socket = createServer();
+await new Promise((ok, err) => socket.once("error", err).listen(0, "127.0.0.1", ok));
+const port = String(socket.address().port);
+await new Promise((ok) => socket.close(ok));
 const opsi = {
   encoding: "utf8",
   env: { ...process.env, LC_ALL: "C", PGPASSWORD: "uji" },
@@ -34,7 +38,7 @@ try {
   });
   execFileSync(
     prog("pg_ctl"),
-    ["-D", data, "-l", log, "-o", `-p ${port} -h 127.0.0.1 -k "${sementara}"`, "-w", "start"],
+    ["-D", data, "-l", log, "-o", `-p ${port} -h 127.0.0.1${process.platform === "win32" ? "" : ` -k ${sementara}`}`, "-w", "start"],
     { ...opsi, stdio: "ignore" },
   );
 
