@@ -28,7 +28,7 @@ const ATURAN_KLAIM: AturanKlaim[] = [
 const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
   nama: "Tanyakan nama usahanya. Setelah nama tersimpan, lanjut ke langkah 2 (katalog website pembeli): tanyakan warna tampilan website katalog toko (bebas warna apa saja atau kode hex seperti #7c3aed). Tombol: Cokelat; Merah; Ungu; Pink.",
   produk:
-    'Langkah 2 menyiapkan website katalog pembeli: (1) kalau warna tampilan website katalog belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink. (2) Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: harganya untuk satu apa. Tombol: Loyang; Kotak; Toples; Buah. Lalu sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
+    'Langkah 2 menyiapkan website katalog pembeli: (1) kalau warna tampilan website katalog belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink. (2) Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue WAJIB cari tahu satu per satu: (a) harganya untuk satu apa (Tombol: Loyang; Kotak; Toples; Buah), (b) detail ukuran/isinya sesuai satuan lalu WAJIB simpan ke field deskripsi di simpan_produk — kalau kotak/toples/paket tanyakan isinya berapa pcs/potong atau beratnya (misal "Isi 5 pcs per kotak"); kalau loyang tanyakan bentuknya apa (Tombol: Bulat; Kotak; Persegi panjang) lalu ukurannya berapa (diameter cm jika bulat, atau panjang x lebar cm jika kotak); setiap detail isi/ukuran/bentuk/rasa yang disebut penjual WAJIB langsung disimpan ke deskripsi agar agen pembeli selalu tahu, (c) sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
   foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati. Tombol: Lewati dulu; Tambah kue lain.",
   jadwal:
     "Tanyakan empat hal, satu per satu. Pertama, toko buka hari apa saja. Tombol: Setiap hari; Senin-Sabtu; Senin-Jumat. Kedua, buka jam berapa sampai jam berapa, dengan contoh 08.00-17.00. Ketiga, kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Keempat, sehari sanggup membuat berapa pesanan. Panggil simpan_jadwal sekali, setelah keempatnya dijawab.",
@@ -61,7 +61,8 @@ export function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string, sapa
 function tulisProduk(p: Produk): string {
   const cara = p.cara_jual === "siap" ? `siap, stok ${p.stok}` : "dibuat setelah dipesan";
   const detail = p.detail_wajib.join(", ") || "tidak ada";
-  return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)} ${p.satuan ? `per ${p.satuan}` : "(belum disebut per apa)"}, ${cara}, ditanyakan ke pembeli: ${detail}, foto ${p.foto_url ? "ada" : "belum"}`;
+  const deskripsi = p.deskripsi ? p.deskripsi : "(belum ada isi/ukuran/bentuk)";
+  return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)} ${p.satuan ? `per ${p.satuan}` : "(belum disebut per apa)"}, spesifikasi: ${deskripsi}, ${cara}, ditanyakan ke pembeli: ${detail}, foto ${p.foto_url ? "ada" : "belum"}`;
 }
 
 function tulisPembayaran(toko: Toko): string {

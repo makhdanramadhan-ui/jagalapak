@@ -194,3 +194,40 @@ it("menyimpan ongkir fleksibel per meter atau per km", async () => {
     wilayah_antar: "Maksimal 3 km | Tarif: Rp1.000 per 100 m",
   });
 });
+
+it("meminta detail isi saat kue dijual per kotak tanpa deskripsi", async () => {
+  const { panggil } = siapkan({}, ["Kue Black Forest 60rb per kotak"]);
+  const hasil = await panggil("simpan_produk", {
+    nama: "Kue Black Forest",
+    harga: 60_000,
+    satuan: "kotak",
+    cara_jual: "preorder",
+  });
+  expect(hasil).toMatchObject({ kurang: expect.stringContaining("isi per kotak") });
+});
+
+it("meminta bentuk dan ukuran saat kue dijual per loyang tanpa deskripsi", async () => {
+  const { panggil } = siapkan({}, ["Brownies 55rb per loyang"]);
+  const hasil = await panggil("simpan_produk", {
+    nama: "Brownies",
+    harga: 55_000,
+    satuan: "loyang",
+    cara_jual: "siap",
+    stok: 5,
+  });
+  expect(hasil).toMatchObject({ kurang: expect.stringContaining("bentuk dan ukuran loyang") });
+});
+
+it("menyimpan dan menampilkan detail isi produk saat disebut penjual", async () => {
+  const { isi, panggil, samping } = siapkan({}, ["Kue Black Forest 60rb per kotak isi 5 pcs"]);
+  const hasil = await panggil("simpan_produk", {
+    nama: "Kue Black Forest",
+    harga: 60_000,
+    satuan: "kotak",
+    cara_jual: "preorder",
+    deskripsi: "Isi 5 pcs per kotak",
+  });
+  expect(hasil).not.toHaveProperty("kurang");
+  expect(isi.produk[0]?.deskripsi).toBe("Isi 5 pcs per kotak");
+  expect(samping.tersimpan).toContain("Kue Black Forest, Rp60.000 per kotak (Isi 5 pcs per kotak)");
+});
