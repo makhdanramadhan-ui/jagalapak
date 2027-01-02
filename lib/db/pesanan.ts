@@ -338,7 +338,7 @@ export async function kirimUlangInstruksi(
   const tujuan = {
     qris_url: typeof snap.qris_url === "string" ? snap.qris_url : null,
     rekening: typeof snap.rekening === "string" ? snap.rekening : "",
-    nama_penerima: typeof snap.nama_penerima === "string" ? snap.nama_penerima : null,
+    nama_penerima: typeof snap.nama_penerima === "string" ? snap.nama_penerima : "",
   };
   const { isi, foto } = susunInstruksi(pesanan.kode, bayar.nominal, bayar.durasi_detik, tujuan);
   await kirimPesan({ pelangganId: pesanan.pelanggan.id, isi, fotoUrl: foto });
