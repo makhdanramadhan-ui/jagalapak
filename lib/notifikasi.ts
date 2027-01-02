@@ -65,3 +65,43 @@ export async function kabariPenjual(pelangganId: string, kejadian: Kejadian, pes
     console.error("Notifikasi gagal disiapkan");
   }
 }
+
+export function kategoriPreferensi(kategori: string): KategoriNotifikasi {
+  if (/^(bukti|sengketa|refund|kirim_instruksi)/.test(kategori)) return "pembayaran";
+  if (/^(perlu_dibalas|kirim_balasan|percakapan)/.test(kategori)) return "percakapan";
+  return "pesanan";
+}
+
+type PengingatBaris = {
+  id: string;
+  toko_id: string;
+  kategori: string;
+  pesanan_id: string | null;
+  pelanggan_id: string | null;
+  pengingat_ke: number;
+  preferensi_push: Toko["preferensi_push"] | null;
+};
+
+export async function prosesPengingatNotifikasi(): Promise<void> {
+  const daftar = hasilWajib<PengingatBaris[]>(
+    await dbServer().rpc("proses_pengingat_notifikasi_v3", {}),
+    "Memproses pengingat notifikasi",
+  );
+  if (!daftar?.length) return;
+  await Promise.allSettled(
+    daftar.map(async (item) => {
+      const kat = kategoriPreferensi(item.kategori);
+      if (item.preferensi_push?.[kat] === false) return;
+      const alamat = item.pesanan_id
+        ? `/dashboard/pesanan/${item.pesanan_id}`
+        : item.pelanggan_id
+          ? `/dashboard/chat?pelanggan=${item.pelanggan_id}`
+          : "/dashboard/notifikasi";
+      await kirimKeToko(item.toko_id, {
+        judul: "Pengingat Kuelola",
+        teks: `Masih ada ${item.kategori.replaceAll("_", " ")} yang perlu ditindaklanjuti.`,
+        alamat,
+      });
+    }),
+  );
+}

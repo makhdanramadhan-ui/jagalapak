@@ -86,3 +86,6 @@ jobs:
 
       - name: Uji Phase 6.2
         run: node scripts/fase-6.2/uji.mjs
+
+      - name: Uji Phase 6.3
+        run: node scripts/fase-6.3/uji.mjs

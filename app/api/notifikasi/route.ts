@@ -45,7 +45,28 @@ export const GET = untukPenjual(async (toko,request)=>{
     const [waktu,id]=periksa(z.tuple([z.iso.datetime({offset:true}),z.uuid()]),opsi.cursor.split("|"));
     q.or(`dibuat_pada.lt.${waktu},and(dibuat_pada.eq.${waktu},id.lt.${id})`);
   }
-  const baris=hasilWajib(await q,"Membaca notifikasi");
-  const akhir=baris[29];
-  return {item:baris.slice(0,30),cursor_berikutnya:baris.length>30?`${akhir.dibuat_pada}|${akhir.id}`:null};
+  const [barisRes, perluRes, belumRes] = await Promise.all([
+    q,
+    dbServer()
+      .from("notifikasi")
+      .select("id", { count: "exact", head: true })
+      .eq("toko_id", toko.id)
+      .eq("perlu_tindakan", true)
+      .is("selesai_pada", null),
+    dbServer()
+      .from("notifikasi")
+      .select("id", { count: "exact", head: true })
+      .eq("toko_id", toko.id)
+      .is("dibaca_pada", null),
+  ]);
+  const baris = hasilWajib(barisRes, "Membaca notifikasi");
+  const akhir = baris[29];
+  return {
+    item: baris.slice(0, 30),
+    cursor_berikutnya: baris.length > 30 ? `${akhir.dibuat_pada}|${akhir.id}` : null,
+    ringkasan: {
+      perlu_tindakan: perluRes.count ?? 0,
+      belum_dibaca: belumRes.count ?? 0,
+    },
+  };
 });
