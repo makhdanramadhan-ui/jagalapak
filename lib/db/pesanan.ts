@@ -334,7 +334,13 @@ export async function kirimUlangInstruksi(
   ) {
     throw new GalatApi("status_tidak_sesuai");
   }
-  const { isi, foto } = susunInstruksi(pesanan.kode, bayar.nominal, bayar.durasi_detik, bayar.tujuan_snapshot);
+  const snap = bayar.tujuan_snapshot;
+  const tujuan = {
+    qris_url: typeof snap.qris_url === "string" ? snap.qris_url : null,
+    rekening: typeof snap.rekening === "string" ? snap.rekening : "",
+    nama_penerima: typeof snap.nama_penerima === "string" ? snap.nama_penerima : null,
+  };
+  const { isi, foto } = susunInstruksi(pesanan.kode, bayar.nominal, bayar.durasi_detik, tujuan);
   await kirimPesan({ pelangganId: pesanan.pelanggan.id, isi, fotoUrl: foto });
   await rpcV2(
     "catat_instruksi_v2",
