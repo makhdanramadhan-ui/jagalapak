@@ -5,7 +5,7 @@ import { rupiah } from "@/lib/format";
 import { susunKemajuan } from "./kemajuan";
 import type { AturanKlaim } from "./klaim";
 import type { PesanModel } from "./model";
-import { pilihanBawaan } from "./pilihan-bawaan";
+import { pertanyaanTeksBebas, pilihanBawaan } from "./pilihan-bawaan";
 import { jalankanPutaran } from "./putaran";
 import { bacaRekening, metodeBelumLengkap, tulisSatuRekening } from "./rekening";
 
@@ -214,8 +214,11 @@ export async function dampingiPenjual(
   });
 
   if (hasil.status === "selesai") {
-    const pilihan =
-      samping.pilihan.length > 0 ? samping.pilihan : pilihanBawaan(hasil.balasan);
+    const pilihan = pertanyaanTeksBebas(hasil.balasan)
+      ? []
+      : samping.pilihan.length > 0
+        ? samping.pilihan
+        : pilihanBawaan(hasil.balasan);
     return { balasan: tanpaDaftarTombol(hasil.balasan), pilihan, tersimpan: samping.tersimpan };
   }
   return {

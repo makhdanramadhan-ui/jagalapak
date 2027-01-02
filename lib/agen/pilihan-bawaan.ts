@@ -15,6 +15,14 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [/diantar|dikirim|diambil sendiri/, ["Diambil sendiri", "Bisa diantar", "Lewati dulu"]],
 ];
 
+const PERTANYAAN_BEBAS =
+  /\b(nama (usaha|toko|kue|produk)|harganya|berapa harga|stoknya berapa|nomor rekening|nomor (gopay|dana|ovo)|atas nama|alamat|jam berapa)\b/i;
+
+export function pertanyaanTeksBebas(balasan: string): boolean {
+  const pertanyaan = (balasan.toLowerCase().match(/[^.!?\n]+\?/g) ?? []).at(-1);
+  return Boolean(pertanyaan && PERTANYAAN_BEBAS.test(pertanyaan));
+}
+
 export function pilihanBawaan(balasan: string): string[] {
   const teks = balasan.toLowerCase();
   const pertanyaan = (teks.match(/[^.!?\n]+\?/g) ?? []).at(-1);
