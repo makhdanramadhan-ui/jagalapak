@@ -213,11 +213,19 @@ KALENDER
 ${tulisKalender(hariIni, toko.jam_buka)}`;
 }
 
+function aiDibungkam(pelanggan: Pelanggan, sekarang: Date): boolean {
+  if (pelanggan.perlu_dibalas || pelanggan.mode_percakapan === "menunggu_penjual") return true;
+  if (pelanggan.mode_percakapan === "manual" && pelanggan.manual_sampai) {
+    return Date.parse(pelanggan.manual_sampai) > sekarang.getTime();
+  }
+  return false;
+}
+
 export async function layaniPelanggan(
   { penyimpanan, penyedia, sekarang = new Date(), jedaMs = JEDA_CHAT_BERUNTUN_MS }: KebutuhanAgen,
   input: { pelangganId: string; pesan: string },
 ): Promise<HasilAgen> {
-  if ((await penyimpanan.ambilPelanggan(input.pelangganId)).perlu_dibalas) return { balasan: null };
+  if (aiDibungkam(await penyimpanan.ambilPelanggan(input.pelangganId), sekarang)) return { balasan: null };
 
   const pemicu = pesanMasukTerakhir(await penyimpanan.riwayatPelanggan(input.pelangganId, BATAS_RIWAYAT));
   if (pemicu && pemicu.isi !== input.pesan) return { balasan: null };
@@ -227,7 +235,7 @@ export async function layaniPelanggan(
     penyimpanan.ambilPelanggan(input.pelangganId),
     penyimpanan.riwayatPelanggan(input.pelangganId, BATAS_RIWAYAT),
   ]);
-  if (pelanggan.perlu_dibalas || pesanMasukTerakhir(riwayat)?.id !== pemicu?.id) return { balasan: null };
+  if (aiDibungkam(pelanggan, sekarang) || pesanMasukTerakhir(riwayat)?.id !== pemicu?.id) return { balasan: null };
 
   const sejamLalu = new Date(sekarang.getTime() - SATU_JAM_MS).toISOString();
   if ((await penyimpanan.hitungPesanMasuk(pelanggan.id, sejamLalu)) > BATAS_CHAT_PER_JAM) {
