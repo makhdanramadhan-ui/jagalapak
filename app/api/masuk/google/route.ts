@@ -12,6 +12,7 @@ export async function GET(request: Request) {
     console.error("Login Google gagal", error.code);
     return NextResponse.redirect(`${origin}/masuk?gagal=google`);
   }
-  const { nama } = await ambilTokoSaya();
-  return NextResponse.redirect(origin + (nama === null ? "/mulai" : tujuanSah(searchParams.get("lanjut"))));
+  await ambilTokoSaya();
+  const tujuan = searchParams.get("lanjut");
+  return NextResponse.redirect(origin + (tujuan ? tujuanSah(tujuan) : "/"));
 }

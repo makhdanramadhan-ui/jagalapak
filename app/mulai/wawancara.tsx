@@ -1,6 +1,7 @@
 "use client";
 
-import { Bot, LayoutDashboard, RotateCcw, Store } from "lucide-react";
+import { ArrowLeft, Bot, LayoutDashboard, RotateCcw, Store } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { Gelembung, SedangMengetik } from "@/components/chat/gelembung";
@@ -150,6 +151,14 @@ export function Wawancara() {
         <div className="mx-auto max-w-2xl">
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
             <div className="flex items-center gap-2.5">
+              <Link
+                href="/"
+                aria-label="Kembali ke halaman utama"
+                className="inline-flex min-h-9 items-center gap-1 rounded-full border border-garis bg-kertas px-2.5 text-xs font-semibold text-tinta transition-colors hover:border-beri hover:text-beri"
+              >
+                <ArrowLeft aria-hidden className="size-3.5" />
+                <span className="max-sm:hidden">Beranda</span>
+              </Link>
               <Merek />
               <span className="rounded-full bg-lembut px-2.5 py-0.5 text-xs font-semibold text-beri">AI Builder</span>
             </div>

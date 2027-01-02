@@ -21,7 +21,7 @@ export async function googleAktif(): Promise<boolean> {
   }
 }
 
-const TUJUAN_SAH = /^\/(mulai|dashboard)(\/[\w-]+)*$/;
+const TUJUAN_SAH = /^(\/|\/(mulai|dashboard)(\/[\w-]+)*)$/;
 
 export function tujuanSah(tujuan: unknown): string {
   return typeof tujuan === "string" && TUJUAN_SAH.test(tujuan) ? tujuan : "/dashboard";
