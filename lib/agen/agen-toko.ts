@@ -5,6 +5,7 @@ import { rupiah, tulisJam } from "@/lib/format";
 import { tulisHarga } from "@/lib/satuan";
 import { tutupMingguan } from "./hari-buka";
 import { jamWib } from "./jam";
+import { bacaAturanTarif, bacaTarifOngkir, ringkasWilayah } from "./ongkir";
 import type { AturanKlaim } from "./klaim";
 import type { Penyedia, PesanModel } from "./model";
 import type { Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
@@ -109,9 +110,18 @@ function tulisCaraBayar(toko: Toko): string {
 
 function tulisPengantaran({ ongkir, wilayah_antar }: Toko): string {
   if (ongkir === null) return "Toko tidak mengantar. Semua pesanan diambil sendiri di toko, jadi cara_terima selalu ambil. Jangan menawarkan antar.";
+  const daftarTarif = bacaTarifOngkir(wilayah_antar);
+  const aturanTarif = bacaAturanTarif(wilayah_antar);
+  const jangkauan = ringkasWilayah(wilayah_antar) || "tidak dibatasi";
+  const barisOngkir =
+    daftarTarif.length >= 2
+      ? `- Ongkir bertingkat: ${daftarTarif.map((t) => `${t.label} = ${t.harga === 0 ? "gratis" : rupiah(t.harga)}`).join("; ")}. Tanyakan jarak/zona pelanggan, lalu wajib isi ongkir_pilihan di simpan_draf sesuai tarif yang cocok.`
+      : aturanTarif
+        ? `- Aturan ongkir: ${aturanTarif}. Tanyakan jarak pelanggan, lalu isi ongkir_pilihan di simpan_draf sesuai hitungan aturan itu (atau 0 jika jarak belum pasti dan sampaikan owner yang memastikan).`
+        : `- Ongkir: ${ongkir === 0 ? "gratis" : rupiah(ongkir)}. Server menambahkannya ke total.`;
   return `Pelanggan memilih sendiri: diambil di toko atau diantar. Tanyakan pilihannya. Kalau diantar, minta alamat lengkap.
-- Ongkir: ${ongkir === 0 ? "gratis" : rupiah(ongkir)}. Server menambahkannya ke total.
-- Jangkauan: ${wilayah_antar || "tidak dibatasi"}. Kalau alamatnya jelas di luar jangkauan, tawarkan ambil sendiri. Kalau ragu, bilang owner yang memastikan. Jangan mengarang jarak.`;
+${barisOngkir}
+- Jangkauan: ${jangkauan}. Kalau alamatnya jelas di luar jangkauan, tawarkan ambil sendiri. Kalau ragu, bilang owner yang memastikan. Jangan mengarang jarak.`;
 }
 
 export function tulisTerima({ tanggal_ambil, jam_ambil, cara_terima, alamat_antar, ongkir }: WaktuDanCaraTerima): string {
