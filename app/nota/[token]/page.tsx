@@ -60,6 +60,23 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
           <p className="flex items-baseline justify-between py-5 text-lg font-semibold">
             Total <span className="text-3xl font-bold text-toko tabular-nums">{rupiah(nota.total)}</span>
           </p>
+          {nota.refund && nota.refund.length > 0 && (
+            <div className="mb-5 space-y-2 rounded-2xl border border-garis-tegas p-4 text-sm">
+              <p className="font-semibold">Status pengembalian dana</p>
+              {nota.refund.map((r) => (
+                <p key={r.id} className="flex justify-between gap-2">
+                  <span>
+                    {r.status === "tercatat"
+                      ? "Sudah ditransfer"
+                      : r.status === "dibatalkan"
+                        ? "Dibatalkan"
+                        : "Menunggu transfer"}
+                  </span>
+                  <span className="font-semibold tabular-nums">{rupiah(r.nominal)}</span>
+                </p>
+              ))}
+            </div>
+          )}
           <div className="rounded-2xl bg-toko-muda px-5 py-4 text-center">
             <p className="text-redup">{nota.cara_terima === "antar" ? "Diantar" : "Diambil"}</p>
             <p className="font-serif text-xl">{waktuTerima(nota)}</p>

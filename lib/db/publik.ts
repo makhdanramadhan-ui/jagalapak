@@ -1,5 +1,5 @@
 import "server-only";
-import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, ProdukPublik, Toko } from "@/lib/tipe";
+import type { Katalog, Pelanggan, Pesan, PesananItem, Pesanan, ProdukPublik, Refund, Toko } from "@/lib/tipe";
 import { jadwalDariTeks } from "@/lib/agen/jadwal";
 import { stokTersedia, type StokDitahan } from "@/lib/agen/stok";
 import { ambilTokoSaya } from ".";
@@ -129,16 +129,31 @@ export async function simpanPesanMasuk(
   return { id: data.id, waktu: data.waktu_kanal ?? data.diterima_pada };
 }
 
-export type Nota = Pesanan & { item: PesananItem[]; toko: Pick<Toko, "nama" | "slug" | "alamat" | "jam_buka" | "warna"> };
+export type Nota = Pesanan & {
+  item: PesananItem[];
+  toko: Pick<Toko, "nama" | "slug" | "alamat" | "jam_buka" | "warna">;
+  refund?: Pick<Refund, "id" | "nominal" | "alasan" | "status" | "transfer_pada">[];
+};
 
 export async function bacaNota(token: string): Promise<Nota | null> {
   if (!hasilWajib<boolean>(await dbServer().rpc("nota_sah_v2", { p_token: token }), "Memeriksa nota")) return null;
-  const { data, error } = await dbServer()
+  const db = dbServer();
+  const { data, error } = await db
     .from("pesanan")
     .select("*, item:pesanan_item!pesanan_item_pesanan_id_fkey(*), toko!inner(nama, slug, alamat, jam_buka, warna)")
     .eq("token_nota", token)
     .eq("status", "selesai")
     .maybeSingle<Nota>();
   if (error) throw new Error(`Membaca nota: ${error.message}`);
-  return data;
+  if (!data) return null;
+  const refund = await db
+    .from("refund")
+    .select("id, nominal, alasan, status, transfer_pada")
+    .eq("toko_id", data.toko_id)
+    .eq("pesanan_id", data.id)
+    .order("dibuat_pada");
+  return {
+    ...data,
+    refund: refund.error ? [] : (refund.data as Pick<Refund, "id" | "nominal" | "alasan" | "status" | "transfer_pada">[]),
+  };
 }

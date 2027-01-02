@@ -32,15 +32,16 @@ export async function api<T>(alamat: string, opsi?: RequestInit): Promise<T> {
 export function kirim<T>(
   metode: "POST" | "PATCH" | "PUT" | "DELETE",
   alamat: string,
-  isi?: object,
+  isi?: object | FormData,
   kunci?: string,
 ): Promise<T> {
   const headers: Record<string, string> = { "Idempotency-Key": kunci ?? crypto.randomUUID() };
-  if (isi) headers["Content-Type"] = "application/json";
+  const adalahForm = typeof FormData !== "undefined" && isi instanceof FormData;
+  if (isi && !adalahForm) headers["Content-Type"] = "application/json";
   return api<T>(alamat, {
     method: metode,
     headers,
-    body: isi ? JSON.stringify(isi) : undefined,
+    body: !isi ? undefined : adalahForm ? isi : JSON.stringify(isi),
   });
 }
 

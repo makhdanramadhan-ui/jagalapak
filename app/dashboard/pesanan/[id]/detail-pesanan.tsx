@@ -445,6 +445,142 @@ function PemeriksaanPembayaran({
   );
 }
 
+function RefundPenjual({
+  pesanan,
+  onBerubah,
+}: {
+  pesanan: PesananDetail;
+  onBerubah: (isi: PesananDetail) => Promise<unknown>;
+}) {
+  const [nominal, setNominal] = useState("");
+  const [dana, setDana] = useState(
+    String(
+      pesanan.pembayaran?.dana_diterima ??
+        (pesanan.pembayaran?.status === "lunas" ? pesanan.pembayaran.nominal : 0),
+    ),
+  );
+  const [alasanAjukan, setAlasanAjukan] = useState("");
+  const [transferPada, setTransferPada] = useState(() => new Date().toISOString().slice(0, 16));
+  const [foto, setFoto] = useState<File | null>(null);
+  const [alasanBatal, setAlasanBatal] = useState("");
+  const { sibuk, galat, jalankan } = useAksi();
+
+  const daftar = pesanan.refund ?? [];
+  const bisaAjukan = (pesanan.status === "selesai" || pesanan.status === "dibatalkan") && Boolean(pesanan.pembayaran);
+  if (!bisaAjukan && daftar.length === 0) return null;
+
+  return (
+    <div className="mt-4 space-y-4">
+      <PesanGalat>{galat}</PesanGalat>
+      {daftar.map((r) => (
+        <div key={r.id} className="space-y-3 rounded-2xl border border-garis-tegas p-4">
+          <div className="flex items-baseline justify-between gap-2">
+            <p className="font-semibold tabular-nums">Refund {rupiah(r.nominal)}</p>
+            <span className="text-sm text-redup">
+              {r.status === "menunggu_bukti"
+                ? "Menunggu bukti transfer"
+                : r.status === "tercatat"
+                  ? "Sudah ditransfer"
+                  : "Dibatalkan"}
+            </span>
+          </div>
+          <p className="text-sm text-redup">Alasan: {r.alasan}</p>
+          {r.transfer_pada && <p className="text-sm text-redup">Ditransfer {waktuRingkas(r.transfer_pada)}</p>}
+          {r.foto_url && (
+            <a href={r.foto_url} target="_blank" rel="noreferrer" className="inline-block text-sm font-semibold underline">
+              Buka bukti transfer refund
+            </a>
+          )}
+          {r.status === "menunggu_bukti" && (
+            <div className="space-y-3 border-t border-garis pt-3">
+              <Isian
+                label="Waktu transfer"
+                type="datetime-local"
+                value={transferPada}
+                onChange={(e) => setTransferPada(e.target.value)}
+              />
+              <label className="block space-y-1 text-sm">
+                <span className="font-semibold">Foto bukti transfer</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => setFoto(e.target.files?.[0] ?? null)}
+                  className="block w-full text-sm"
+                />
+              </label>
+              <Tombol
+                ragam="terima"
+                disabled={sibuk || !foto || !transferPada}
+                className="w-full"
+                onClick={() =>
+                  void jalankan(async () => {
+                    if (!foto) return;
+                    const form = new FormData();
+                    form.set("versi", String(pesanan.versi ?? 1));
+                    form.set("transfer_pada", new Date(transferPada).toISOString());
+                    form.set("foto", foto);
+                    await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/refund/${r.id}/bukti`, form));
+                  })
+                }
+              >
+                Catat bukti transfer refund
+              </Tombol>
+              <Isian label="Alasan batal refund" maxLength={300} value={alasanBatal} onChange={(e) => setAlasanBatal(e.target.value)} />
+              <Tombol
+                ragam="garis"
+                disabled={sibuk || !alasanBatal.trim()}
+                className="w-full"
+                onClick={() =>
+                  void jalankan(async () => {
+                    await onBerubah(
+                      await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/refund/${r.id}/batal`, {
+                        versi: pesanan.versi ?? 1,
+                        alasan: alasanBatal,
+                      }),
+                    );
+                  })
+                }
+              >
+                Batalkan kewajiban refund
+              </Tombol>
+            </div>
+          )}
+        </div>
+      ))}
+
+      {bisaAjukan && (
+        <div className="space-y-3 rounded-2xl border border-garis-tegas p-4">
+          <p className="font-semibold">Ajukan pengembalian dana</p>
+          <div className="grid grid-cols-2 gap-3">
+            <Isian label="Dana diterima" type="number" min={1} value={dana} onChange={(e) => setDana(e.target.value)} />
+            <Isian label="Nominal refund" type="number" min={1} value={nominal} onChange={(e) => setNominal(e.target.value)} />
+          </div>
+          <Isian label="Alasan refund" maxLength={300} value={alasanAjukan} onChange={(e) => setAlasanAjukan(e.target.value)} />
+          <Tombol
+            ragam="garis"
+            disabled={sibuk || !(Number(nominal) > 0) || !(Number(dana) > 0) || !alasanAjukan.trim()}
+            className="w-full"
+            onClick={() =>
+              void jalankan(async () => {
+                await onBerubah(
+                  await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/refund`, {
+                    versi: pesanan.versi ?? 1,
+                    nominal: Number(nominal),
+                    dana_diterima: Number(dana),
+                    alasan: alasanAjukan,
+                  }),
+                );
+              })
+            }
+          >
+            Buat kewajiban refund
+          </Tombol>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DetailPesanan({ id }: { id: string }) {
   const { data, error, mutate } = useSWR(`/api/pesanan/${id}`, api<PesananDetail>, { refreshInterval: JEDA_PERIKSA_MS });
   const toko = useSWR("/api/toko-saya", api<Toko>);
@@ -510,6 +646,7 @@ export function DetailPesanan({ id }: { id: string }) {
           <Keputusan pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
           <PemeriksaanPembayaran pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
           <PembatalanPenjual pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
+          <RefundPenjual pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
         </section>
 
         <section className="rounded-3xl bg-putih p-6">
