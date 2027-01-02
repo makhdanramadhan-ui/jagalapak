@@ -251,7 +251,7 @@ export function Wawancara() {
                 ))}
             </div>
           )}
-          {data && <KolomTulis label="Tulis jawaban" sibuk={sibuk} onKirim={kirimPesan} />}
+          {data && <KolomTulis label="Tulis Jawaban Sendiri" sibuk={sibuk} onKirim={kirimPesan} />}
         </div>
       </div>
     </div>
