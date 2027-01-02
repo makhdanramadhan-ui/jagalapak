@@ -14,7 +14,7 @@ import { tanggalPanjang, tulisJam } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
 import { usePesananLangsung } from "@/lib/klien/use-pesanan-langsung";
-import type { PesananTerjadwal, TanggalTutup, Toko } from "@/lib/tipe";
+import type { PesananTerdampak, PesananTerjadwal, TanggalTutup, TanggalTutupTersimpan, Toko } from "@/lib/tipe";
 
 const NAMA_KOLOM = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 const JEDA_PERIKSA_MS = 60_000;
@@ -118,6 +118,7 @@ export default function HalamanJadwal() {
   const [bulan, setBulan] = useState(hariIni.slice(0, 7));
   const { sibuk, galat, jalankan } = useAksi();
   const [cara, setCara] = useState<SaringanTerima>("semua");
+  const [terdampakSimpan, setTerdampakSimpan] = useState<PesananTerdampak[]>([]);
   const hari = hariDalamBulan(bulan);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const tutup = useSWR("/api/tanggal-tutup", api<TanggalTutup[]>);
@@ -268,10 +269,12 @@ export default function HalamanJadwal() {
                       void jalankan(async () => {
                         if (dipilihLiburKhusus) {
                           await kirim("DELETE", `/api/tanggal-tutup?tanggal=${dipilih}`);
+                          setTerdampakSimpan([]);
                         } else {
-                          await kirim("POST", "/api/tanggal-tutup", { tanggal: dipilih });
+                          const hasil = await kirim<TanggalTutupTersimpan>("POST", "/api/tanggal-tutup", { tanggal: dipilih });
+                          setTerdampakSimpan(hasil.pesanan_terdampak ?? []);
                         }
-                        await tutup.mutate();
+                        await Promise.all([tutup.mutate(), mutate()]);
                       })
                     }
                   >
@@ -282,6 +285,22 @@ export default function HalamanJadwal() {
               {galat && (
                 <div className="mt-3">
                   <PesanGalat>{galat}</PesanGalat>
+                </div>
+              )}
+              {dipilihLiburKhusus && terdampakSimpan.length > 0 && (
+                <div role="status" className="mt-3 rounded-2xl bg-mentega px-4 py-3 text-sm">
+                  <p className="font-semibold text-tinta">
+                    {terdampakSimpan.length} pesanan tetap aktif pada tanggal ini (tidak dibatalkan otomatis):
+                  </p>
+                  <ul className="mt-1.5 flex flex-wrap gap-2">
+                    {terdampakSimpan.map((p) => (
+                      <li key={p.id}>
+                        <Link href={p.tautan} className="font-semibold text-beri underline">
+                          {p.kode}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </div>

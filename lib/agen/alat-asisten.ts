@@ -199,9 +199,21 @@ export function buatAlatAsisten(kantor: Kantor, ucapan: string): { alat: Alat[];
         await (libur ? kantor.tutupTanggal(tanggal) : kantor.bukaTanggal(tanggal));
         samping.tersimpan.push(`${namaTanggal(tanggal)} ${libur ? "libur" : "buka"}`);
         const terdampak = (await kantor.pesanan()).filter(
-          (p) => libur && p.tanggal_ambil === tanggal && ["menunggu", "disetujui"].includes(p.status),
+          (p) =>
+            libur &&
+            p.tanggal_ambil === tanggal &&
+            ["menunggu", "disetujui", "diproses", "siap_diambil", "siap_dikirim"].includes(p.status),
         );
-        return { berhasil: true, pesanan_di_tanggal_itu: terdampak.map((p) => p.kode) };
+        return {
+          berhasil: true,
+          pesanan_di_tanggal_itu: terdampak.map((p) => p.kode),
+          pesanan_terdampak: terdampak.map((p) => ({
+            id: p.id,
+            kode: p.kode,
+            status: p.status,
+            tautan: `/dashboard/pesanan/${p.id}`,
+          })),
+        };
       },
     }),
     buatAlat({
