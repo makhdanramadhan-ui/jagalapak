@@ -18,14 +18,56 @@ import { useObrolan } from "@/lib/klien/use-obrolan";
 import type { Kemajuan, KunciLangkah, Toko } from "@/lib/tipe";
 import { PanelLangkah } from "./panel-langkah";
 
-const LABEL_LANGKAH: Record<KunciLangkah, { pendek: string; judul: string; ulang: string; opsional?: boolean }> = {
-  nama: { pendek: "Nama", judul: "Nama toko", ulang: "Saya mau ubah nama toko" },
-  produk: { pendek: "Kue", judul: "Daftar kue", ulang: "Saya mau ubah atau tambah daftar kue" },
-  foto: { pendek: "Foto", judul: "Foto kue", ulang: "Saya mau ubah atau tambah foto kue", opsional: true },
-  jadwal: { pendek: "Jadwal", judul: "Jadwal & kapasitas", ulang: "Saya mau ubah jadwal dan kapasitas toko" },
-  bayar: { pendek: "Bayar", judul: "Pembayaran", ulang: "Saya mau ubah cara pembayaran", opsional: true },
-  aturan: { pendek: "Aturan", judul: "Aturan toko", ulang: "Saya mau ubah aturan dan pengantaran toko", opsional: true },
-  coba: { pendek: "Coba", judul: "Coba jadi pembeli", ulang: "Saya mau ubah warna toko atau atur bot Telegram", opsional: true },
+const LABEL_LANGKAH: Record<
+  KunciLangkah,
+  { pendek: string; judul: string; petunjuk: string; pilihan: string[]; opsional?: boolean }
+> = {
+  nama: {
+    pendek: "Nama",
+    judul: "Nama toko",
+    petunjuk: 'Tulis nama toko baru yang Kakak mau, misalnya "Kue Bunda".',
+    pilihan: [],
+  },
+  produk: {
+    pendek: "Kue",
+    judul: "Daftar kue",
+    petunjuk: 'Tulis kue yang mau ditambah atau diubah harganya, misalnya "Brownies 55rb".',
+    pilihan: [],
+  },
+  foto: {
+    pendek: "Foto",
+    judul: "Foto kue",
+    petunjuk: "Tambahkan foto kue lewat tombol kamera di bawah, atau lewati dulu.",
+    pilihan: ["Lewati dulu", "Tambah kue lain"],
+    opsional: true,
+  },
+  jadwal: {
+    pendek: "Jadwal",
+    judul: "Jadwal & kapasitas",
+    petunjuk: "Tulis perubahan hari buka, jam buka, minimal pesan, atau batas pesanan per hari.",
+    pilihan: ["Setiap hari", "Senin-Sabtu", "Senin-Jumat"],
+  },
+  bayar: {
+    pendek: "Bayar",
+    judul: "Pembayaran",
+    petunjuk: "Pilih bayar di muka (QRIS/transfer) atau bayar saat diambil, atau tambah rekening.",
+    pilihan: ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"],
+    opsional: true,
+  },
+  aturan: {
+    pendek: "Aturan",
+    judul: "Aturan toko",
+    petunjuk: "Atur ulang pengantaran (radius & ongkir) atau aturan pembatalan toko.",
+    pilihan: ["Diambil sendiri", "Bisa diantar", "Lewati dulu"],
+    opsional: true,
+  },
+  coba: {
+    pendek: "Coba",
+    judul: "Coba jadi pembeli",
+    petunjuk: "Pilih warna toko bebas (nama warna atau kode hex seperti #7c3aed) atau coba chat pembeli.",
+    pilihan: ["Cokelat", "Merah", "Ungu", "Pink"],
+    opsional: true,
+  },
 };
 
 function Langkah({
@@ -135,7 +177,7 @@ function KartuBuilder() {
 }
 
 export function Wawancara() {
-  const { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua, mundurKe } = useObrolan();
+  const { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua } = useObrolan();
   const [konfirmasiUlang, setKonfirmasiUlang] = useState(false);
   const [fokusLangkah, setFokusLangkah] = useState<KunciLangkah | null>(null);
   const toko = useSWR("/api/toko-saya", api<Toko>);
@@ -148,8 +190,13 @@ export function Wawancara() {
   const ucapan = data?.pesan.filter((p) => p.dari === "penjual").map((p) => p.isi) ?? [];
   const menungguQris =
     toko.data?.cara_bayar === "di_muka" && !sudahBuka && metodeBelumLengkap(ucapan, toko.data).includes("QRIS");
-  const membahasFoto = langkah === "foto" && /foto/i.test(terakhir?.isi ?? "");
-  const pilihan = sibuk || langkah === null ? [] : (terakhir?.pilihan ?? []);
+  const membahasFoto = langkah === "foto" && (fokusLangkah === "foto" || /foto/i.test(terakhir?.isi ?? ""));
+  const pilihan =
+    sibuk || langkah === null
+      ? []
+      : fokusLangkah
+        ? LABEL_LANGKAH[fokusLangkah].pilihan
+        : (terakhir?.pilihan ?? []);
 
   const menu = sudahBuka
     ? { alamat: "/dashboard", teks: "Ke dashboard" }
@@ -220,10 +267,7 @@ export function Wawancara() {
               kemajuan={data.kemajuan}
               fokus={fokusLangkah}
               sibuk={sibuk}
-              onPilih={(kunci) => {
-                setFokusLangkah(kunci === data.kemajuan.berikutnya ? null : kunci);
-                mundurKe(kunci);
-              }}
+              onPilih={(kunci) => setFokusLangkah(kunci === data.kemajuan.berikutnya ? null : kunci)}
             />
           )}
         </div>
@@ -245,6 +289,21 @@ export function Wawancara() {
 
       <div className="bg-putih px-4 py-3">
         <div className="mx-auto max-w-2xl space-y-3">
+          {fokusLangkah && !sudahBuka && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-garis bg-kertas px-3.5 py-2.5 text-sm">
+              <div className="min-w-0">
+                <p className="font-semibold text-beri">Ubah {LABEL_LANGKAH[fokusLangkah].judul}</p>
+                <p className="text-xs text-redup">{LABEL_LANGKAH[fokusLangkah].petunjuk}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFokusLangkah(null)}
+                className="shrink-0 rounded-full border border-garis-tegas bg-putih px-3 py-1 text-xs font-semibold text-tinta hover:border-beri hover:text-beri"
+              >
+                Kembali ke langkah terkini
+              </button>
+            </div>
+          )}
           <PesanGalat>{galat}</PesanGalat>
           {kemajuanAktif && !sibuk && !sudahBuka && (
             <PanelLangkah
