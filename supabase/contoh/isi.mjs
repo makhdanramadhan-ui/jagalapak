@@ -25,10 +25,10 @@ const TOKO = [
       kapasitas_harian: 5,
     },
     kue: [
-      ["Brownies Panggang", 55000, "siap", 24, "Cokelat pekat, pinggirnya renyah. Isi 12 potong.", [], "brownies"],
-      ["Bolu Marmer Pandan", 65000, "siap", 10, "Bolu lembut dengan pandan dan cokelat, satu loyang.", [], "bolu-marmer"],
-      ["Kue Ulang Tahun Cokelat", 185000, "preorder", 0, "Diameter 20 cm, untuk 10 orang.", ["tulisan di kue"], "kue-ulang-tahun"],
-      ["Cupcake Ceri", 90000, "preorder", 0, "Satu kotak isi 6.", ["warna krim"], "cupcake-ceri"],
+      ["Brownies Panggang", 55000, "kotak", "siap", 24, "Cokelat pekat, pinggirnya renyah. Isi 12 potong.", [], "brownies"],
+      ["Bolu Marmer Pandan", 65000, "loyang", "siap", 10, "Bolu lembut dengan pandan dan cokelat, satu loyang.", [], "bolu-marmer"],
+      ["Kue Ulang Tahun Cokelat", 185000, "kue", "preorder", 0, "Diameter 20 cm, untuk 10 orang.", ["tulisan di kue"], "kue-ulang-tahun"],
+      ["Cupcake Ceri", 90000, "kotak", "preorder", 0, "Satu kotak isi 6.", ["warna krim"], "cupcake-ceri"],
     ],
     aturan: [
       ["DP", "DP 50% setelah pesanan diterima, sisanya saat kue diambil."],
@@ -51,9 +51,9 @@ const TOKO = [
       kapasitas_harian: 8,
     },
     kue: [
-      ["Klepon", 30000, "siap", 20, "Isi gula merah cair, satu kotak 15 butir.", [], "klepon"],
-      ["Red Velvet Potong", 32000, "siap", 12, "Dengan krim keju dan stroberi.", [], "red-velvet"],
-      ["Cupcake Rasberi", 120000, "preorder", 0, "Satu kotak isi 6.", ["warna krim"], "cupcake-rasberi"],
+      ["Klepon", 30000, "kotak", "siap", 20, "Isi gula merah cair, satu kotak 15 butir.", [], "klepon"],
+      ["Red Velvet Potong", 32000, "potong", "siap", 12, "Dengan krim keju dan stroberi.", [], "red-velvet"],
+      ["Cupcake Rasberi", 120000, "kotak", "preorder", 0, "Satu kotak isi 6.", ["warna krim"], "cupcake-rasberi"],
     ],
     aturan: [
       ["Pembayaran", "Dibayar lunas saat kue diambil."],
@@ -75,8 +75,8 @@ for (const { email, sandi: kataSandi, profil, kue, aturan } of TOKO) {
   }
   const { user } = wajib(await db.auth.admin.createUser({ email, password: kataSandi, email_confirm: true }));
   const { id: tokoId } = wajib(await db.from("toko").update(profil).eq("pemilik_id", user.id).select("id").single());
-  for (const [nama, harga, cara_jual, stok, deskripsi, detail_wajib, foto] of kue) {
-    const isi = { toko_id: tokoId, nama, harga, cara_jual, stok, deskripsi, detail_wajib };
+  for (const [nama, harga, satuan, cara_jual, stok, deskripsi, detail_wajib, foto] of kue) {
+    const isi = { toko_id: tokoId, nama, harga, satuan, cara_jual, stok, deskripsi, detail_wajib };
     const { id } = wajib(await db.from("produk").insert(isi).select("id").single());
     const jalur = `${tokoId}/${id}/${foto}.jpg`;
     wajib(

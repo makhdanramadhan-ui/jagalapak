@@ -24,6 +24,6 @@ export const POST = untukPenjual(async (toko, request) => {
   try {
     return await kirimKePendamping({ tokoId: toko.id, pesan, kantor: kantorToko(toko.id) });
   } catch (galat) {
-    throw galat instanceof TerlaluSering ? new GalatApi("terlalu_sering") : galat;
+    throw galat instanceof TerlaluSering ? new GalatApi("kuota_habis") : galat;
   }
 });

@@ -53,7 +53,7 @@ async function unggahBukti(folder: string, { isi, ekstensi, mime }: Gambar): Pro
 }
 
 async function tandaiPerluDibalas(pelangganId: string): Promise<void> {
-  const { error } = await dbServer().from("pelanggan").update({ perlu_dibalas: true }).eq("id", pelangganId);
+  const { error } = await dbServer().rpc("catat_perlu_dibalas_v3", { p_pelanggan_id: pelangganId });
   if (error) throw new Error(`Meneruskan ke penjual: ${error.message}`);
 }
 

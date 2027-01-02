@@ -297,7 +297,7 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
         </div>
         <Isian label="Nama toko" required maxLength={80} value={nama} onChange={(e) => setNama(e.target.value)} />
         <IsianPanjang
-          label="Cerita singkat toko"
+          label="Deskripsi toko"
           maxLength={500}
           value={deskripsi}
           onChange={(e) => setDeskripsi(e.target.value)}
@@ -333,7 +333,7 @@ export function FormulirProfil({ toko, onBerubah }: Props) {
           <div className="px-5 py-6 text-center">
             {toko.logo_url && <LogoToko url={toko.logo_url} className="mx-auto mb-3 size-20" />}
             <p className="font-serif text-3xl text-toko">{nama || "Nama toko Anda"}</p>
-            <p className="mt-1 text-sm text-redup">{deskripsi || "Cerita singkat toko kue Anda"}</p>
+            <p className="mt-1 text-sm text-redup">{deskripsi || "Deskripsi toko kue Anda"}</p>
             <div className="mt-5 rounded-2xl bg-putih p-4 text-left">
               <p className="font-serif text-lg">Contoh kue</p>
               <div className="mt-3 flex items-center justify-between gap-3">

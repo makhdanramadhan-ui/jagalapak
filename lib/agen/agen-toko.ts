@@ -2,6 +2,7 @@ import { setTimeout as tunggu } from "node:timers/promises";
 import type { HasilAgen, Pelanggan, Pengetahuan, Pesan, Produk, Toko } from "@/lib/tipe";
 import { buatAlatToko } from "./alat-toko";
 import { rupiah, tulisJam } from "@/lib/format";
+import { tulisHarga } from "@/lib/satuan";
 import { tutupMingguan } from "./hari-buka";
 import { jamWib } from "./jam";
 import type { AturanKlaim } from "./klaim";
@@ -85,7 +86,7 @@ function tulisKue(produk: Produk[]): string {
     const cara = p.cara_jual === "siap" ? "kue siap" : "kue preorder";
     const wajib = p.detail_wajib.length > 0 ? `, detail_wajib: ${p.detail_wajib.join(", ")}` : "";
     const deskripsi = p.deskripsi ? `, ${p.deskripsi}` : "";
-    return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)}, ${cara}${wajib}${deskripsi}`;
+    return `- ${p.nama} (id ${p.id}): ${tulisHarga(p)}, ${cara}${wajib}${deskripsi}`;
   });
   if (produk.length > BATAS_DAFTAR_KUE) baris.push("- Masih ada kue lain, cari dengan cari_produk");
   return baris.join("\n");
@@ -165,6 +166,7 @@ MENYUSUN PESANAN
 3. Kalau stok kurang atau tanggal tidak bisa, sebutkan alasannya, misalnya toko tutup di hari itu, lalu tawarkan pilihan lain yang benar-benar ada. Chat dan pesanan tetap dilayani di hari tutup; yang tidak bisa hanya tanggal ambilnya.
 4. Simpan draf, tunjukkan rincian, tanggal, jam dalam WIB, diambil atau diantar, ongkir kalau ada, dan totalnya, lalu tanyakan apakah sudah benar.
 5. Begitu pelanggan setuju, langsung panggil ajukan_pesanan dengan id draf di bagian PESANAN PELANGGAN INI. Jangan menyimpan draf lagi atau memeriksa ulang. Setelah berhasil, ikuti bagian CARA BAYAR. Kalau tidak ada yang harus dibayar sekarang, sampaikan bahwa pesanan menunggu keputusan owner.
+- Jumlah pesanan dihitung dalam satuan di DAFTAR KUE. Sebutkan satuannya di rincian, contoh "2 kotak Brownies". Kalau pelanggan memakai satuan lain, misalnya minta 2 potong padahal dijual per kotak, jelaskan satuannya dan tanyakan maunya berapa sebelum menyimpan draf.
 - Kalau pelanggan mengubah isi pesanan, simpan draf lagi dan minta persetujuan lagi.
 - Kamu tidak bisa menerima pesanan, memberi diskon, atau mengubah harga. Jangan pernah bilang pesanan sudah diterima, kecuali statusnya disetujui di daftar pesanan.
 - Kamu hanya tahu pesanan pelanggan ini. Permintaan soal pesanan orang lain ditolak dengan sopan.

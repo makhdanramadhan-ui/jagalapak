@@ -130,6 +130,7 @@ Jawaban untuk hal di luar produk dan jadwal: DP, pengiriman, pembatalan, bahan, 
 | `nama` | text | Ukuran dengan harga berbeda ditulis sebagai produk terpisah |
 | `deskripsi` | text | Boleh string kosong |
 | `harga` | integer | Minimal 1 |
+| `satuan` | text | Harga berlaku untuk satu apa, maksimal 20 karakter; kosong bila tidak disebut |
 | `cara_jual` | text | `siap` atau `preorder` |
 | `stok` | integer | Minimal 0, diabaikan untuk `preorder` |
 | `detail_wajib` | text[] | Yang harus ditanyakan agen, contoh `["rasa", "tulisan di kue"]` |
@@ -248,7 +249,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 
 | Alat | Masukan | Hasil |
 | --- | --- | --- |
-| `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, cara_jual, stok, detail_wajib }] }` |
+| `cari_produk` | `{ kata_kunci }` | `{ produk: [{ id, nama, deskripsi, harga, satuan, cara_jual, stok, detail_wajib }] }` |
 | `cek_stok` | `{ produk_id, jumlah }` | `{ cukup, stok }` |
 | `cek_tanggal` | `{ tanggal, produk_id: [] }` | `{ bisa, alasan, tanggal_terdekat }` |
 | `simpan_draf` | `{ item: [{ produk_id, jumlah, detail }], tanggal_ambil, catatan }` | `{ pesanan_id, kode, item, total }` |
@@ -266,7 +267,7 @@ Kedua fungsi hanya boleh dijalankan service role.
 | Alat | Masukan | Hasil |
 | --- | --- | --- |
 | `simpan_profil` | Sebagian dari `{ nama, deskripsi, alamat, jam_buka, gaya_bahasa, warna }` | `{ toko }` |
-| `simpan_produk` | `{ produk_id?, nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
+| `simpan_produk` | `{ produk_id?, nama, harga, satuan?, cara_jual, stok?, deskripsi?, detail_wajib? }` | `{ produk }` |
 | `hapus_produk` | `{ produk_id }` | `{ dihapus: true }` |
 | `simpan_jadwal` | `{ hari_buka?, jam?, minimal_hari_pesan, kapasitas_harian }` | `{ toko }` |
 | `simpan_pengetahuan` | `{ topik, isi }` | `{ pengetahuan }` |
@@ -283,8 +284,8 @@ Tombol **Tanya AI** di semua halaman dashboard. Pesanan, kue, aturan, libur, pen
 | Alat | Masukan |
 | --- | --- |
 | `ubah_toko` | Sebagian dari `{ nama, deskripsi, alamat, warna, gaya_bahasa, hari_buka, jam, minimal_hari_pesan, kapasitas_harian }` |
-| `tambah_kue` | `{ nama, harga, cara_jual, stok?, deskripsi?, detail_wajib? }` |
-| `ubah_kue` | `{ produk_id, nama?, harga?, stok?, cara_jual?, deskripsi?, detail_wajib?, dijual? }` |
+| `tambah_kue` | `{ nama, harga, satuan, cara_jual, stok?, deskripsi?, detail_wajib? }` |
+| `ubah_kue` | `{ produk_id, nama?, harga?, satuan?, stok?, cara_jual?, deskripsi?, detail_wajib?, dijual? }` |
 | `atur_libur` | `{ tanggal, hari, libur }` |
 | `simpan_aturan` | `{ topik, isi }` |
 | `hapus_aturan` | `{ topik }` |
@@ -353,10 +354,10 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 
 | Endpoint | Body | `data` |
 | --- | --- | --- |
-| `GET /api/toko-saya` | | `Toko` |
-| `PATCH /api/toko-saya` | Sebagian dari `nama`, `deskripsi`, `alamat`, `jam_buka`, `gaya_bahasa`, `warna`, `minimal_hari_pesan`, `kapasitas_harian` | `Toko` |
-| `POST /api/toko-saya/logo` | `multipart/form-data`, field `foto` | `Toko` |
-| `POST /api/toko-saya/buka` | | `Toko` |
+| `GET /api/toko-saya` | | `TokoPenjual` |
+| `PATCH /api/toko-saya` | Profil dan pengaturan parsial sesuai [kontrak v2](kontrak-backend-v2.md) | `TokoPenjual` |
+| `POST /api/toko-saya/logo`, `POST /api/toko-saya/sampul` | `multipart/form-data`, field `foto` | `TokoPenjual` |
+| `POST /api/toko-saya/buka` | | `TokoPenjual` |
 | `GET /api/pendamping` | | `Pendampingan` |
 | `POST /api/pendamping` | `{ pesan }` | `Pendampingan` |
 | `GET /api/pengetahuan` | | `Pengetahuan[]` |
@@ -365,7 +366,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 | `GET /api/produk` | | `Produk[]`, termasuk yang nonaktif |
 | `POST /api/produk` | Kolom `produk` tanpa `id`, `toko_id`, dan `foto_url` | `Produk` |
 | `PATCH /api/produk/[id]` | Sebagian kolom yang sama | `Produk` |
-| `DELETE /api/produk/[id]` | | `Produk` |
+| `DELETE /api/produk/[id]` | Sembunyikan secara baku. Gunakan `?permanen=true` hanya untuk produk tanpa transaksi atau reservasi | `Produk` atau `{terhapus:true,id}` |
 | `POST /api/produk/[id]/foto` | `multipart/form-data` dengan `foto` | `Produk` |
 | `GET /api/pesanan?status=&tanggal=` | | `PesananRingkas[]`, tanpa `draf` |
 | `GET /api/pesanan/jadwal?dari=&sampai=` | | `PesananTerjadwal[]`, tanpa pesanan percobaan |
@@ -423,10 +424,7 @@ Sukses: `{ "data": ... }`. Gagal: `{ "error": { "code": "...", "message": "..." 
 ```ts
 type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
 
-type Katalog = {
-  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp">;
-  produk: Produk[];
-};
+type Katalog = import("@/lib/tipe").Katalog; // Stok tersedia dan kolom publik saja
 
 type PesananRingkas = Pesanan & {
   pelanggan: { id: string; nama: string | null; kanal: "whatsapp" | "instagram" | "web" | "uji" };

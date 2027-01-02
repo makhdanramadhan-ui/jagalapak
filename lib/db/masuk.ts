@@ -15,8 +15,8 @@ export async function googleAktif(): Promise<boolean> {
       signal: AbortSignal.timeout(5000),
     });
     return skemaPengaturan.parse(await respons.json()).external.google;
-  } catch (galat) {
-    console.error("Pengaturan login tidak terbaca", galat);
+  } catch {
+    console.error("Pengaturan login tidak terbaca");
     return false;
   }
 }

@@ -2,11 +2,13 @@ import "server-only";
 import { sendNotification, WebPushError } from "web-push";
 import { hasilWajib } from "@/lib/db/galat";
 import { dbServer } from "@/lib/db/klien";
-import { rupiah } from "@/lib/format";
-import type { Kejadian } from "@/lib/tipe";
+import type { KategoriNotifikasi, Kejadian, Toko } from "@/lib/tipe";
 
-const RINCIAN_PENTING = /^(Waktu transfer|Pengirim|Cek uang di|Perhatikan):/;
-const PANJANG_KUTIPAN = 160;
+const KATEGORI: Record<Kejadian, KategoriNotifikasi> = {
+  pesanan_baru: "pesanan",
+  bukti_masuk: "pembayaran",
+  perlu_dibalas: "percakapan",
+};
 const SUDAH_MATI = [404, 410];
 const LAYANAN_PUSH = /^https:\/\/([\w-]+\.)*(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)\//;
 
@@ -14,14 +16,7 @@ export type Langganan = { endpoint: string; p256dh: string; auth: string };
 
 export const alamatPushSah = (alamat: string): boolean => LAYANAN_PUSH.test(alamat);
 
-export async function simpanLangganan(tokoId: string, langganan: Langganan): Promise<void> {
-  const { error } = await dbServer()
-    .from("langganan_notifikasi")
-    .upsert({ ...langganan, toko_id: tokoId }, { onConflict: "endpoint" });
-  if (error) throw new Error(`Menyimpan langganan notifikasi: ${error.message}`);
-}
-
-export async function hapusLangganan(tokoId: string, endpoint: string): Promise<void> {
+async function hapusLangganan(tokoId: string, endpoint: string): Promise<void> {
   const { error } = await dbServer().from("langganan_notifikasi").delete().match({ toko_id: tokoId, endpoint });
   if (error) throw new Error(`Menghapus langganan notifikasi: ${error.message}`);
 }
@@ -32,7 +27,7 @@ async function kirimKeToko(tokoId: string, isi: { judul: string; teks: string; a
   const subject = process.env.APP_URL;
   if (!publicKey || !privateKey || !subject) throw new Error("Kunci notifikasi belum diisi");
   const perangkat = hasilWajib<Langganan[]>(
-    await dbServer().from("langganan_notifikasi").select("endpoint, p256dh, auth").eq("toko_id", tokoId),
+    await dbServer().from("langganan_notifikasi").select("endpoint, p256dh, auth").eq("toko_id", tokoId).eq("aktif", true),
     "Membaca langganan notifikasi",
   );
   await Promise.all(
@@ -40,61 +35,33 @@ async function kirimKeToko(tokoId: string, isi: { judul: string; teks: string; a
       try {
         await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify(isi), {
           vapidDetails: { subject, publicKey, privateKey },
-          TTL: 24 * 60 * 60,
+          TTL: 60,
           urgency: "high",
           timeout: 10_000,
         });
       } catch (galat) {
         if (galat instanceof WebPushError && SUDAH_MATI.includes(galat.statusCode)) await hapusLangganan(tokoId, endpoint);
-        else console.error("Notifikasi gagal dikirim", galat);
+        else console.error("Notifikasi gagal dikirim", galat instanceof WebPushError ? galat.statusCode : "gangguan");
       }
     }),
   );
 }
 
-type Sumber = {
-  toko_id: string;
-  nama: string | null;
-  pesan: { isi: string }[];
-  pesanan: { id: string; kode: string; total: number; bukti: { temuan: string[]; dibuat_pada: string }[] }[];
-};
-
-function kutip(isi: string): string {
-  return isi.length > PANJANG_KUTIPAN ? `${isi.slice(0, PANJANG_KUTIPAN - 1).trimEnd()}…` : isi;
-}
-
 export async function kabariPenjual(pelangganId: string, kejadian: Kejadian, pesananId?: string): Promise<void> {
+  void pesananId;
   try {
-    const { toko_id, nama, pesan, pesanan } = hasilWajib<Sumber>(
-      await dbServer()
-        .from("pelanggan")
-        .select(
-          "toko_id, nama, pesan!pesan_pelanggan_id_fkey(isi), pesanan(id, kode, total, bukti:bukti_bayar(temuan, dibuat_pada))",
-        )
-        .eq("id", pelangganId)
-        .eq("pesan.arah", "masuk")
-        .order("dibuat_pada", { referencedTable: "pesan", ascending: false })
-        .limit(1, { referencedTable: "pesan" })
-        .maybeSingle<Sumber>(),
-      "Membaca pelanggan",
-    );
-    const dipesan = pesanan.find((p) => p.id === pesananId);
-    if (kejadian === "perlu_dibalas" || !dipesan) {
-      await kirimKeToko(toko_id, {
-        judul: `${nama ?? "Pembeli"} menunggu balasan Anda`,
-        teks: kutip(pesan.at(0)?.isi ?? "Buka chat"),
-        alamat: `/dashboard/chat?pelanggan=${pelangganId}`,
-      });
-      return;
-    }
-    const bukti = dipesan.bukti.toSorted((a, b) => b.dibuat_pada.localeCompare(a.dibuat_pada)).at(0);
-    const rincian = bukti?.temuan.filter((t) => RINCIAN_PENTING.test(t)) ?? [];
-    await kirimKeToko(toko_id, {
-      judul: kejadian === "bukti_masuk" ? "Bukti bayar masuk, cek uangnya" : "Pesanan baru",
-      teks: [`${dipesan.kode}, ${rupiah(dipesan.total)}`, ...(kejadian === "bukti_masuk" ? rincian : [])].join("\n"),
-      alamat: `/dashboard/pesanan/${dipesan.id}`,
+    const { data, error } = await dbServer().from("pelanggan").select("toko_id")
+      .eq("id", pelangganId).neq("kanal", "uji").maybeSingle<{ toko_id: string }>();
+    if (error) throw new Error();
+    if (!data) return;
+    const { data: toko, error: galatToko } = await dbServer().from("toko").select("preferensi_push")
+      .eq("id", data.toko_id).maybeSingle<Pick<Toko, "preferensi_push">>();
+    if (galatToko) throw new Error();
+    if (toko?.preferensi_push?.[KATEGORI[kejadian]] === false) return;
+    await kirimKeToko(data.toko_id, {
+      judul: "Kuelola", teks: "Ada kabar baru di dashboard.", alamat: "/dashboard/notifikasi",
     });
-  } catch (galat) {
-    console.error("Notifikasi gagal disiapkan", galat);
+  } catch {
+    console.error("Notifikasi gagal disiapkan");
   }
 }

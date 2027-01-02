@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { penyimpananSupabase } from "@/lib/agen/penyimpanan-supabase";
 import { kantorToko } from "./kantor";
-import { buatProduk, skemaProdukBaru, ubahProduk } from "./produk";
+import { buatProduk, hapusProduk, skemaProdukBaru, ubahProduk } from "./produk";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./kuota", () => ({ wajibKuota: vi.fn() }));
@@ -17,6 +17,7 @@ beforeEach(() => {
   vi.stubEnv("GEMINI_MODEL", "uji");
   model.mockReturnValue("TOLAK");
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).endsWith("/rpc/stok_ditahan")) return Response.json([]);
     if (String(url).endsWith("/chat/completions")) {
       const data = JSON.parse(init.body as string);
       return Response.json({ choices: [{ message: { content: model(JSON.parse(data.messages[1].content)) } }] });
@@ -63,4 +64,28 @@ it("menyimpan kue bertema mobil dan melewati pemeriksaan untuk stok", async () =
   await expect(buatProduk("t", { ...produk, nama })).resolves.toMatchObject({ nama });
   await expect(ubahProduk("t", "p", { stok: 5 })).resolves.toMatchObject({ stok: 5 });
   expect(model).toHaveBeenCalledTimes(1);
+});
+
+it("menolak hapus kue permanen jika sudah pernah ada transaksi", async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (String(url).includes("/rest/v1/rpc/hapus_produk_permanen")) {
+      return Response.json({ code: "P0001", message: "status_tidak_sesuai" }, { status: 400 });
+    }
+    tulis("unexpected");
+    return Response.json({});
+  });
+  await expect(hapusProduk("t", "p-1")).rejects.toMatchObject({ status: 409, code: "status_tidak_sesuai" });
+  expect(tulis).not.toHaveBeenCalled();
+});
+
+it("menghapus kue permanen jika belum pernah ada pesanan atau reservasi", async () => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (String(url).includes("/rest/v1/rpc/hapus_produk_permanen")) {
+      tulis("RPC");
+      return Response.json({ terhapus: true, id: "p-2" });
+    }
+    return Response.json([]);
+  });
+  await expect(hapusProduk("t", "p-2")).resolves.toEqual({ terhapus: true, id: "p-2" });
+  expect(tulis).toHaveBeenCalledWith("RPC");
 });

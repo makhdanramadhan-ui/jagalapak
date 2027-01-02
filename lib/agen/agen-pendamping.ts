@@ -28,7 +28,7 @@ const ATURAN_KLAIM: AturanKlaim[] = [
 const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
   nama: "Tanyakan nama usahanya.",
   produk:
-    'Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
+    'Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: harganya untuk satu apa. Tombol: Loyang; Kotak; Toples; Buah; Potong. Lalu sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
   foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati. Tombol: Lewati dulu; Tambah kue lain.",
   jadwal:
     "Tanyakan empat hal, satu per satu. Pertama, toko buka hari apa saja. Tombol: Setiap hari; Senin-Sabtu; Senin-Jumat. Kedua, buka jam berapa sampai jam berapa, dengan contoh 08.00-17.00. Ketiga, kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Keempat, sehari sanggup membuat berapa pesanan. Panggil simpan_jadwal sekali, setelah keempatnya dijawab.",
@@ -61,7 +61,7 @@ export function susunRiwayat(riwayat: PesanPendamping[], pesanBaru: string, sapa
 function tulisProduk(p: Produk): string {
   const cara = p.cara_jual === "siap" ? `siap, stok ${p.stok}` : "dibuat setelah dipesan";
   const detail = p.detail_wajib.join(", ") || "tidak ada";
-  return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)}, ${cara}, ditanyakan ke pembeli: ${detail}, foto ${p.foto_url ? "ada" : "belum"}`;
+  return `- ${p.nama} (id ${p.id}): ${rupiah(p.harga)} ${p.satuan ? `per ${p.satuan}` : "(belum disebut per apa)"}, ${cara}, ditanyakan ke pembeli: ${detail}, foto ${p.foto_url ? "ada" : "belum"}`;
 }
 
 function tulisPembayaran(toko: Toko): string {
@@ -129,6 +129,8 @@ MENYIMPAN JAWABAN
 - Langsung simpan begitu informasinya cukup, termasuk koreksi penjual, lalu sebutkan lagi yang disimpan supaya penjual bisa mengoreksi.
 - Pahami tulisan berantakan: 50rb, 50k, dan lima puluh ribu berarti Rp50.000. Istilah uang: goceng = Rp5.000, ceban = Rp10.000, gocap atau goban = Rp50.000, cepek = Rp100.000. Jadi "bolu gocap" berarti bolu seharga Rp50.000. Angka seperti "50" untuk harga kue ditanyakan dulu.
 - Hanya simpan kue, roti, pastri, jajanan dan dessert. Jangan mengarang jenis kue agar barang lain lolos. Jika nama ambigu, tanyakan jenis kuenya dulu.
+- "Sekotak 55rb" atau "55rb per kotak" berarti satuan kotak. Kalau satuannya belum disebut, jangan menebak: simpan kuenya dulu, lalu tanyakan.
+- Kalau penjual mengoreksi harga, nama, atau stok, panggil simpan_produk dengan produk_id dan nilai barunya sebelum membalas, walaupun masih ada pertanyaan lain yang belum dijawab.
 - Kalau ada beberapa kue dalam satu pesan, simpan semuanya.
 - Jangan mengarang harga, stok, jadwal, bahan, atau aturan. Kalau belum disebut, tanyakan. simpan_jadwal hanya dipanggil setelah penjual menjawab pertanyaan jadwal.
 - Setelah satu kue lengkap, tanyakan apakah ada kue lain sebelum pindah langkah, dengan tombol.

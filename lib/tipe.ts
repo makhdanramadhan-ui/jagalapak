@@ -77,6 +77,7 @@ export type Produk = {
   nama: string;
   deskripsi: string;
   harga: number;
+  satuan: string;
   cara_jual: CaraJual;
   stok: number;
   stok_ditahan?: number;
@@ -85,6 +86,11 @@ export type Produk = {
   foto_url: string | null;
   aktif: boolean;
   urutan?: number;
+};
+
+export type TokoPenjual = Omit<Toko, "pemilik_id" | "wa_phone_number_id" | "nomor_whatsapp" | "ig_account_id"> & {
+  instagram_terhubung: boolean;
+  kemajuan: Kemajuan;
 };
 
 export type Pelanggan = {
@@ -135,7 +141,6 @@ export type Pesanan = {
   total: number;
   catatan: string | null;
   alasan_tolak: string | null;
-  token_nota: string;
   nota_terkirim: boolean;
   dibuat_pada: string;
   diputuskan_pada: string | null;
@@ -308,9 +313,16 @@ export type HasilPendamping = { balasan: string; pilihan: string[]; tersimpan: s
 
 export type Pendampingan = { pesan: PesanPendamping[]; kemajuan: Kemajuan };
 
+export type ProdukPublik = Pick<
+  Produk, "id" | "nama" | "deskripsi" | "harga" | "satuan" | "cara_jual" | "stok" | "detail_wajib" | "foto_url" | "urutan"
+>;
+
 export type Katalog = {
-  toko: Pick<Toko, "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp" | "logo_url">;
-  produk: Produk[];
+  toko: Pick<Toko,
+    "nama" | "slug" | "deskripsi" | "alamat" | "jam_buka" | "warna" | "nomor_whatsapp" | "logo_url" |
+    "foto_sampul" | "gaya" | "buka_pukul" | "tutup_pukul" | "hari_buka" | "minimal_hari_pesan" | "ongkir" | "wilayah_antar"
+  > & { cara_terima: CaraTerima[] };
+  produk: ProdukPublik[];
 };
 
 export type PesananRingkas = Pesanan & {
@@ -330,7 +342,7 @@ export type PesananTerjadwal = Pick<
 
 export type PesananDetail = Pesanan & {
   gangguan_kiriman?: string;
-  pelanggan: Pelanggan;
+  pelanggan: Pick<Pelanggan, "id" | "nama" | "kanal">;
   item: PesananItem[];
   bukti: (Pick<BuktiBayar, "id" | "status" | "temuan" | "dibuat_pada"> & {
     foto_url: string | null;
@@ -338,7 +350,7 @@ export type PesananDetail = Pesanan & {
     nomor_percobaan?: number | null;
     dikirim_pada?: string | null;
   })[];
-  pesan: Pesan[];
+  pesan: Pick<Pesan, "id" | "arah" | "isi" | "dibuat_pada" | "foto_url">[];
   jejak: JejakAgen[];
   pembayaran?: Pembayaran | null;
   kasus?: Kasus[];

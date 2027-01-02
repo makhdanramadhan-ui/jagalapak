@@ -3,6 +3,7 @@ import type { Kemajuan, Toko } from "@/lib/tipe";
 import { normalisasiWarna } from "@/lib/warna";
 import { temukanProduk } from "./cari-produk";
 import { rupiah } from "@/lib/format";
+import { skemaSatuan, tulisHarga } from "@/lib/satuan";
 import { rapikanNama, slugDariNama } from "./format";
 import { GalatAlat } from "./galat";
 import { NAMA_HARI, tulisHariBuka } from "./hari-buka";
@@ -48,6 +49,16 @@ function disebutPenjual(nilai: string, ucapan: string[]): boolean {
   if (angka) return ucapan.some((u) => u.replace(/\D/g, "").includes(angka));
   const kata = new Set(ucapan.join(" ").toLowerCase().match(/[\p{L}']+/gu));
   return (nilai.toLowerCase().match(/[\p{L}']+/gu) ?? []).every((k) => kata.has(k));
+}
+
+function satuanDisebut(satuan: string | undefined, namaKue: string, ucapan: string[]): string | undefined {
+  if (!satuan) return undefined;
+  const kataKue = namaKue.toLowerCase().split(/\s+/);
+  const disebut = ucapan.some((u, i) => {
+    const teks = u.toLowerCase();
+    return teks.includes(satuan) && (i === ucapan.length - 1 || kataKue.some((kata) => teks.includes(kata)));
+  });
+  return disebut ? satuan : undefined;
 }
 
 export function buatAlatPendamping(
@@ -124,6 +135,9 @@ export function buatAlatPendamping(
         produk_id: z.string().optional(),
         nama: z.string().trim().min(1).max(80),
         harga: z.number().int().min(1).max(BATAS_HARGA),
+        satuan: skemaSatuan
+          .optional()
+          .describe("Harga berlaku untuk satu apa, contoh loyang, kotak, toples, buah, potong"),
         cara_jual: z.enum(["siap", "preorder"]).describe("siap = sudah jadi, preorder = dibuat setelah dipesan"),
         stok: z.number().int().min(0).max(100_000).optional().describe("Hanya untuk kue siap"),
         deskripsi: z.string().trim().max(500).optional(),
@@ -148,15 +162,17 @@ export function buatAlatPendamping(
         const tersimpan = await penyimpanan.simpanProduk(tokoId, lama?.id ?? null, {
           nama: rapikanNama(masukan.nama),
           harga: masukan.harga,
+          satuan: satuanDisebut(masukan.satuan, masukan.nama, ucapanPenjual) ?? lama?.satuan ?? "",
           cara_jual: masukan.cara_jual,
           stok: masukan.stok ?? lama?.stok ?? 0,
           deskripsi: masukan.deskripsi ?? lama?.deskripsi ?? "",
           detail_wajib: masukan.detail_wajib ?? lama?.detail_wajib ?? [],
         });
-        samping.tersimpan.push(`${tersimpan.nama}, ${rupiah(tersimpan.harga)}`);
-        const { id, nama, harga, cara_jual, stok, detail_wajib } = tersimpan;
+        samping.tersimpan.push(`${tersimpan.nama}, ${tulisHarga(tersimpan)}`);
+        const { id, nama, harga, satuan, cara_jual, stok, detail_wajib } = tersimpan;
         return {
-          produk: { id, nama, harga, cara_jual, stok, detail_wajib },
+          produk: { id, nama, harga, satuan, cara_jual, stok, detail_wajib },
+          ...(!satuan && { kurang: `Penjual belum menyebut ${nama} dijual per apa. Tanyakan sekarang.` }),
           langkah_berikutnya: await langkahBerikutnya(),
         };
       },
