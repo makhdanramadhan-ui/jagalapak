@@ -17,7 +17,8 @@ import type {
   StatusPesanan,
 } from "@/lib/tipe";
 import { susunInstruksi } from "@/lib/kiriman";
-import { alamatBukti } from "./bukti";
+import { alamatBukti, simpanBuktiPrivat } from "./bukti";
+import type { Gambar } from "./gambar";
 import { kirimKedaluwarsa, kirimPesan } from "@/lib/whatsapp";
 import { GalatApi, hasilWajib } from "./galat";
 import { dbServer } from "./klien";
@@ -421,6 +422,80 @@ export async function putuskanSengketa(
       p_alasan: masukan.alasan,
     },
     "Memproses sengketa dana",
+  );
+  return detailPesanan(tokoId, id);
+}
+
+export async function ajukanRefund(
+  tokoId: string,
+  id: string,
+  masukan: { versi: number; nominal: number; alasan: string; dana_diterima: number },
+  kunci: string,
+): Promise<PesananDetail> {
+  await rpcV2(
+    "catat_refund_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_aksi: "ajukan",
+      p_nominal: masukan.nominal,
+      p_alasan: masukan.alasan,
+      p_dana_diterima: masukan.dana_diterima,
+    },
+    "Mengajukan refund",
+  );
+  return detailPesanan(tokoId, id);
+}
+
+export async function catatBuktiRefund(
+  tokoId: string,
+  id: string,
+  refundId: string,
+  masukan: { versi: number; transfer_pada: string; gambar: Gambar },
+  kunci: string,
+): Promise<PesananDetail> {
+  const jalur = await simpanBuktiPrivat(tokoId, id, masukan.gambar);
+  await rpcV2(
+    "catat_refund_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_aksi: "catat",
+      p_refund_id: refundId,
+      p_transfer_pada: masukan.transfer_pada,
+      p_foto: jalur,
+    },
+    "Mencatat bukti refund",
+  );
+  return detailPesanan(tokoId, id);
+}
+
+export async function batalkanRefund(
+  tokoId: string,
+  id: string,
+  refundId: string,
+  masukan: { versi: number; alasan: string },
+  kunci: string,
+): Promise<PesananDetail> {
+  await rpcV2(
+    "catat_refund_v2",
+    {
+      p_toko_id: tokoId,
+      p_pesanan_id: id,
+      p_aktor: aktorPenjual(tokoId),
+      p_kunci: kunci,
+      p_versi: masukan.versi,
+      p_aksi: "batal",
+      p_refund_id: refundId,
+      p_alasan: masukan.alasan,
+    },
+    "Membatalkan kewajiban refund",
   );
   return detailPesanan(tokoId, id);
 }

@@ -1,8 +1,21 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import type { Gambar } from "./gambar";
 import { dbServer } from "./klien";
 
 const BUCKET_BUKTI = "bukti";
 const SATU_JAM_DETIK = 3600;
+
+export async function simpanBuktiPrivat(
+  tokoId: string,
+  pesananId: string,
+  { isi, ekstensi, mime }: Gambar,
+): Promise<string> {
+  const jalur = `${tokoId}/${pesananId}/${randomUUID()}.${ekstensi}`;
+  const { error } = await dbServer().storage.from(BUCKET_BUKTI).upload(jalur, isi, { contentType: mime });
+  if (error) throw new Error(`Mengunggah bukti: ${error.message}`);
+  return jalur;
+}
 
 export async function alamatBukti(
   tokoId: string,

@@ -17,8 +17,8 @@
 | 5.1 Telegram | Selesai & masuk `main` (PR #54), migrasi 17 & audit 0 anomali di production. | Selesai. |
 | 5.2 Pengajuan pesanan | Selesai & masuk `main` (PR #54), migrasi 18 & RPC atomik terpasang. | Selesai. |
 | 5.3 Revisi dan pembatalan | Selesai & masuk `main` (PR #54), migrasi 19 & audit 0 anomali di production. | Selesai. |
-| 5.4 Bukti dan sengketa | Migrasi 20, 4 endpoint API, layanan, UI dashboard, tes unit, dan audit SQL ditulis di `backend/fase-5-4`. | Menunggu CI setelah push, migrasi 20 ke production, lalu lanjut 5.5. |
-| 5.5 Pengembalian dana | Ada RPC dan mutasi penjualan. | Hubungkan ke API, dashboard, bukti dan laporan. |
+| 5.4 Bukti dan sengketa | Selesai & masuk `main` (PR #57), migrasi 20 & audit 0 anomali di production. | Selesai. |
+| 5.5 Pengembalian dana | Migrasi 21, 3 endpoint API refund, layanan, dashboard, nota, tes unit, dan audit SQL ditulis di `backend/fase-5-5`. | Uji lokal, push PR, migrasi 21 ke production, lalu lanjut 5.6. |
 | 5.6 Pelacakan dan nota | Halaman nota, antrean dan kirim ulang sudah ada. | Lengkapi akses pelacakan, PDF dan siklus token. |
 | 5.7 Integrasi dan serah terima | Belum difinalkan. | Rekonsiliasi seluruh jalur dan laporkan kesiapan. |
 
