@@ -9,7 +9,8 @@ import { AksiNota } from "./aksi-nota";
 export const metadata: Metadata = { title: "Nota", robots: { index: false } };
 
 export default async function HalamanNota({ params }: PageProps<"/nota/[token]">) {
-  const nota = await bacaNota((await params).token);
+  const token = (await params).token;
+  const nota = await bacaNota(token);
   if (!nota) notFound();
   const { toko } = nota;
 
@@ -86,7 +87,7 @@ export default async function HalamanNota({ params }: PageProps<"/nota/[token]">
           {nota.catatan && <p className="mt-5">Catatan: {nota.catatan}</p>}
         </div>
       </article>
-      <AksiNota slug={toko.slug} namaToko={namaToko} ringkasan={ringkasan} />
+      <AksiNota slug={toko.slug} namaToko={namaToko} ringkasan={ringkasan} pdfUrl={`/nota/${encodeURIComponent(token)}/pdf`} />
     </main>
   );
 }

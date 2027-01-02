@@ -135,9 +135,22 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
         </Tombol>
       )}
       {adaNota && !pesanan.gangguan_kiriman && (
-        <Tombol ragam="garis" disabled={sibuk} onClick={() => lakukan("kirim-nota")} className="w-full">
-          Kirim ulang nota
-        </Tombol>
+        <div className="grid grid-cols-2 gap-3">
+          <Tombol ragam="garis" disabled={sibuk} onClick={() => lakukan("kirim-nota")}>
+            Kirim ulang nota
+          </Tombol>
+          <Tombol
+            ragam="garis"
+            disabled={sibuk}
+            onClick={() => {
+              if (window.confirm("Cabut tautan nota lama dan buat tautan nota baru?")) {
+                lakukan("kirim-nota", { terbit_ulang: true });
+              }
+            }}
+          >
+            Terbitkan ulang nota
+          </Tombol>
+        </div>
       )}
       {adaNota && (
         <TautanTombol ragam="garis" href={`/api/pesanan/${pesanan.id}/nota`} className="w-full">
