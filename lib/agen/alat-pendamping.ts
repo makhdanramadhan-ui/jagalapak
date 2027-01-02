@@ -118,7 +118,14 @@ export function buatAlatPendamping(
       deskripsi: "Simpan data toko yang disebut penjual. Isi hanya yang disebutkan.",
       skema: z.object({
         nama: z.string().trim().min(1).max(80).optional(),
-        deskripsi: z.string().trim().max(500).optional(),
+        deskripsi: z
+          .string()
+          .trim()
+          .max(500)
+          .optional()
+          .describe(
+            'WAJIB diisi jika penjual menyebut detail produk seperti isi per kotak/toples ("Isi 5 pcs per kotak"), bentuk & ukuran loyang ("Loyang bulat diameter 20 cm" atau "Loyang kotak 20x20 cm"), berat, atau varian rasa.',
+          ),
         alamat: z.string().trim().max(300).optional(),
         jam_buka: z.string().trim().max(120).optional(),
         gaya_bahasa: z.enum(["santai", "sopan"]).optional().describe("Cara asisten bicara ke pembeli"),
@@ -172,7 +179,14 @@ export function buatAlatPendamping(
           .describe("Harga berlaku untuk satu apa, contoh loyang, kotak, toples, buah, potong"),
         cara_jual: z.enum(["siap", "preorder"]).describe("siap = sudah jadi, preorder = dibuat setelah dipesan"),
         stok: z.number().int().min(0).max(100_000).optional().describe("Hanya untuk kue siap"),
-        deskripsi: z.string().trim().max(500).optional(),
+        deskripsi: z
+          .string()
+          .trim()
+          .max(500)
+          .optional()
+          .describe(
+            'WAJIB diisi jika penjual menyebut detail produk seperti isi per kotak/toples ("Isi 5 pcs per kotak"), bentuk & ukuran loyang ("Loyang bulat diameter 20 cm" atau "Loyang kotak 20x20 cm"), berat, atau varian rasa.',
+          ),
         detail_wajib: z
           .array(z.string().trim().min(1).max(40))
           .max(6)
@@ -200,11 +214,20 @@ export function buatAlatPendamping(
           deskripsi: masukan.deskripsi ?? lama?.deskripsi ?? "",
           detail_wajib: masukan.detail_wajib ?? lama?.detail_wajib ?? [],
         });
-        samping.tersimpan.push(`${tersimpan.nama}, ${tulisHarga(tersimpan)}`);
-        const { id, nama, harga, satuan, cara_jual, stok, detail_wajib } = tersimpan;
+        samping.tersimpan.push(
+          `${tersimpan.nama}, ${tulisHarga(tersimpan)}${tersimpan.deskripsi ? ` (${tersimpan.deskripsi})` : ""}`,
+        );
+        const { id, nama, harga, satuan, cara_jual, stok, deskripsi, detail_wajib } = tersimpan;
+        const kurang = !satuan
+          ? `Penjual belum menyebut ${nama} dijual per apa. Tanyakan sekarang.`
+          : !deskripsi && /^(kotak|toples|dus|box|paket|pack)$/i.test(satuan)
+            ? `Penjual belum menyebut isi per ${satuan} untuk ${nama} (berapa pcs/potong atau beratnya). Tanyakan sekarang lalu simpan ke deskripsi.`
+            : !deskripsi && /^loyang$/i.test(satuan)
+              ? `Penjual belum menyebut bentuk dan ukuran loyang untuk ${nama} (bulat diameter berapa cm, atau kotak panjang x lebar berapa cm). Tanyakan sekarang lalu simpan ke deskripsi.`
+              : undefined;
         return {
-          produk: { id, nama, harga, satuan, cara_jual, stok, detail_wajib },
-          ...(!satuan && { kurang: `Penjual belum menyebut ${nama} dijual per apa. Tanyakan sekarang.` }),
+          produk: { id, nama, harga, satuan, cara_jual, stok, deskripsi, detail_wajib },
+          ...(kurang && { kurang }),
           langkah_berikutnya: await langkahBerikutnya(),
         };
       },

@@ -10,6 +10,7 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
   [/(cara|metode) (bayar|pembayaran) (lain|lagi)/, ["Tambah cara bayar", "Sudah semua"]],
   [/(cara|metode) (bayar|pembayaran) apa/, ["GoPay", "DANA", "OVO", "Sudah semua"]],
   [/qris.*transfer|transfer.*qris|bayar.*lewat apa/, ["QRIS", "Transfer bank", "GoPay, DANA, atau OVO", "Semuanya"]],
+  [/bentuk.*loyang|loyang.*bentuk|bulat.*kotak|kotak.*bulat/, ["Bulat", "Kotak", "Persegi panjang"]],
   [/untuk satu apa|satuan/, ["Loyang", "Kotak", "Toples", "Buah"]],
   [/ongkir|ongkos/, ["Gratis", "Tarif tetap", "Sesuai jarak/radius"]],
   [/bayar/, ["Bayar di muka", "Bayar saat diambil", "Lewati dulu"]],
@@ -17,7 +18,7 @@ const PILIHAN: [pola: RegExp, pilihan: string[]][] = [
 ];
 
 const PERTANYAAN_BEBAS =
-  /\b(nama (usaha|toko|kue|produk)|harganya|berapa harga|stoknya berapa|nomor rekening|nomor (gopay|dana|ovo)|atas nama|alamat|jam berapa|berapa pesanan|sanggup.*berapa)\b/i;
+  /\b(nama (usaha|toko|kue|produk)|harganya|berapa harga|stoknya berapa|nomor rekening|nomor (gopay|dana|ovo)|atas nama|alamat|jam berapa|berapa pesanan|sanggup.*berapa|berapa (pcs|potong|buah|cm|gram|gr)|isinya berapa|diameternya|ukurannya|panjang.*lebar)\b/i;
 
 export function pertanyaanTeksBebas(balasan: string): boolean {
   const pertanyaan = (balasan.toLowerCase().match(/[^.!?\n]+\?/g) ?? []).at(-1);

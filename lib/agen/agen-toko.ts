@@ -74,8 +74,9 @@ function mintaMenu(pesan: string): boolean {
 function daftarHarga(produk: Produk[]): string {
   if (!produk.length) return "Belum ada menu yang ditampilkan, Kak.";
   const daftar = produk.slice(0, BATAS_DAFTAR_KUE).map((p) => {
+    const deskripsi = p.deskripsi ? ` (${p.deskripsi})` : "";
     const keterangan = p.cara_jual === "preorder" ? " (preorder)" : p.stok === 0 ? " (habis)" : "";
-    return `• ${p.nama}: ${rupiah(p.harga)}${keterangan}`;
+    return `• ${p.nama}: ${tulisHarga(p)}${deskripsi}${keterangan}`;
   });
   const penutup = produk.length > BATAS_DAFTAR_KUE
     ? "Masih ada pilihan lain. Kak mau cari kue apa?"
