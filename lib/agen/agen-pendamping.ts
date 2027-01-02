@@ -122,14 +122,24 @@ function langkahCoba(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string 
   return null;
 }
 
-function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kemajuan: Kemajuan, obrolan: Ucapan[]): string {
+function instruksi(
+  toko: Toko,
+  produk: Produk[],
+  pengetahuan: Pengetahuan[],
+  kemajuan: Kemajuan,
+  obrolan: Ucapan[],
+  fokusLangkah?: KunciLangkah | null,
+): string {
   const status = kemajuan.langkah
     .map((l) => `${l.kunci}: ${l.selesai ? "selesai" : l.dilewati ? "dilewati" : "belum"}`)
     .join(", ");
-  const langkahBiasa = kemajuan.berikutnya
-    ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
+  const target = fokusLangkah ?? kemajuan.berikutnya;
+  const kemajuanFokus: Kemajuan = fokusLangkah ? { ...kemajuan, berikutnya: fokusLangkah } : kemajuan;
+  const langkahBiasa = target
+    ? `Langkah sekarang: ${target}. ${PANDUAN_LANGKAH[target]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
-  const berikutnya = langkahBayar(toko, obrolan, kemajuan) ?? langkahCoba(toko, obrolan, kemajuan) ?? langkahBiasa;
+  const berikutnya =
+    langkahBayar(toko, obrolan, kemajuanFokus) ?? langkahCoba(toko, obrolan, kemajuanFokus) ?? langkahBiasa;
   return `Kamu AI Builder Kuelola yang membantu penjual kue rumahan menyiapkan sistem toko online (website katalog pembeli, dashboard admin, dan agen AI toko) lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
@@ -174,7 +184,7 @@ Kalau pesan terakhir penjual meminta tokonya dibuka, jangan menyimpan apa pun. J
 
 export async function dampingiPenjual(
   { penyimpanan, penyedia }: KebutuhanAgen,
-  input: { tokoId: string; pesan: string },
+  input: { tokoId: string; pesan: string; fokusLangkah?: KunciLangkah | null },
 ): Promise<HasilPendamping> {
   const [toko, produk, pengetahuan, adaPesananUji, riwayat] = await Promise.all([
     penyimpanan.ambilToko(input.tokoId),
@@ -198,7 +208,7 @@ export async function dampingiPenjual(
 
   const hasil = await jalankanPutaran({
     penyedia,
-    sistem: instruksi(toko, produk, pengetahuan, kemajuan, obrolan),
+    sistem: instruksi(toko, produk, pengetahuan, kemajuan, obrolan, input.fokusLangkah),
     riwayat: susunRiwayat(riwayat, input.pesan),
     pesan: input.pesan,
     alat,

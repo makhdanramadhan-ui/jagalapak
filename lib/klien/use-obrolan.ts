@@ -12,11 +12,14 @@ export function useObrolan(aktif = true) {
   const [terkirim, setTerkirim] = useState<string | null>(null);
   const { sibuk, galat, jalankan } = useAksi();
 
-  function kirimPesan(pesan: string) {
+  function kirimPesan(pesan: string, fokusLangkah?: KunciLangkah | null) {
     setTerkirim(pesan);
     void jalankan(async () => {
       try {
-        await mutate(await kirim<Pendampingan>("POST", ALAMAT, { pesan }), { revalidate: false });
+        await mutate(
+          await kirim<Pendampingan>("POST", ALAMAT, { pesan, ...(fokusLangkah ? { fokusLangkah } : {}) }),
+          { revalidate: false },
+        );
         void segarkan((kunci) => kunci !== ALAMAT);
       } finally {
         setTerkirim(null);

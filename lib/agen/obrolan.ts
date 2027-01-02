@@ -78,41 +78,15 @@ export async function mundurLangkah(
   tokoId: string,
   langkah: KunciLangkah,
 ): Promise<Pendampingan> {
-  const toko = await penyimpanan.ambilToko(tokoId);
+  const [toko, kemajuan] = await Promise.all([penyimpanan.ambilToko(tokoId), ambilKemajuan(penyimpanan, tokoId)]);
   if (toko.status === "aktif") {
     throw new GalatAlat("status_tidak_sesuai", "Toko yang sudah buka bisa diubah langsung di menu Toko.");
   }
-  const dilewati = toko.langkah_dilewati.filter((l) => l !== langkah);
-
-  if (langkah === "nama") {
-    await penyimpanan.ubahToko(tokoId, { nama: null, slug: null, langkah_dilewati: dilewati });
-  } else if (langkah === "produk") {
-    const produk = await penyimpanan.produkAktif(tokoId);
-    await Promise.all(produk.map((p) => penyimpanan.nonaktifkanProduk(tokoId, p.id)));
-    await penyimpanan.ubahToko(tokoId, { langkah_dilewati: dilewati });
-  } else if (langkah === "foto") {
-    await penyimpanan.ubahToko(tokoId, { langkah_dilewati: dilewati });
-  } else if (langkah === "jadwal") {
-    await penyimpanan.ubahToko(tokoId, {
-      jam_buka: "",
-      minimal_hari_pesan: null,
-      kapasitas_harian: null,
-      langkah_dilewati: dilewati,
-    });
-  } else if (langkah === "bayar") {
-    await penyimpanan.ubahToko(tokoId, {
-      cara_bayar: null,
-      qris_url: null,
-      rekening: "",
-      nama_penerima: "",
-      langkah_dilewati: dilewati,
-    });
-  } else if (langkah === "aturan") {
-    const pengetahuan = await penyimpanan.daftarPengetahuan(tokoId);
-    await Promise.all(pengetahuan.map((p) => penyimpanan.hapusPengetahuan(tokoId, p.id)));
-    await penyimpanan.ubahToko(tokoId, { ongkir: null, wilayah_antar: "", langkah_dilewati: dilewati });
-  } else if (langkah === "coba") {
-    await penyimpanan.ubahToko(tokoId, { langkah_dilewati: dilewati });
+  const urutan = kemajuan.langkah.map((l) => l.kunci);
+  const batas = kemajuan.berikutnya ? urutan.indexOf(kemajuan.berikutnya) : urutan.length - 1;
+  const tujuan = urutan.indexOf(langkah);
+  if (tujuan < 0 || tujuan > batas) {
+    throw new GalatAlat("masukan_tidak_valid", "Selesaikan langkah sebelumnya dulu sebelum ke langkah itu.");
   }
 
   const pembuka = PEMBUKA_LANGKAH[langkah];
@@ -162,7 +136,7 @@ export async function ulangObrolan(penyimpanan: Penyimpanan, tokoId: string): Pr
 
 export async function kirimObrolan(
   kebutuhan: KebutuhanAgen & { kantor: Kantor },
-  { tokoId, pesan }: { tokoId: string; pesan: string },
+  { tokoId, pesan, fokusLangkah }: { tokoId: string; pesan: string; fokusLangkah?: KunciLangkah | null },
 ): Promise<Pendampingan> {
   const { penyimpanan } = kebutuhan;
   if (!(await penyimpanan.pakaiKuota(`pendamping:${tokoId}`, BATAS_PESAN_PER_MENIT, SATU_MENIT_DETIK))) {
@@ -170,8 +144,10 @@ export async function kirimObrolan(
   }
   await penyimpanan.simpanPesanPendamping({ toko_id: tokoId, dari: "penjual", isi: pesan, pilihan: [], tersimpan: [] });
   const { status } = await penyimpanan.ambilToko(tokoId);
-  const jawab = status === "aktif" ? bantuOwner : dampingiPenjual;
-  const { balasan, pilihan, tersimpan } = await jawab(kebutuhan, { tokoId, pesan });
+  const { balasan, pilihan, tersimpan } =
+    status === "aktif"
+      ? await bantuOwner(kebutuhan, { tokoId, pesan })
+      : await dampingiPenjual(kebutuhan, { tokoId, pesan, fokusLangkah });
   await penyimpanan.simpanPesanPendamping({ toko_id: tokoId, dari: "agen", isi: balasan, pilihan, tersimpan });
   return bacaObrolan(penyimpanan, tokoId);
 }
