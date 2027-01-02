@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import useSWR from "swr";
 import { Isian } from "@/components/ui/isian";
@@ -8,7 +9,7 @@ import { Tombol } from "@/components/ui/tombol";
 import { tanggalPanjang } from "@/lib/format";
 import { api, kirim } from "@/lib/klien/api";
 import { useAksi } from "@/lib/klien/use-aksi";
-import type { Pengetahuan, TanggalTutup } from "@/lib/tipe";
+import type { Pengetahuan, PesananTerdampak, TanggalTutup, TanggalTutupTersimpan } from "@/lib/tipe";
 
 export function DaftarAturan() {
   const { data, error, mutate } = useSWR("/api/pengetahuan", api<Pengetahuan[]>);
@@ -77,6 +78,7 @@ export function DaftarAturan() {
 export function DaftarLibur() {
   const { data, error, mutate } = useSWR("/api/tanggal-tutup", api<TanggalTutup[]>);
   const [tanggal, setTanggal] = useState("");
+  const [terdampak, setTerdampak] = useState<PesananTerdampak[]>([]);
   const { sibuk, galat, jalankan } = useAksi();
 
   if (error && !data) return <Gagal galat={error} onUlang={() => void mutate()} />;
@@ -109,13 +111,30 @@ export function DaftarLibur() {
         onSubmit={(e) => {
           e.preventDefault();
           void jalankan(async () => {
-            await kirim("POST", "/api/tanggal-tutup", { tanggal });
+            const hasil = await kirim<TanggalTutupTersimpan>("POST", "/api/tanggal-tutup", { tanggal });
+            setTerdampak(hasil.pesanan_terdampak ?? []);
             await mutate();
             setTanggal("");
           });
         }}
       >
         <Isian label="Libur tanggal berapa?" type="date" required value={tanggal} onChange={(e) => setTanggal(e.target.value)} />
+        {terdampak.length > 0 && (
+          <div role="status" className="rounded-2xl bg-mentega px-4 py-3 text-sm">
+            <p className="font-semibold text-tinta">
+              {terdampak.length} pesanan aktif di tanggal ini (tindak lanjuti bila perlu jadwal ulang):
+            </p>
+            <ul className="mt-1.5 flex flex-wrap gap-2">
+              {terdampak.map((p) => (
+                <li key={p.id}>
+                  <Link href={p.tautan} className="font-semibold text-beri underline">
+                    {p.kode}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <PesanGalat>{galat}</PesanGalat>
         <Tombol type="submit" disabled={sibuk}>
           Tambah libur

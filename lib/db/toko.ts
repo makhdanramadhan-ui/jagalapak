@@ -3,11 +3,12 @@ import { z } from "zod";
 import { alamatToko, hitungKemajuan } from "@/lib/agen";
 import { NAMA_HARI, tulisHariBuka } from "@/lib/agen/hari-buka";
 import { jadwalDariTeks } from "@/lib/agen/jadwal";
-import type { Pengetahuan, TanggalTutup, Toko, TokoPenjual } from "@/lib/tipe";
+import type { Pengetahuan, TanggalTutup, TanggalTutupTersimpan, Toko, TokoPenjual } from "@/lib/tipe";
 import { normalisasiWarna } from "@/lib/warna";
 import { GalatApi, galatDariDatabase, hasilWajib } from "./galat";
 import { periksaFotoToko, simpanFotoPublik, type Gambar } from "./gambar";
 import { dbServer } from "./klien";
+import { rpcV2 } from "./v2";
 
 export const skemaPreferensiPush = z
   .strictObject({
@@ -172,13 +173,14 @@ export async function daftarTanggalTutup(tokoId: string): Promise<TanggalTutup[]
 export async function simpanTanggalTutup(
   tokoId: string,
   { tanggal, alasan }: z.output<typeof skemaTanggalTutup>,
-): Promise<TanggalTutup> {
-  return hasilWajib(
-    await dbServer()
-      .from("tanggal_tutup")
-      .upsert({ toko_id: tokoId, tanggal, alasan: alasan || null })
-      .select("*")
-      .single<TanggalTutup>(),
+): Promise<TanggalTutupTersimpan> {
+  return rpcV2<TanggalTutupTersimpan>(
+    "simpan_tanggal_tutup_v3",
+    {
+      p_toko_id: tokoId,
+      p_tanggal: tanggal,
+      p_alasan: alasan || null,
+    },
     "Menyimpan tanggal tutup",
   );
 }

@@ -289,6 +289,19 @@ export type TanggalTutup = {
   alasan: string | null;
 };
 
+export type PesananTerdampak = {
+  id: string;
+  kode: string;
+  status: StatusPesanan;
+  cara_terima: "ambil" | "antar";
+  pelanggan_nama: string | null;
+  tautan: string;
+};
+
+export type TanggalTutupTersimpan = TanggalTutup & {
+  pesanan_terdampak: PesananTerdampak[];
+};
+
 export type PesanPendamping = {
   id: string;
   toko_id: string;
