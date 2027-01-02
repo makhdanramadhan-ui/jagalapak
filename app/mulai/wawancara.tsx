@@ -30,16 +30,22 @@ const LABEL_LANGKAH: Record<KunciLangkah, { pendek: string; judul: string; ulang
 
 function Langkah({
   kemajuan,
+  fokus,
   sibuk,
   onPilih,
 }: {
   kemajuan: Kemajuan;
+  fokus: KunciLangkah | null;
   sibuk: boolean;
   onPilih: (kunci: KunciLangkah) => void;
 }) {
   const jumlah = kemajuan.langkah.length;
-  const sekarang = kemajuan.langkah.findIndex((l) => l.kunci === kemajuan.berikutnya);
-  const infoAktif = kemajuan.berikutnya ? LABEL_LANGKAH[kemajuan.berikutnya] : null;
+  const batas = kemajuan.berikutnya
+    ? kemajuan.langkah.findIndex((l) => l.kunci === kemajuan.berikutnya)
+    : jumlah - 1;
+  const aktifKunci = fokus ?? kemajuan.berikutnya;
+  const sekarang = aktifKunci ? kemajuan.langkah.findIndex((l) => l.kunci === aktifKunci) : -1;
+  const infoAktif = aktifKunci ? LABEL_LANGKAH[aktifKunci] : null;
   const teks =
     sekarang < 0 || !infoAktif
       ? "Semua langkah selesai"
@@ -49,24 +55,27 @@ function Langkah({
     <div className="px-4 pb-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-beri">{teks}</p>
-        <p className="text-xs text-redup max-sm:hidden">Klik langkah untuk ubah</p>
+        <p className="text-xs text-redup max-sm:hidden">Klik langkah yang sudah dibuka untuk pindah</p>
       </div>
       <ol className="grid grid-cols-3 gap-1.5 sm:grid-cols-7">
         {kemajuan.langkah.map((l, i) => {
           const selesai = l.selesai || l.dilewati;
-          const aktif = l.kunci === kemajuan.berikutnya;
-          const gaya = selesai
-            ? "bg-pandan-muda text-pandan hover:ring-2 hover:ring-pandan/40"
-            : aktif
-              ? "bg-beri text-white"
-              : "border border-garis bg-kertas text-redup hover:border-beri hover:text-beri";
+          const aktif = l.kunci === aktifKunci;
+          const bisaDiklik = i <= batas;
+          const gaya = aktif
+            ? "bg-beri text-white"
+            : selesai
+              ? "bg-pandan-muda text-pandan hover:ring-2 hover:ring-pandan/40"
+              : bisaDiklik
+                ? "border border-beri/50 bg-kertas text-beri hover:border-beri"
+                : "border border-garis bg-kertas text-redup/60 cursor-not-allowed";
           return (
             <li key={l.kunci} aria-current={aktif ? "step" : undefined}>
               <button
                 type="button"
-                disabled={sibuk}
+                disabled={sibuk || !bisaDiklik}
                 onClick={() => onPilih(l.kunci)}
-                title={`Ulang atau ubah: ${LABEL_LANGKAH[l.kunci].judul}`}
+                title={bisaDiklik ? `Pindah ke langkah: ${LABEL_LANGKAH[l.kunci].judul}` : "Selesaikan langkah sebelumnya dulu"}
                 className={`flex min-h-8 w-full items-center justify-center rounded-full px-2 text-xs font-semibold transition-all duration-200 disabled:opacity-60 ${gaya}`}
               >
                 {i + 1}. {LABEL_LANGKAH[l.kunci].pendek}
@@ -128,12 +137,14 @@ function KartuBuilder() {
 export function Wawancara() {
   const { data, error, mutate, terkirim, sibuk, galat, kirimPesan, ulangSemua, mundurKe } = useObrolan();
   const [konfirmasiUlang, setKonfirmasiUlang] = useState(false);
+  const [fokusLangkah, setFokusLangkah] = useState<KunciLangkah | null>(null);
   const toko = useSWR("/api/toko-saya", api<Toko>);
   const sudahBuka = toko.data?.status === "aktif";
   const daftar = useGulirBawah<HTMLDivElement>(`${data?.pesan.length}-${sibuk}-${data?.kemajuan.berikutnya}`);
 
   const terakhir = data?.pesan.at(-1);
-  const langkah = data?.kemajuan.berikutnya;
+  const langkah = fokusLangkah ?? data?.kemajuan.berikutnya;
+  const kemajuanAktif = data ? { ...data.kemajuan, berikutnya: langkah ?? null } : null;
   const ucapan = data?.pesan.filter((p) => p.dari === "penjual").map((p) => p.isi) ?? [];
   const menungguQris =
     toko.data?.cara_bayar === "di_muka" && !sudahBuka && metodeBelumLengkap(ucapan, toko.data).includes("QRIS");
@@ -172,6 +183,7 @@ export function Wawancara() {
                       disabled={sibuk}
                       onClick={() => {
                         setKonfirmasiUlang(false);
+                        setFokusLangkah(null);
                         ulangSemua();
                       }}
                       className="inline-flex min-h-9 items-center rounded-full bg-bahaya px-3 text-xs font-semibold text-white disabled:opacity-60"
@@ -206,8 +218,12 @@ export function Wawancara() {
           {data && !sudahBuka && (
             <Langkah
               kemajuan={data.kemajuan}
+              fokus={fokusLangkah}
               sibuk={sibuk}
-              onPilih={(kunci) => mundurKe(kunci)}
+              onPilih={(kunci) => {
+                setFokusLangkah(kunci === data.kemajuan.berikutnya ? null : kunci);
+                mundurKe(kunci);
+              }}
             />
           )}
         </div>
@@ -230,14 +246,14 @@ export function Wawancara() {
       <div className="bg-putih px-4 py-3">
         <div className="mx-auto max-w-2xl space-y-3">
           <PesanGalat>{galat}</PesanGalat>
-          {data && !sibuk && !sudahBuka && (
+          {kemajuanAktif && !sibuk && !sudahBuka && (
             <PanelLangkah
-              kemajuan={data.kemajuan}
+              kemajuan={kemajuanAktif}
               membahasFoto={membahasFoto}
               menungguQris={menungguQris}
               onBerubah={() => mutate()}
-              onFotoLengkap={() => kirimPesan("Fotonya sudah semua")}
-              onQrisTerpasang={() => kirimPesan("Foto QRIS sudah saya pasang")}
+              onFotoLengkap={() => kirimPesan("Fotonya sudah semua", fokusLangkah)}
+              onQrisTerpasang={() => kirimPesan("Foto QRIS sudah saya pasang", fokusLangkah)}
             />
           )}
           {pilihan.length > 0 && (
@@ -245,13 +261,13 @@ export function Wawancara() {
               {pilihan
                 .filter((p) => !(membahasFoto && /tambah(kan)? foto/i.test(p)))
                 .map((p) => (
-                  <Tombol key={p} ragam="garis" onClick={() => kirimPesan(p)}>
+                  <Tombol key={p} ragam="garis" onClick={() => kirimPesan(p, fokusLangkah)}>
                     {p}
                   </Tombol>
                 ))}
             </div>
           )}
-          {data && <KolomTulis label="Tulis Jawaban Sendiri" sibuk={sibuk} onKirim={kirimPesan} />}
+          {data && <KolomTulis label="Tulis Jawaban Sendiri" sibuk={sibuk} onKirim={(teks) => kirimPesan(teks, fokusLangkah)} />}
         </div>
       </div>
     </div>

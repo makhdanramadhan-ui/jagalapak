@@ -62,15 +62,14 @@ it("mengulang persiapan toko dari awal dan memulai riwayat baru", async () => {
   expect(hasil.pesan[0].isi).toContain("AI Builder Kuelola");
 });
 
-it("mundur langsung ke langkah pembayaran tanpa mengirim pesan penjual", async () => {
+it("pindah ke langkah yang sudah dicapai tanpa menghapus data dan menolak loncat ke langkah belum tercapai", async () => {
   const { isi, penyimpanan } = siapkan();
   await penyimpanan.ubahToko(isi.toko.id, {
     nama: "Kue A",
     slug: "kue-a",
     jam_buka: "Setiap hari, 08.00-17.00",
     minimal_hari_pesan: 1,
-    cara_bayar: "saat_ambil",
-    langkah_dilewati: ["foto", "aturan"],
+    langkah_dilewati: ["foto"],
   });
   await penyimpanan.simpanProduk(isi.toko.id, null, {
     nama: "Brownies",
@@ -82,9 +81,17 @@ it("mundur langsung ke langkah pembayaran tanpa mengirim pesan penjual", async (
     detail_wajib: [],
   });
 
-  const hasil = await mundurLangkah(penyimpanan, isi.toko.id, "bayar");
-  expect(isi.toko.cara_bayar).toBeNull();
-  expect(hasil.kemajuan.berikutnya).toBe("bayar");
-  expect(hasil.pesan.at(-1)?.dari).toBe("agen");
-  expect(hasil.pesan.at(-1)?.pilihan).toContain("Bayar di muka");
+  // Saat ini berada di langkah 5 (bayar): boleh mundur ke 4 (jadwal) lalu balik ke 5 (bayar), dilarang loncat ke 6 (aturan)
+  const hasilJadwal = await mundurLangkah(penyimpanan, isi.toko.id, "jadwal");
+  expect(isi.toko.jam_buka).toBe("Setiap hari, 08.00-17.00");
+  expect(hasilJadwal.kemajuan.berikutnya).toBe("bayar");
+  expect(hasilJadwal.pesan.at(-1)?.dari).toBe("agen");
+  expect(hasilJadwal.pesan.at(-1)?.pilihan).toContain("Setiap hari");
+
+  const balikBayar = await mundurLangkah(penyimpanan, isi.toko.id, "bayar");
+  expect(balikBayar.pesan.at(-1)?.pilihan).toContain("Bayar di muka");
+
+  await expect(mundurLangkah(penyimpanan, isi.toko.id, "aturan")).rejects.toMatchObject({
+    code: "masukan_tidak_valid",
+  });
 });

@@ -38,7 +38,15 @@ export function mundurKeLangkah(tokoId: string, langkah: KunciLangkah): Promise<
   return mundurLangkah(penyimpananSupabase(), tokoId, langkah);
 }
 
-export function kirimKePendamping({ kantor, ...input }: { tokoId: string; pesan: string; kantor: Kantor }): Promise<Pendampingan> {
+export function kirimKePendamping({
+  kantor,
+  ...input
+}: {
+  tokoId: string;
+  pesan: string;
+  fokusLangkah?: KunciLangkah | null;
+  kantor: Kantor;
+}): Promise<Pendampingan> {
   return kirimObrolan({ penyimpanan: penyimpananSupabase(), penyedia: penyediaDariEnv(), kantor }, input);
 }
 

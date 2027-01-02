@@ -12,9 +12,13 @@ import { kantorToko } from "@/lib/db/kantor";
 import { GalatApi } from "@/lib/db/galat";
 import { bacaBody, untukPenjual } from "@/lib/db/respons";
 
-const skema = z.object({ pesan: z.string().trim().min(1).max(BATAS_PANJANG_PESAN) });
+const skemaLangkahEnum = z.enum(["nama", "produk", "foto", "jadwal", "bayar", "aturan", "coba"]);
+const skema = z.object({
+  pesan: z.string().trim().min(1).max(BATAS_PANJANG_PESAN),
+  fokusLangkah: skemaLangkahEnum.nullish(),
+});
 const skemaLangkah = z.object({
-  langkah: z.enum(["nama", "produk", "foto", "jadwal", "bayar", "aturan", "coba"]),
+  langkah: skemaLangkahEnum,
 });
 
 export const maxDuration = 120;
@@ -41,9 +45,9 @@ export const PATCH = untukPenjual(async (toko, request) => {
 });
 
 export const POST = untukPenjual(async (toko, request) => {
-  const { pesan } = await bacaBody(request, skema);
+  const { pesan, fokusLangkah } = await bacaBody(request, skema);
   try {
-    return await kirimKePendamping({ tokoId: toko.id, pesan, kantor: kantorToko(toko.id) });
+    return await kirimKePendamping({ tokoId: toko.id, pesan, fokusLangkah, kantor: kantorToko(toko.id) });
   } catch (galat) {
     throw galat instanceof TerlaluSering ? new GalatApi("kuota_habis") : galat;
   }
