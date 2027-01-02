@@ -22,7 +22,7 @@ import { BuktiPembayaran } from "./bukti-pembayaran";
 const JEDA_PERIKSA_MS = 10_000;
 const ALASAN_CEPAT = ["Tanggalnya sudah penuh", "Bahannya sedang habis", "Toko sedang libur"];
 
-type Aksi = "setujui" | "tolak" | "siap" | "selesai" | "kirim-nota" | "tangani-kiriman";
+type Aksi = "setujui" | "tolak" | "siap" | "selesai" | "kirim-nota" | "kirim-instruksi" | "tangani-kiriman";
 
 function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: (isi: PesananDetail) => Promise<unknown> }) {
   const [menolak, setMenolak] = useState(false);
@@ -34,8 +34,13 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
       await onBerubah(await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/${aksi}`, body));
     });
   const adaNota = pesanan.status === "selesai" && pesanan.pembayaran?.status === "lunas" && pesanan.pelanggan.kanal !== "uji";
+  const bisaInstruksi =
+    pesanan.status === "disetujui" &&
+    pesanan.pembayaran?.metode === "di_muka" &&
+    ["belum_ditagih", "menunggu_bayar", "perlu_cek"].includes(pesanan.pembayaran.status);
   const revisiTerbuka = pesanan.revisi?.some((r) => r.status === "diusulkan") ?? false;
   const batalTerbuka = pesanan.kasus?.some((k) => k.jenis === "pembatalan" && k.status === "terbuka") ?? false;
+  const sengketaTerbuka = pesanan.kasus?.some((k) => k.jenis === "sengketa_dana" && k.status === "terbuka") ?? false;
 
   return (
     <div className="space-y-4">
@@ -116,9 +121,17 @@ function Keputusan({ pesanan, onBerubah }: { pesanan: PesananDetail; onBerubah: 
           {pesanan.cara_terima === "antar" ? "Siap dikirim" : "Siap diambil"}
         </Tombol>
       )}
-      {(pesanan.status === "siap_diambil" || pesanan.status === "siap_dikirim") && !batalTerbuka && (
+      {(pesanan.status === "siap_diambil" || pesanan.status === "siap_dikirim") && !batalTerbuka && sengketaTerbuka && (
+        <p className="rounded-xl bg-lembut p-4">Sengketa dana masih terbuka. Tutup sengketa di bawah sebelum menyelesaikan pesanan.</p>
+      )}
+      {(pesanan.status === "siap_diambil" || pesanan.status === "siap_dikirim") && !batalTerbuka && !sengketaTerbuka && (
         <Tombol disabled={sibuk} onClick={() => lakukan("selesai")} className="w-full">
           {pesanan.cara_terima === "antar" ? "Sudah diantar" : "Sudah diambil"}
+        </Tombol>
+      )}
+      {bisaInstruksi && !pesanan.gangguan_kiriman && (
+        <Tombol ragam="garis" disabled={sibuk} onClick={() => lakukan("kirim-instruksi")} className="w-full">
+          Kirim ulang instruksi bayar
         </Tombol>
       )}
       {adaNota && !pesanan.gangguan_kiriman && (
@@ -274,6 +287,164 @@ function PembatalanPenjual({
   );
 }
 
+function PemeriksaanPembayaran({
+  pesanan,
+  onBerubah,
+}: {
+  pesanan: PesananDetail;
+  onBerubah: (isi: PesananDetail) => Promise<unknown>;
+}) {
+  const [alasanBukti, setAlasanBukti] = useState("");
+  const [alasanKait, setAlasanKait] = useState("");
+  const [alasanSengketa, setAlasanSengketa] = useState("");
+  const { sibuk, galat, jalankan } = useAksi();
+
+  const kandidat = pesanan.kandidat_bukti ?? [];
+  const utama = pesanan.bukti[0];
+  const bisaPeriksa =
+    Boolean(utama) &&
+    utama.status !== "cocok" &&
+    ((pesanan.status === "disetujui" &&
+      ["menunggu_bayar", "memeriksa", "perlu_cek"].includes(pesanan.pembayaran?.status ?? "")) ||
+      (pesanan.status === "dibatalkan" && pesanan.alasan_batal === "waktu_habis" && utama.tepat_waktu === true));
+  const sengketaAktif = pesanan.kasus?.find((k) => k.jenis === "sengketa_dana" && k.status === "terbuka");
+  const bisaSengketa = ["disetujui", "diproses", "siap_diambil", "siap_dikirim"].includes(pesanan.status);
+
+  if (!kandidat.length && !bisaPeriksa && !bisaSengketa) return null;
+
+  return (
+    <div className="mt-4 space-y-4">
+      <PesanGalat>{galat}</PesanGalat>
+      {kandidat.map((k) => (
+        <div key={k.pesan_id} className="space-y-3 rounded-2xl border border-garis-tegas p-4">
+          <p className="font-semibold">Foto bukti belum terikat</p>
+          <p className="text-sm text-redup">Dikirim {waktuRingkas(k.dikirim_pada)} ({k.alasan.replaceAll("_", " ")})</p>
+          {k.foto_url && (
+            <a href={k.foto_url} target="_blank" rel="noreferrer" className="inline-block text-sm font-semibold underline">
+              Buka foto bukti
+            </a>
+          )}
+          <Isian label="Alasan keputusan" maxLength={300} value={alasanKait} onChange={(e) => setAlasanKait(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <Tombol
+              ragam="garis"
+              disabled={sibuk || !alasanKait.trim()}
+              onClick={() =>
+                void jalankan(async () => {
+                  await onBerubah(
+                    await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/kaitkan-bukti`, {
+                      versi: pesanan.versi ?? 1,
+                      pesan_id: k.pesan_id,
+                      keputusan: "keluarkan",
+                      alasan: alasanKait,
+                    }),
+                  );
+                })
+              }
+            >
+              Bukan pesanan ini
+            </Tombol>
+            <Tombol
+              ragam="terima"
+              disabled={sibuk || !alasanKait.trim()}
+              onClick={() =>
+                void jalankan(async () => {
+                  await onBerubah(
+                    await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/kaitkan-bukti`, {
+                      versi: pesanan.versi ?? 1,
+                      pesan_id: k.pesan_id,
+                      keputusan: "kaitkan",
+                      alasan: alasanKait,
+                    }),
+                  );
+                })
+              }
+            >
+              Kaitkan ke pesanan
+            </Tombol>
+          </div>
+        </div>
+      ))}
+
+      {bisaPeriksa && utama && (
+        <div className="space-y-3 rounded-2xl border border-garis-tegas p-4">
+          <p className="font-semibold">Pemeriksaan bukti manual</p>
+          <Isian label="Alasan pemeriksaan" maxLength={300} value={alasanBukti} onChange={(e) => setAlasanBukti(e.target.value)} />
+          <div className="grid grid-cols-2 gap-3">
+            <Tombol
+              ragam="bahaya"
+              disabled={sibuk || !alasanBukti.trim()}
+              onClick={() =>
+                void jalankan(async () => {
+                  await onBerubah(
+                    await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/periksa-bukti`, {
+                      versi: pesanan.versi ?? 1,
+                      bukti_id: utama.id,
+                      keputusan: "tolak",
+                      alasan: alasanBukti,
+                    }),
+                  );
+                })
+              }
+            >
+              Tolak bukti
+            </Tombol>
+            <Tombol
+              ragam="terima"
+              disabled={sibuk || !alasanBukti.trim()}
+              onClick={() =>
+                void jalankan(async () => {
+                  await onBerubah(
+                    await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/periksa-bukti`, {
+                      versi: pesanan.versi ?? 1,
+                      bukti_id: utama.id,
+                      keputusan: "terima",
+                      alasan: alasanBukti,
+                    }),
+                  );
+                })
+              }
+            >
+              Terima bukti
+            </Tombol>
+          </div>
+        </div>
+      )}
+
+      {bisaSengketa && (
+        <div className="space-y-3 rounded-2xl border border-garis-tegas p-4">
+          <p className="font-semibold">{sengketaAktif ? "Sengketa dana terbuka" : "Sengketa dana"}</p>
+          {sengketaAktif && <p className="text-sm text-redup">Alasan: {sengketaAktif.alasan}</p>}
+          <Isian
+            label={sengketaAktif ? "Alasan menutup sengketa" : "Alasan sengketa dana"}
+            maxLength={300}
+            value={alasanSengketa}
+            onChange={(e) => setAlasanSengketa(e.target.value)}
+          />
+          <Tombol
+            ragam={sengketaAktif ? "utama" : "garis"}
+            disabled={sibuk || !alasanSengketa.trim()}
+            className="w-full"
+            onClick={() =>
+              void jalankan(async () => {
+                await onBerubah(
+                  await kirim<PesananDetail>("POST", `/api/pesanan/${pesanan.id}/sengketa`, {
+                    versi: pesanan.versi ?? 1,
+                    keputusan: sengketaAktif ? "tutup" : "buka",
+                    alasan: alasanSengketa,
+                  }),
+                );
+              })
+            }
+          >
+            {sengketaAktif ? "Tutup sengketa dana" : "Buka sengketa dana"}
+          </Tombol>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function DetailPesanan({ id }: { id: string }) {
   const { data, error, mutate } = useSWR(`/api/pesanan/${id}`, api<PesananDetail>, { refreshInterval: JEDA_PERIKSA_MS });
   const toko = useSWR("/api/toko-saya", api<Toko>);
@@ -333,10 +504,11 @@ export function DetailPesanan({ id }: { id: string }) {
           {data.catatan && <p className="pb-5">Catatan: {data.catatan}</p>}
           {data.alasan_tolak && <p className="pb-5">Alasan ditolak: {data.alasan_tolak}</p>}
           {data.revisi?.[0] && <RevisiTerkini revisi={data.revisi[0]} />}
-          {(data.bukti.length > 0 || (toko.data?.cara_bayar === "di_muka" && data.status === "menunggu")) && (
+          {(data.bukti.length > 0 || (toko.data?.cara_bayar === "di_muka" && (data.status === "menunggu" || data.status === "disetujui"))) && (
             <BuktiPembayaran bukti={data.bukti} />
           )}
           <Keputusan pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
+          <PemeriksaanPembayaran pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
           <PembatalanPenjual pesanan={data} onBerubah={(isi) => mutate(isi, { revalidate: false })} />
         </section>
 

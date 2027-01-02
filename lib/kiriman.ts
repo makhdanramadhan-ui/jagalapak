@@ -21,21 +21,30 @@ type Kiriman = {
   token: string | null;
 };
 
+export function susunInstruksi(
+  kode: string,
+  total: number,
+  durasiDetik: number,
+  tujuanSnapshot: Pick<Toko, "qris_url" | "rekening" | "nama_penerima">,
+): { isi: string; foto?: string } {
+  const tujuan = tujuanBayar(tujuanSnapshot);
+  if (!tujuan.length) throw new Error("Tujuan belum tersedia");
+  const durasi = durasiDetik === 120 ? "2 menit" : "3 jam";
+  const isi = [
+    `Pesanan ${kode} disetujui. Pembayaran ${rupiah(total)}.`,
+    ...tujuan,
+    `Kirim foto bukti pembayaran untuk ${kode} di sini dalam ${durasi} sejak pesan ini terkirim, Kak.`,
+  ].join("\n");
+  return { isi, foto: tujuanSnapshot.qris_url ?? undefined };
+}
+
 function susun(j: Kiriman) {
   if (j.jenis === "kirim_nota") {
     const url = process.env.APP_URL?.trim().replace(/\/$/, "");
     if (!url || !j.token || j.kanal === "uji") throw new Error("Nota tidak tersedia");
     return { isi: `Pesanan ${j.kode} selesai dan lunas. Total ${rupiah(j.total)}. Terima kasih, Kak!\nNota: ${url}/nota/${j.token}` };
   }
-  const tujuan = tujuanBayar(j.tujuan);
-  if (!tujuan.length) throw new Error("Tujuan belum tersedia");
-  const durasi = j.durasi === 120 ? "2 menit" : "3 jam";
-  const isi = [
-    `Pesanan ${j.kode} disetujui. Pembayaran ${rupiah(j.total)}.`,
-    ...tujuan,
-    `Kirim foto bukti pembayaran untuk ${j.kode} di sini dalam ${durasi} sejak pesan ini terkirim, Kak.`,
-  ].join("\n");
-  return { isi, foto: j.tujuan.qris_url ?? undefined };
+  return susunInstruksi(j.kode, j.total, j.durasi, j.tujuan);
 }
 
 async function prosesSatu(): Promise<void> {
