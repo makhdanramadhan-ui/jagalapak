@@ -9,7 +9,7 @@ export default async function HalamanMasuk({ searchParams }: PageProps<"/masuk">
   return (
     <FormulirAkun
       daftar={false}
-      lanjut={tujuanSah(lanjut)}
+      lanjut={lanjut ? tujuanSah(lanjut) : "/"}
       google={await googleAktif()}
       galatAwal={gagal === "google" ? "Belum berhasil masuk dengan Google. Coba lagi." : undefined}
     />

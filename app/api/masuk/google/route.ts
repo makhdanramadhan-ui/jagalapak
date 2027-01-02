@@ -37,7 +37,8 @@ export async function GET(request: Request) {
       return hasil;
     }
     const { nama } = await ambilTokoSaya();
-    const jalur = nama === null ? "/mulai" : tujuanSah(searchParams.get("lanjut"));
+    const tujuan = searchParams.get("lanjut");
+    const jalur = tujuan ? tujuanSah(tujuan) : "/";
     return arahkan(jalur + (nama === null ? "?masuk=google_baru" : "?masuk=google"));
   } catch {
     return arahkan(gagal);

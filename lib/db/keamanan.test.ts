@@ -67,7 +67,7 @@ it("callback hanya menerima satu kode dan sesi yang berhasil ditukar", async () 
   tukar.mockResolvedValueOnce({error:{}}).mockResolvedValue({data:{session:{}}});
   expect((await masuk("code=x")).headers.get("location")).toBe(gagal);
   ambilTokoSaya.mockResolvedValueOnce({nama:null}).mockResolvedValue({nama:"Toko"});
-  expect((await masuk("code=x")).headers.get("location")).toBe(asal+"/mulai?masuk=google_baru");
+  expect((await masuk("code=x")).headers.get("location")).toBe(asal+"/?masuk=google_baru");
   expect((await masuk("code=x&lanjut=//asing.test")).headers.get("location")).toBe(asal+"/dashboard?masuk=google");
   const hasil=await masuk("code=x&lanjut=/dashboard/notifikasi");
   expect(hasil.headers.get("location")).toBe(asal+"/dashboard/notifikasi?masuk=google");
