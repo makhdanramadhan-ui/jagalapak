@@ -92,3 +92,6 @@ jobs:
 
       - name: Uji Phase 6.4
         run: node scripts/fase-6.4/uji.mjs
+
+      - name: Uji Phase 6.5
+        run: node scripts/fase-6.5/uji.mjs

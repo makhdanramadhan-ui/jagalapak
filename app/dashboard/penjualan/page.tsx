@@ -91,6 +91,9 @@ export default function HalamanPenjualan() {
     api<Ringkasan>(`/api/ringkasan?${rentang(Number(hari))}`),
   );
 
+  const adaAktivitas = Boolean(
+    data && (data.jumlah_pesanan > 0 || data.total_penjualan !== 0 || data.harian.some((h) => h.total !== 0)),
+  );
   const rataRata = data && data.jumlah_pesanan > 0 ? Math.round(data.total_penjualan / data.jumlah_pesanan) : 0;
   const puncak = data && data.harian.length > 0 ? data.harian.reduce((a, b) => (b.total > a.total ? b : a), data.harian[0]) : null;
 
@@ -101,8 +104,8 @@ export default function HalamanPenjualan() {
       <div className="mt-8">
         {error && !data && <Gagal galat={error} onUlang={() => void mutate()} />}
         {!error && !data && <Memuat />}
-        {data?.jumlah_pesanan === 0 && <Kosong>Belum ada penjualan</Kosong>}
-        {data && data.jumlah_pesanan > 0 && (
+        {data && !adaAktivitas && <Kosong>Belum ada penjualan</Kosong>}
+        {data && adaAktivitas && (
           <div className="grid gap-5">
             <section aria-label="Ringkasan penjualan" className="grid gap-4 sm:grid-cols-3">
               <div className="rounded-3xl bg-putih p-5">
@@ -128,10 +131,12 @@ export default function HalamanPenjualan() {
             <div className="rounded-3xl bg-putih p-6">
               <GrafikHarian key={hari} harian={data.harian} />
             </div>
-            <section className="rounded-3xl bg-putih p-6">
-              <h2 className="mb-5 font-serif text-2xl">Paling laku</h2>
-              <KueTerlaris terlaris={data.terlaris} />
-            </section>
+            {data.terlaris.length > 0 && (
+              <section className="rounded-3xl bg-putih p-6">
+                <h2 className="mb-5 font-serif text-2xl">Paling laku</h2>
+                <KueTerlaris terlaris={data.terlaris} />
+              </section>
+            )}
           </div>
         )}
       </div>
