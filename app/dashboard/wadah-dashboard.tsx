@@ -27,7 +27,7 @@ export function IdentitasToko() {
   if (!data?.nama) return null;
 
   return (
-    <div className="mx-3 mt-2 mb-3 rounded-2xl border border-garis bg-toko-muda/70 p-3 md:mt-4 md:mb-0">
+    <div className="mx-5 mt-2 rounded-2xl border border-garis bg-toko-muda/70 p-3.5 md:mx-3 md:mt-4">
       <div className="flex items-center gap-2.5">
         {data.logo_url ? (
           <LogoToko url={data.logo_url} className="size-10 shrink-0" />

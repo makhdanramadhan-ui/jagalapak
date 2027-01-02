@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Toko saya" };
 export default function TataLetakDashboard({ children }: LayoutProps<"/dashboard">) {
   return (
     <WadahDashboard>
-      <div className="bg-putih md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto">
+      <div className="bg-putih pb-4 md:sticky md:top-0 md:flex md:h-dvh md:flex-col md:overflow-y-auto md:pb-0">
         <Tenda className="hidden md:block" />
         <div className="px-5 py-1 md:pt-6">
           <Merek />
