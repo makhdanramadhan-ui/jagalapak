@@ -1,5 +1,5 @@
 import type { Pesan, Produk, Toko } from "@/lib/tipe";
-import { api } from "./api";
+import { kirim } from "./api";
 
 const SISI_TERPANJANG = 1400;
 const MUTU = 0.82;
@@ -22,13 +22,14 @@ async function kecilkan(foto: File): Promise<Blob> {
   );
 }
 
-async function unggah<T>(alamat: string, foto: File): Promise<T> {
+async function unggah<T>(alamat: string, foto: File, kunci?: string): Promise<T> {
   const isian = new FormData();
   isian.set("foto", await kecilkan(foto), "foto.jpg");
-  return api<T>(alamat, { method: "POST", body: isian });
+  return kirim<T>("POST", alamat, isian, kunci);
 }
 
 export const unggahFoto = (produkId: string, foto: File) => unggah<Produk>(`/api/produk/${produkId}/foto`, foto);
 export const unggahQris = (foto: File) => unggah<Toko>("/api/toko-saya/qris", foto);
 export const unggahLogo = (foto: File) => unggah<Toko>("/api/toko-saya/logo", foto);
-export const kirimFotoChat = (slug: string, foto: File) => unggah<Pesan[]>(`/api/toko/${slug}/chat/foto`, foto);
+export const kirimFotoChat = (slug: string, foto: File, kunci?: string) =>
+  unggah<Pesan[]>(`/api/toko/${slug}/chat/foto`, foto, kunci);

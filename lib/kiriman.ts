@@ -13,12 +13,13 @@ type Kiriman = {
   pelanggan: string;
   kanal: Kanal;
   sewa: string;
-  kode: string;
-  jenis: "kirim_instruksi" | "kirim_nota";
-  total: number;
-  durasi: number;
-  tujuan: Pick<Toko, "qris_url" | "rekening" | "nama_penerima">;
-  token: string | null;
+  kode?: string;
+  jenis: "kirim_instruksi" | "kirim_nota" | "kirim_balasan";
+  total?: number;
+  durasi?: number;
+  tujuan?: Pick<Toko, "qris_url" | "rekening" | "nama_penerima">;
+  token?: string | null;
+  isi?: string | null;
 };
 
 export function susunInstruksi(
@@ -38,13 +39,18 @@ export function susunInstruksi(
   return { isi, foto: tujuanSnapshot.qris_url ?? undefined };
 }
 
-function susun(j: Kiriman) {
+function susun(j: Kiriman): { isi: string; foto?: string } {
+  if (j.jenis === "kirim_balasan") {
+    const isi = j.isi?.trim();
+    if (!isi) throw new Error("Isi balasan kosong");
+    return { isi };
+  }
   if (j.jenis === "kirim_nota") {
     const url = process.env.APP_URL?.trim().replace(/\/$/, "");
     if (!url || !j.token || j.kanal === "uji") throw new Error("Nota tidak tersedia");
-    return { isi: `Pesanan ${j.kode} selesai dan lunas. Total ${rupiah(j.total)}. Terima kasih, Kak!\nNota: ${url}/nota/${j.token}` };
+    return { isi: `Pesanan ${j.kode} selesai dan lunas. Total ${rupiah(j.total ?? 0)}. Terima kasih, Kak!\nNota: ${url}/nota/${j.token}` };
   }
-  return susunInstruksi(j.kode, j.total, j.durasi, j.tujuan);
+  return susunInstruksi(j.kode ?? "", j.total ?? 0, j.durasi ?? 0, j.tujuan!);
 }
 
 async function prosesSatu(): Promise<void> {

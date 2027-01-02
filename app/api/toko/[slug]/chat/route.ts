@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
-import { percakapanSesi, simpanPesanMasuk } from "@/lib/db/publik";
+import { percakapanSesi, simpanPesanWeb } from "@/lib/db/publik";
 import { bacaBody, jawab, kunciIdempotensi, periksaAsal } from "@/lib/db/respons";
 import { bacaChat, mulaiChat } from "@/lib/db/sesi-chat";
 import { jawabTeks } from "@/lib/pesan-masuk";
@@ -17,10 +18,11 @@ export function POST(request: Request, { params }: RouteContext<"/api/toko/[slug
     periksaAsal(request);
     const kunci = kunciIdempotensi(request);
     const { pesan } = await bacaBody(request, skema);
+    const sidik = createHash("sha256").update(pesan).digest("hex");
     const { id, toko_id, kanal, id_kanal } = await mulaiChat((await params).slug, request);
-    const sumber = await simpanPesanMasuk(id, pesan, {
-      id: `pesan:${kunci}`,
-      waktu: new Date().toISOString(),
+    const sumber = await simpanPesanWeb(toko_id, id, pesan, {
+      kunci,
+      sidik,
       akun: "web:chat",
     });
     if (sumber) await jawabTeks(id, pesan);
