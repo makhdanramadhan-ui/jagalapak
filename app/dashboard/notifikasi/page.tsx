@@ -41,12 +41,14 @@ export default function Notifikasi() {
     {!error && !data && <p>Memuat riwayat…</p>}
     {!error && data?.item.length===0 && <p>Belum ada notifikasi di sini.</p>}
     {!error && data?.item.map(n=>{
-      const tujuan=n.pesanan_id?"/dashboard/pesanan/"+n.pesanan_id:
+      const jangkar = /refund/i.test(n.kategori) ? "#refund" : /(bukti|sengketa)/i.test(n.kategori) ? "#bukti" : "";
+      const tujuan=n.pesanan_id?"/dashboard/pesanan/"+n.pesanan_id+jangkar:
         n.pelanggan_id?"/dashboard/chat?pelanggan="+n.pelanggan_id:null;
       return <article key={n.id} className="space-y-2 rounded-3xl bg-putih p-5">
         <p className="font-semibold first-letter:uppercase">{n.kategori.replaceAll("_"," ")}</p>
         <time className="text-sm text-redup" dateTime={n.dibuat_pada}>{new Date(n.dibuat_pada).toLocaleString("id-ID")}</time>
         {n.perlu_tindakan && !n.selesai_pada && <p className="font-semibold text-beri">Perlu tindakan</p>}
+        {n.perlu_tindakan && n.selesai_pada && <p className="text-sm font-medium text-pandan">Sudah ditindaklanjuti</p>}
         <div className="flex flex-wrap items-center gap-4">
           {tujuan && <Link href={tujuan} className="font-semibold underline">Buka {n.pesanan_id?"pesanan":"percakapan"}</Link>}
           {!n.dibaca_pada && <Tombol ragam="garis" disabled={sibuk} onClick={()=>void jalankan(async()=>{

@@ -7,6 +7,7 @@ import { KabarToko } from "./kabar-toko";
 import { Keluar } from "./keluar";
 import { Navigasi } from "./navigasi";
 import { KabarPerangkat } from "./perangkat";
+import { RingkasanNotifikasi } from "./ringkasan-notifikasi";
 import { IdentitasToko, WadahDashboard } from "./wadah-dashboard";
 
 export const metadata: Metadata = { title: "Toko saya" };
@@ -29,6 +30,7 @@ export default function TataLetakDashboard({ children }: LayoutProps<"/dashboard
       </div>
       <main className="mx-auto w-full max-w-5xl px-5 pt-6 pb-28 md:px-10 md:pt-10 md:pb-16">
         <KabarMasuk className="mb-6" />
+        <RingkasanNotifikasi />
         <KabarToko />
         <KabarPerangkat />
         {children}
