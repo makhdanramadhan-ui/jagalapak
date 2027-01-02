@@ -104,6 +104,24 @@ function langkahBayar(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string
   return "Langkah sekarang: bayar. Penjual mau menambah cara bayar. Tanyakan bank atau e-wallet apa, nomornya, dan atas nama siapa, lalu simpan.";
 }
 
+const TANYA_WARNA = /warna/i;
+const INFO_TELEGRAM = /t\.me\/|telegram/i;
+
+function langkahCoba(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string | null {
+  if (kemajuan.berikutnya !== "coba") return null;
+  const sudahTanyaWarna = obrolan.some((p) => p.dari === "agen" && TANYA_WARNA.test(p.isi));
+  if (!sudahTanyaWarna) {
+    return "Langkah sekarang: coba (pilih warna). Tanyakan penjual mau warna apa untuk tampilan tokonya (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Hijau; Biru; Ungu; Pink.";
+  }
+  const sudahInfoTele = obrolan.some((p) => p.dari === "agen" && INFO_TELEGRAM.test(p.isi));
+  if (!sudahInfoTele && toko.slug) {
+    const bot = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "Kuelolabot").replace(/^@/, "");
+    const linkTele = `https://t.me/${bot}?start=${toko.slug}`;
+    return `Langkah sekarang: coba (info asisten AI Telegram). WAJIB jelaskan dengan antusias bahwa kamu sudah menyiapkan asisten AI toko lewat Telegram (@${bot}) agar pembeli bisa chat dan memesan kue 24 jam lewat Telegram selain chat di website katalog. Cantumkan langsung link bot Telegram tokonya persis seperti ini: ${linkTele} dan sarankan penjual menempelkan link tersebut di bio Instagram atau bio akun media sosial lainnya (bisa juga lewat tombol "Salin link Telegram (bio IG)" di bawah). Setelah itu ajak penjual mencoba jadi pembeli atau langsung periksa dan buka toko. Tombol: Lewati dulu; Nanti saya coba.`;
+  }
+  return null;
+}
+
 function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kemajuan: Kemajuan, obrolan: Ucapan[]): string {
   const status = kemajuan.langkah
     .map((l) => `${l.kunci}: ${l.selesai ? "selesai" : l.dilewati ? "dilewati" : "belum"}`)
@@ -111,7 +129,7 @@ function instruksi(toko: Toko, produk: Produk[], pengetahuan: Pengetahuan[], kem
   const langkahBiasa = kemajuan.berikutnya
     ? `Langkah sekarang: ${kemajuan.berikutnya}. ${PANDUAN_LANGKAH[kemajuan.berikutnya]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
-  const berikutnya = langkahBayar(toko, obrolan, kemajuan) ?? langkahBiasa;
+  const berikutnya = langkahBayar(toko, obrolan, kemajuan) ?? langkahCoba(toko, obrolan, kemajuan) ?? langkahBiasa;
   return `Kamu AI Builder Kuelola yang membantu penjual kue rumahan menyiapkan sistem toko online (website katalog pembeli, dashboard admin, dan agen AI toko) lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA
