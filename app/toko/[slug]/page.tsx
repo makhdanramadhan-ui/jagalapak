@@ -1,5 +1,6 @@
-import { ArrowLeft, Clock, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
+import { ArrowLeft, Clock, LogIn, MapPin, MessageCircle, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { FotoKue } from "@/components/ui/foto-kue";
@@ -84,44 +85,71 @@ export default async function HalamanKatalog({ params }: PageProps<"/toko/[slug]
   if (!isi) notFound();
   const { toko, produk, milikSendiri, aktif, terimaFoto } = isi;
 
+  const tokoContoh = slug === "kue-bunda";
+  const tampilBarAtas = tokoContoh || milikSendiri;
+
   return (
     <div
       data-warna={toko.warna}
       style={gayaWarna(toko.warna)}
       className="min-h-dvh bg-toko-muda pb-32"
     >
-      <div className="bg-putih">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5">
-          <TautanTombol ragam="polos" href="/">
-            <ArrowLeft aria-hidden className="size-5" />
-            <span>
-              Halaman utama<span className="max-sm:hidden"> Kuelola</span>
-            </span>
-          </TautanTombol>
-          {milikSendiri ? (
-            <div className="contents items-center gap-x-4 sm:flex">
-              <span className="max-sm:order-last max-sm:w-full max-sm:pb-3">{aktif ? "Ini website katalog untuk pembeli" : "Toko Anda belum dibuka"}</span>
-              <TautanTombol ragam="polos" href={aktif ? "/dashboard" : "/mulai"}>
-                {aktif ? (
-                  <span>
-                    <span className="max-sm:hidden">Masuk ke dashboard</span>
-                    <span className="sm:hidden">Dashboard</span> admin
-                  </span>
-                ) : (
-                  "Lanjut siapkan"
-                )}
+      {tampilBarAtas && (
+        <div className="bg-putih">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5">
+            {tokoContoh ? (
+              <TautanTombol ragam="polos" href="/">
+                <ArrowLeft aria-hidden className="size-5" />
+                <span>
+                  Halaman utama<span className="max-sm:hidden"> Kuelola</span>
+                </span>
               </TautanTombol>
-            </div>
-          ) : (
-            <TautanTombol ragam="polos" href={akun ? `/toko/${slug}/pesanan-saya` : `/toko/${slug}/masuk`}>
-              <ShoppingBag aria-hidden className="size-4" />
-              <span>{akun ? `Pesanan saya (@${akun.username})` : "Masuk / Pesanan saya"}</span>
-            </TautanTombol>
-          )}
+            ) : (
+              <span />
+            )}
+            {milikSendiri && (
+              <div className="contents items-center gap-x-4 sm:flex">
+                <span className="max-sm:order-last max-sm:w-full max-sm:pb-3">{aktif ? "Ini website katalog untuk pembeli" : "Toko Anda belum dibuka"}</span>
+                <TautanTombol ragam="polos" href={aktif ? "/dashboard" : "/mulai"}>
+                  {aktif ? (
+                    <span>
+                      <span className="max-sm:hidden">Masuk ke dashboard</span>
+                      <span className="sm:hidden">Dashboard</span> admin
+                    </span>
+                  ) : (
+                    "Lanjut siapkan"
+                  )}
+                </TautanTombol>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
       <Tenda />
-      <header className="mx-auto max-w-3xl px-5 pt-10 text-center sm:pt-14">
+      {!milikSendiri && (
+        <div className="mx-auto flex max-w-6xl justify-end px-5 pt-4">
+          <Link
+            href={akun ? `/toko/${slug}/pesanan-saya` : `/toko/${slug}/masuk`}
+            className="inline-flex min-h-10 items-center gap-2 rounded-full bg-putih/95 px-4 text-sm font-semibold text-toko shadow-sm ring-1 ring-toko/15 transition-all hover:bg-putih hover:ring-toko/35"
+          >
+            {akun ? (
+              <>
+                <ShoppingBag aria-hidden className="size-4" />
+                <span>Pesanan saya</span>
+                <span className="rounded-full bg-toko-muda px-2 py-0.5 text-xs font-semibold text-toko">
+                  @{akun.username}
+                </span>
+              </>
+            ) : (
+              <>
+                <LogIn aria-hidden className="size-4" />
+                <span>Masuk</span>
+              </>
+            )}
+          </Link>
+        </div>
+      )}
+      <header className="mx-auto max-w-3xl px-5 pt-6 text-center sm:pt-10">
         {toko.logo_url && <LogoToko url={toko.logo_url} className="mx-auto mb-5 size-32 sm:size-40" />}
         <h1 className="font-serif text-5xl leading-tight tracking-[-0.02em] text-toko sm:text-7xl">{toko.nama}</h1>
         {toko.deskripsi && <p className="mx-auto mt-4 max-w-[45ch] text-xl">{toko.deskripsi}</p>}
