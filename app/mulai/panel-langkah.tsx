@@ -8,20 +8,31 @@ import { TombolFoto, TombolQris } from "@/components/ui/tombol-foto";
 import { api } from "@/lib/klien/api";
 import type { Kemajuan, Produk, Toko } from "@/lib/tipe";
 
-function PanelFoto({ onBerubah, onLengkap }: { onBerubah: () => Promise<unknown>; onLengkap: () => void }) {
+function PanelFoto({
+  tampilSemua,
+  onBerubah,
+  onLengkap,
+}: {
+  tampilSemua: boolean;
+  onBerubah: () => Promise<unknown>;
+  onLengkap: () => void;
+}) {
   const { data, mutate } = useSWR("/api/produk", api<Produk[]>);
   const tanpaFoto = (produk: Produk[] = []) => produk.filter((p) => p.aktif && !p.foto_url);
+  const daftar = tampilSemua ? (data ?? []).filter((p) => p.aktif) : tanpaFoto(data);
 
   async function selesai() {
-    if (tanpaFoto(await mutate()).length === 0) onLengkap();
+    if (!tampilSemua && tanpaFoto(await mutate()).length === 0) onLengkap();
     else await onBerubah();
   }
 
+  if (daftar.length === 0) return null;
+
   return (
     <ul className="max-h-60 divide-y divide-garis overflow-y-auto rounded-2xl bg-lembut px-4">
-      {tanpaFoto(data).map((p) => (
+      {daftar.map((p) => (
         <li key={p.id} className="flex items-center gap-3 py-3">
-          <FotoKue url={null} nama={p.nama} sizes="56px" className="size-14 shrink-0 rounded-xl" />
+          <FotoKue url={p.foto_url} nama={p.nama} sizes="56px" className="size-14 shrink-0 rounded-xl" />
           <p className="min-w-0 flex-1 truncate font-semibold">{p.nama}</p>
           <TombolFoto kue={p} onSelesai={selesai} />
         </li>
@@ -60,18 +71,31 @@ function PanelCoba() {
 type Props = {
   kemajuan: Kemajuan;
   membahasFoto: boolean;
+  tampilSemuaFoto: boolean;
   menungguQris: boolean;
+  qrisTerpasang: boolean;
   onBerubah: () => Promise<unknown>;
   onFotoLengkap: () => void;
   onQrisTerpasang: () => void;
 };
 
-export function PanelLangkah({ kemajuan, membahasFoto, menungguQris, onBerubah, onFotoLengkap, onQrisTerpasang }: Props) {
-  if (menungguQris || kemajuan.berikutnya === "bayar") {
-    return <TombolQris terpasang={false} className="w-full" onSelesai={onQrisTerpasang} />;
+export function PanelLangkah({
+  kemajuan,
+  membahasFoto,
+  tampilSemuaFoto,
+  menungguQris,
+  qrisTerpasang,
+  onBerubah,
+  onFotoLengkap,
+  onQrisTerpasang,
+}: Props) {
+  if (menungguQris) {
+    return <TombolQris terpasang={qrisTerpasang} className="w-full" onSelesai={onQrisTerpasang} />;
   }
   if (kemajuan.berikutnya === "foto") {
-    return membahasFoto ? <PanelFoto onBerubah={onBerubah} onLengkap={onFotoLengkap} /> : null;
+    return membahasFoto ? (
+      <PanelFoto tampilSemua={tampilSemuaFoto} onBerubah={onBerubah} onLengkap={onFotoLengkap} />
+    ) : null;
   }
   if (kemajuan.berikutnya === "coba") return <PanelCoba />;
   if (kemajuan.berikutnya === null) {

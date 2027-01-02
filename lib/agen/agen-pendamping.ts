@@ -26,9 +26,9 @@ const ATURAN_KLAIM: AturanKlaim[] = [
 ];
 
 const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
-  nama: "Tanyakan nama usahanya.",
+  nama: "Tanyakan nama usahanya. Setelah nama tersimpan, lanjut ke langkah 2 (katalog website pembeli): tanyakan warna tampilan website katalog toko (bebas warna apa saja atau kode hex seperti #7c3aed). Tombol: Cokelat; Merah; Ungu; Pink.",
   produk:
-    'Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: harganya untuk satu apa. Tombol: Loyang; Kotak; Toples; Buah; Potong. Lalu sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
+    'Langkah 2 menyiapkan website katalog pembeli: (1) kalau warna tampilan website katalog belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink. (2) Tanyakan satu kue yang paling laku dan harganya. Untuk tiap kue cari tahu juga: harganya untuk satu apa. Tombol: Loyang; Kotak; Toples; Buah. Lalu sudah jadi atau dibuat setelah dipesan; kalau sudah jadi, stoknya berapa; kalau dibuat setelah dipesan, apa yang perlu ditanyakan ke pembeli (rasa, ukuran, tulisan).',
   foto: "Minta penjual menekan tombol kamera di layar untuk menambahkan foto kue, atau tawarkan lewati. Tombol: Lewati dulu; Tambah kue lain.",
   jadwal:
     "Tanyakan empat hal, satu per satu. Pertama, toko buka hari apa saja. Tombol: Setiap hari; Senin-Sabtu; Senin-Jumat. Kedua, buka jam berapa sampai jam berapa, dengan contoh 08.00-17.00. Ketiga, kue paling cepat dipesan berapa hari sebelumnya. Tombol: Hari itu juga; 1 hari sebelumnya; 2 hari sebelumnya; 3 hari sebelumnya. Keempat, sehari sanggup membuat berapa pesanan. Panggil simpan_jadwal sekali, setelah keempatnya dijawab.",
@@ -36,7 +36,7 @@ const PANDUAN_LANGKAH: Record<KunciLangkah, string> = {
     "Tanyakan kapan pembeli membayar. Tombol: Bayar di muka; Bayar saat diambil; Lewati dulu. Kalau di muka, tanyakan pembeli bisa membayar lewat apa saja dan sebutkan boleh lebih dari satu. Tombol: QRIS; Transfer bank; GoPay, DANA, atau OVO; Semuanya. Lalu urus tiap metode satu per satu. QRIS: minta penjual menekan tombol Pasang foto QRIS di layar dan tunggu fotonya. Transfer bank: tanyakan bank apa saja, lalu nomor rekening dan atas nama siapa untuk tiap bank. E-wallet: tanyakan nomor dan atas nama siapa untuk tiap e-wallet. Memilih QRIS bukan berarti melewati langkah ini.",
   aturan:
     "Tanyakan satu per satu. Pertama, pesanan diambil sendiri atau bisa diantar. Tombol: Diambil sendiri; Bisa diantar; Lewati dulu. Kalau bisa diantar, JANGAN PERNAH mengarang angka ongkir atau radius; tanyakan semua yang belum disebut penjual satu per satu: (1) apakah ada batas maksimal radius/jarak antar dari toko (berapa km/meter, area mana saja, atau tanpa batas), (2) apakah ada ongkir atau gratis (Tombol: Gratis; Ada ongkir), (3) kalau ada ongkir, tanyakan sistemnya fleksibel sesuai mau penjual — apakah dipatok satu harga sama semua, bertingkat per radius/zona (misalnya <=1 km 10rb, >1 km 20rb), atau per satuan jarak (misalnya 1rb per 100 meter atau 5rb per km) beserta nominalnya. Simpan persis sesuai sistem penjual lewat simpan_pengantaran (pakai ongkir untuk tarif tetap/gratis, tarif untuk tarif bertingkat, atau aturan_tarif untuk tarif per meter/km). Jangan menolak atau membatasi sistem ongkir penjual. Setelah itu tanyakan bagaimana kalau pembeli batal dan simpan lewat simpan_pengetahuan. Boleh dilewati.",
-  coba: "Lakukan tiga hal satu per satu. Pertama, kalau warna toko belum pernah ditanyakan di obrolan, tanyakan mau warna apa (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink. Kedua, kalau belum pernah menanyakan bot Telegram, tanyakan apakah penjual juga mau mengaktifkan link chat bot Telegram 24 jam (@Kuelolabot) untuk ditaruh di bio Instagram, atau cukup chat di website katalog saja. Tombol: Aktifkan Telegram; Chat web saja. Kalau penjual mau Telegram, berikan link Telegram tokonya dari KEADAAN SEKARANG agar bisa langsung disalin dan ditempel di bio Instagram. Ketiga, ajak penjual menekan tombol Coba jadi pembeli untuk melihat asistennya bekerja. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
+  coba: "Fokus langkah ini hanya mencoba agen AI toko dan berbagi link bot Telegram (JANGAN menanyakan warna toko lagi di langkah ini). Kalau penjual bertanya cara mencoba, jelaskan bahwa penjual cukup menekan tombol 'Coba jadi pembeli' di bagian bawah layar untuk langsung tes chat dengan agen AI tokonya, atau tekan 'Salin link Telegram (bio IG)' untuk menyalin link bot Telegram 24 jam, atau tekan 'Periksa toko' di kanan atas untuk mengecek dan membuka toko. Boleh dilewati. Tombol: Lewati dulu; Nanti saya coba.",
 };
 
 function tanpaDaftarTombol(balasan: string): string {
@@ -107,17 +107,22 @@ function langkahBayar(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string
 const TANYA_WARNA = /warna/i;
 const INFO_TELEGRAM = /t\.me\/|telegram/i;
 
-function langkahCoba(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string | null {
-  if (kemajuan.berikutnya !== "coba") return null;
+function langkahKatalog(obrolan: Ucapan[], kemajuan: Kemajuan): string | null {
+  if (kemajuan.berikutnya !== "produk") return null;
   const sudahTanyaWarna = obrolan.some((p) => p.dari === "agen" && TANYA_WARNA.test(p.isi));
   if (!sudahTanyaWarna) {
-    return "Langkah sekarang: coba (pilih warna). Tanyakan penjual mau warna apa untuk tampilan tokonya (bebas warna apa saja atau kode hex seperti #7c3aed; untuk warna selain cokelat, merah, hijau, biru, pink, krem, ungu, ubah ke kode hex #rrggbb lalu simpan lewat simpan_profil). Tombol: Cokelat; Merah; Ungu; Pink.";
+    return "Langkah sekarang: produk (tampilan website katalog pembeli). Kalau pesan terakhir penjual berisi warna, simpan lewat simpan_profil (bebas warna apa saja atau kode hex #rrggbb) lalu langsung tanyakan kue andalan dan harganya. Kalau pesan terakhir penjual berisi kue, simpan dulu kuenya lewat simpan_produk lalu tanyakan warna tampilan website katalognya. Kalau belum keduanya, tanyakan mau warna apa untuk tampilan website katalog pembeli toko Kakak (bebas warna apa saja atau kode hex seperti #7c3aed). Tombol: Cokelat; Merah; Ungu; Pink.";
   }
+  return null;
+}
+
+function langkahCoba(toko: Toko, obrolan: Ucapan[], kemajuan: Kemajuan): string | null {
+  if (kemajuan.berikutnya !== "coba") return null;
   const sudahInfoTele = obrolan.some((p) => p.dari === "agen" && INFO_TELEGRAM.test(p.isi));
   if (!sudahInfoTele && toko.slug) {
     const bot = (process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || "Kuelolabot").replace(/^@/, "");
     const linkTele = `https://t.me/${bot}?start=${toko.slug}`;
-    return `Langkah sekarang: coba (info asisten AI Telegram). WAJIB jelaskan dengan antusias bahwa kamu sudah menyiapkan asisten AI toko lewat Telegram (@${bot}) agar pembeli bisa chat dan memesan kue 24 jam lewat Telegram selain chat di website katalog. Cantumkan langsung link bot Telegram tokonya persis seperti ini: ${linkTele} dan sarankan penjual menempelkan link tersebut di bio Instagram atau bio akun media sosial lainnya (bisa juga lewat tombol "Salin link Telegram (bio IG)" di bawah). Setelah itu ajak penjual mencoba jadi pembeli atau langsung periksa dan buka toko. Tombol: Lewati dulu; Nanti saya coba.`;
+    return `Langkah sekarang: coba (info asisten AI Telegram). WAJIB jelaskan dengan antusias bahwa kamu sudah menyiapkan asisten AI toko lewat Telegram (@${bot}) agar pembeli bisa chat dan memesan kue 24 jam lewat Telegram selain chat di website katalog. Cantumkan langsung link bot Telegram tokonya persis seperti ini: ${linkTele} dan sarankan penjual menempelkan link tersebut di bio Instagram atau bio akun media sosial lainnya (bisa juga lewat tombol "Salin link Telegram (bio IG)" di bawah). Setelah itu ajak penjual mencoba jadi pembeli lewat tombol "Coba jadi pembeli" di bawah, atau langsung periksa dan buka toko. Tombol: Lewati dulu; Nanti saya coba.`;
   }
   return null;
 }
@@ -139,7 +144,10 @@ function instruksi(
     ? `Langkah sekarang: ${target}. ${PANDUAN_LANGKAH[target]}`
     : "Semua langkah beres. Ajak penjual memeriksa semuanya, lalu menekan tombol Buka toko.";
   const berikutnya =
-    langkahBayar(toko, obrolan, kemajuanFokus) ?? langkahCoba(toko, obrolan, kemajuanFokus) ?? langkahBiasa;
+    langkahKatalog(obrolan, kemajuanFokus) ??
+    langkahBayar(toko, obrolan, kemajuanFokus) ??
+    langkahCoba(toko, obrolan, kemajuanFokus) ??
+    langkahBiasa;
   return `Kamu AI Builder Kuelola yang membantu penjual kue rumahan menyiapkan sistem toko online (website katalog pembeli, dashboard admin, dan agen AI toko) lewat obrolan. Penjual jago membuat kue tetapi tidak mengerti teknologi.
 
 CARA BICARA

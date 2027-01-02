@@ -48,8 +48,8 @@ const PEMBUKA_LANGKAH: Record<KunciLangkah, { isi: string; pilihan: string[] }> 
     pilihan: [],
   },
   produk: {
-    isi: 'Oke Kak, kita atur ulang daftar kuenya ya. Kue apa yang mau dijual dan berapa harganya? Contohnya "Brownies 55rb".',
-    pilihan: [],
+    isi: 'Oke Kak, kita atur ulang website katalog dan daftar kuenya ya. Mau ubah warna tampilan katalog (bebas warna atau kode hex seperti #7c3aed) atau tambah/ubah kue?',
+    pilihan: ["Cokelat", "Merah", "Ungu", "Pink"],
   },
   foto: {
     isi: "Oke Kak, kita kembali ke langkah foto kue. Silakan tekan tombol kamera di bawah untuk memasang foto, atau lewati dulu.",
@@ -68,8 +68,8 @@ const PEMBUKA_LANGKAH: Record<KunciLangkah, { isi: string; pilihan: string[] }> 
     pilihan: ["Diambil sendiri", "Bisa diantar", "Lewati dulu"],
   },
   coba: {
-    isi: "Oke Kak, kita atur ulang warna toko dan link bot Telegram. Mau pilih warna apa untuk tampilan toko? Boleh warna apa saja atau kode hex seperti #7c3aed.",
-    pilihan: ["Cokelat", "Merah", "Ungu", "Pink"],
+    isi: 'Oke Kak, silakan tekan tombol "Coba jadi pembeli" di bawah untuk tes chat dengan agen AI toko, atau "Salin link Telegram (bio IG)" untuk dipasang di bio media sosial.',
+    pilihan: ["Lewati dulu", "Nanti saya coba"],
   },
 };
 
