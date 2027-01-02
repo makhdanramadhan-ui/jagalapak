@@ -304,6 +304,11 @@ export function penyimpananSupabase(): Penyimpanan {
       );
     },
 
+    async hapusPengetahuan(tokoId, id) {
+      const { error } = await db.from("pengetahuan").delete().eq("id", id).eq("toko_id", tokoId);
+      if (error) throw new Error(`Menghapus aturan toko: ${error.message}`);
+    },
+
     async catatJejak(jejak) {
       const { error } = await db.from("jejak_agen").insert(jejak);
       if (error) console.error(`Jejak agen gagal dicatat: ${error.message}`);

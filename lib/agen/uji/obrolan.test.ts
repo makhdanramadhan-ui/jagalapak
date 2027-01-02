@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { Kantor } from "../kantor";
 import type { Penyedia } from "../model";
-import { bacaObrolan, kirimObrolan, TerlaluSering } from "../obrolan";
+import { bacaObrolan, kirimObrolan, TerlaluSering, ulangObrolan } from "../obrolan";
 import { isiMemori, penyimpananMemori, tokoContoh } from "./penyimpanan-memori";
 
 const penyedia: Penyedia[] = [{ nama: "tiruan", url: "https://model.uji", kunci: "k", model: "m", simpanJejakPikir: false }];
@@ -46,4 +46,18 @@ it("menolak pesan kesebelas dalam semenit tanpa memanggil model", async () => {
   await expect(kirim()).rejects.toBeInstanceOf(TerlaluSering);
   expect(model).toHaveBeenCalledTimes(10);
   expect(isi.pesanPendamping).toHaveLength(20);
+});
+
+it("mengulang persiapan toko dari awal dan memulai riwayat baru", async () => {
+  const { isi, penyimpanan } = siapkan();
+  await penyimpanan.ubahToko(isi.toko.id, { nama: "Toko Lama", slug: "toko-lama", warna: "ungu" });
+  vi.stubGlobal("fetch", balasanModel("Siap Kak."));
+  await kirimObrolan({ penyimpanan, penyedia, kantor }, { tokoId: isi.toko.id, pesan: "halo" });
+
+  const hasil = await ulangObrolan(penyimpanan, isi.toko.id);
+  expect(isi.toko.nama).toBeNull();
+  expect(isi.toko.warna).toBe("cokelat");
+  expect(hasil.kemajuan.berikutnya).toBe("nama");
+  expect(hasil.pesan).toHaveLength(1);
+  expect(hasil.pesan[0].isi).toContain("AI Builder Kuelola");
 });

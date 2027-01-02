@@ -54,6 +54,7 @@ export interface Penyimpanan {
   simpanProduk(tokoId: string, produkId: string | null, isi: IsiProduk): Promise<Produk>;
   nonaktifkanProduk(tokoId: string, produkId: string): Promise<void>;
   simpanPengetahuan(tokoId: string, topik: string, isi: string): Promise<Pengetahuan>;
+  hapusPengetahuan(tokoId: string, id: string): Promise<void>;
 
   catatJejak(jejak: JejakBaru): Promise<void>;
 }

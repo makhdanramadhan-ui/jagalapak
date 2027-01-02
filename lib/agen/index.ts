@@ -5,7 +5,7 @@ import { layaniPelanggan } from "./agen-toko";
 import type { Kantor } from "./kantor";
 import { ambilKemajuan, slugUnik } from "./alat-pendamping";
 import { penyediaDariEnv } from "./model";
-import { bacaObrolan, kirimObrolan } from "./obrolan";
+import { bacaObrolan, kirimObrolan, ulangObrolan } from "./obrolan";
 import { penyimpananSupabase } from "./penyimpanan-supabase";
 import { pesanLangsung, type HasilPesanLangsung, type MasukanPesanan } from "./pesan-langsung";
 
@@ -26,6 +26,10 @@ export function jalankanPendamping(input: { tokoId: string; pesan: string }): Pr
 
 export function bacaPendampingan(tokoId: string): Promise<Pendampingan> {
   return bacaObrolan(penyimpananSupabase(), tokoId);
+}
+
+export function ulangPendampingan(tokoId: string): Promise<Pendampingan> {
+  return ulangObrolan(penyimpananSupabase(), tokoId);
 }
 
 export function kirimKePendamping({ kantor, ...input }: { tokoId: string; pesan: string; kantor: Kantor }): Promise<Pendampingan> {
