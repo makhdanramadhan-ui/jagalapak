@@ -25,7 +25,7 @@ declare
 begin
   if p_versi is null or p_versi < 1 then raise exception 'versi_wajib'; end if;
   if p_aksi not in ('ajukan', 'catat', 'batal') then raise exception 'masukan_tidak_valid'; end if;
-  if p_aktor is null or p_aktor <> 'penjual:' || p_toko_id::text then
+  if p_aktor is null or p_aktor not in ('penjual', 'penjual:' || p_toko_id::text) then
     raise exception 'masukan_tidak_valid';
   end if;
   perform 1 from public.toko where id = p_toko_id for update;
