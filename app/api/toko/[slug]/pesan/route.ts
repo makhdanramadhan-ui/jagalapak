@@ -28,6 +28,7 @@ const skema = z.strictObject({
   jam_ambil: z.string().refine(jamSah),
   cara_terima: z.enum(["ambil", "antar"]),
   alamat_antar: z.string().trim().min(1).max(300).optional(),
+  ongkir_pilihan: z.number().int().min(0).max(1_000_000).optional(),
   catatan: z.string().trim().max(500).optional(),
   total_dikonfirmasi: z.number().int().min(0).max(2147483647),
 });

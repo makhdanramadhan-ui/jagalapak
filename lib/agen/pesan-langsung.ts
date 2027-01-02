@@ -12,6 +12,7 @@ export type MasukanPesanan = {
   jam_ambil: string;
   cara_terima: CaraTerima;
   alamat_antar?: string;
+  ongkir_pilihan?: number;
   catatan?: string;
   total_dikonfirmasi: number;
 };

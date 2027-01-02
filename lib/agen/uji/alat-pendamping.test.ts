@@ -165,3 +165,32 @@ it("menyimpan pengantaran gratis jika penjual menyebut gratis dan radius", async
   await panggil("simpan_pengantaran", { bisa_antar: true, ongkir: 0, wilayah: "Maksimal 3 km" });
   expect(isi.toko).toMatchObject({ ongkir: 0, wilayah_antar: "Maksimal 3 km" });
 });
+
+it("menyimpan ongkir bertingkat per radius sesuai ucapan penjual", async () => {
+  const { isi, panggil } = siapkan({}, ["batas nya 2km, radius <=1km itu 10k, kalau >1km itu 20k"]);
+  await panggil("simpan_pengantaran", {
+    bisa_antar: true,
+    wilayah: "Maksimal 2 km",
+    tarif: [
+      { label: "<=1 km", harga: 10_000 },
+      { label: ">1-2 km", harga: 20_000 },
+    ],
+  });
+  expect(isi.toko).toMatchObject({
+    ongkir: 10_000,
+    wilayah_antar: "Maksimal 2 km | Tarif: <=1 km = Rp10.000; >1-2 km = Rp20.000",
+  });
+});
+
+it("menyimpan ongkir fleksibel per meter atau per km", async () => {
+  const { isi, panggil } = siapkan({}, ["maksimal 3 km, ongkir 1rb per 100 meter"]);
+  await panggil("simpan_pengantaran", {
+    bisa_antar: true,
+    wilayah: "Maksimal 3 km",
+    aturan_tarif: "Rp1.000 per 100 m",
+  });
+  expect(isi.toko).toMatchObject({
+    ongkir: 0,
+    wilayah_antar: "Maksimal 3 km | Tarif: Rp1.000 per 100 m",
+  });
+});
