@@ -10,6 +10,7 @@ import { PesanGalat } from "@/components/ui/keadaan";
 import { Tombol } from "@/components/ui/tombol";
 import { jamWib, pilihanJam } from "@/lib/agen/jam";
 import { tutupMingguan } from "@/lib/agen/hari-buka";
+import { bacaAturanTarif, bacaTarifOngkir, ringkasWilayah } from "@/lib/agen/ongkir";
 import { tambahHari } from "@/lib/agen/tanggal";
 import { rupiah, tanggalPanjang, tulisJam } from "@/lib/format";
 import { kirim } from "@/lib/klien/api";
@@ -96,12 +97,16 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
   const [pilihLain, setPilihLain] = useState(false);
   const [jam, setJam] = useState("");
   const [cara, setCara] = useState<CaraTerima>("ambil");
+  const daftarTarif = bacaTarifOngkir(wilayahAntar);
+  const aturanTarif = bacaAturanTarif(wilayahAntar);
+  const jangkauanRingkas = ringkasWilayah(wilayahAntar);
+  const [ongkirPilihan, setOngkirPilihan] = useState<number>(() => daftarTarif[0]?.harga ?? ongkir ?? 0);
   const [alamat, setAlamat] = useState("");
   const [catatan, setCatatan] = useState("");
 
   const dipesan = kue.flatMap((k) => (pilihan[k.id]?.jumlah ? [{ kue: k, ...pilihan[k.id] }] : []));
   const diantar = cara === "antar";
-  const biayaAntar = diantar && dipesan.length > 0 ? (ongkir ?? 0) : 0;
+  const biayaAntar = diantar && dipesan.length > 0 ? (daftarTarif.length >= 2 ? ongkirPilihan : (ongkir ?? 0)) : 0;
   const total = dipesan.reduce((jumlah, d) => jumlah + d.kue.harga * d.jumlah, biayaAntar);
   const jamTersedia = pilihanJam(jamBuka).filter((j) => tanggal !== hariIni || j > jamWib());
   const jumlahKue = dipesan.reduce((jumlah, d) => jumlah + d.jumlah, 0);
@@ -128,6 +133,7 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
         jam_ambil: jam,
         cara_terima: cara,
         alamat_antar: diantar ? alamat : undefined,
+        ongkir_pilihan: diantar && daftarTarif.length >= 2 ? ongkirPilihan : undefined,
         catatan: catatan || undefined,
       });
       router.push(`/toko/${slug}/chat`);
@@ -185,10 +191,30 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
             nama="cara_terima"
             opsi={[
               { nilai: "ambil", teks: "Ambil sendiri" },
-              { nilai: "antar", teks: `Diantar, ${ongkir === 0 ? "gratis" : rupiah(ongkir)}` },
+              {
+                nilai: "antar",
+                teks:
+                  daftarTarif.length >= 2
+                    ? `Diantar, mulai ${rupiah(Math.min(...daftarTarif.map((t) => t.harga)))}`
+                    : aturanTarif
+                      ? `Diantar (${aturanTarif})`
+                      : `Diantar, ${ongkir === 0 ? "gratis" : rupiah(ongkir)}`,
+              },
             ]}
             nilai={cara}
             onPilih={setCara}
+          />
+        )}
+        {diantar && daftarTarif.length >= 2 && (
+          <PilihSatu
+            label="Pilih jarak / zona antar"
+            nama="ongkir_pilihan"
+            opsi={daftarTarif.map((t) => ({
+              nilai: String(t.harga),
+              teks: `${t.label} (${t.harga === 0 ? "Gratis" : rupiah(t.harga)})`,
+            }))}
+            nilai={String(ongkirPilihan)}
+            onPilih={(v) => setOngkirPilihan(Number(v))}
           />
         )}
         {diantar && (
@@ -201,7 +227,10 @@ export function FormulirPesanan({ slug, kue, awal, hariIni, jarakPreorder, jamBu
               value={alamat}
               onChange={(e) => setAlamat(e.target.value)}
             />
-            {wilayahAntar && <p className="mt-2 text-redup">Jangkauan: {wilayahAntar}</p>}
+            {jangkauanRingkas && <p className="mt-2 text-redup">Jangkauan: {jangkauanRingkas}</p>}
+            {aturanTarif && daftarTarif.length === 0 && (
+              <p className="mt-1 text-sm text-redup">Aturan ongkir: {aturanTarif}</p>
+            )}
           </div>
         )}
         <div className="space-y-3">

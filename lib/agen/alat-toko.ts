@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { tulisJam } from "@/lib/format";
+import { tulisJam, rupiah } from "@/lib/format";
 import type { CaraTerima, Pelanggan, Produk, Toko } from "@/lib/tipe";
 import { temukanProduk } from "./cari-produk";
 import { GalatAlat, type KodeGalat } from "./galat";
 import { NAMA_HARI, wajibHariCocok } from "./hari-buka";
 import { jamSah, rentangJam } from "./jam";
+import { bacaAturanTarif, bacaTarifOngkir } from "./ongkir";
 import type { ItemBaru, Penyimpanan, PesananBerisi, WaktuDanCaraTerima } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
 import { perluDibayar, buktiDiperiksa, tulisTagihan } from "./tagihan";
@@ -106,13 +107,24 @@ export function hitungTotal(item: Pick<ItemBaru, "harga_satuan" | "jumlah">[]): 
 
 function susunTerima(
   toko: Toko,
-  { cara_terima, alamat_antar }: { cara_terima: CaraTerima; alamat_antar?: string },
+  { cara_terima, alamat_antar, ongkir_pilihan }: { cara_terima: CaraTerima; alamat_antar?: string; ongkir_pilihan?: number },
 ): Pick<WaktuDanCaraTerima, "cara_terima" | "alamat_antar" | "ongkir"> {
   if (cara_terima === "ambil") return { cara_terima, alamat_antar: null, ongkir: 0 };
   if (toko.ongkir === null) {
     throw new GalatAlat("masukan_tidak_valid", "Toko ini tidak mengantar. Tawarkan ambil sendiri di toko.");
   }
   if (!alamat_antar) throw new GalatAlat("masukan_tidak_valid", "Tanyakan dulu alamat lengkap untuk diantar.");
+  const daftarTarif = bacaTarifOngkir(toko.wilayah_antar);
+  if (daftarTarif.length >= 2) {
+    if (ongkir_pilihan === undefined || !daftarTarif.some((t) => t.harga === ongkir_pilihan)) {
+      const opsi = daftarTarif.map((t) => `${t.label} (${rupiah(t.harga)})`).join(", ");
+      throw new GalatAlat("masukan_tidak_valid", `Pilih ongkir_pilihan sesuai zona/radius toko: ${opsi}.`);
+    }
+    return { cara_terima, alamat_antar, ongkir: ongkir_pilihan };
+  }
+  if (bacaAturanTarif(toko.wilayah_antar) && ongkir_pilihan !== undefined) {
+    return { cara_terima, alamat_antar, ongkir: ongkir_pilihan };
+  }
   return { cara_terima, alamat_antar, ongkir: toko.ongkir };
 }
 
@@ -225,6 +237,13 @@ export function buatAlatToko(konteks: KonteksToko): { alat: Alat[]; samping: Has
           .describe("Jam yang disebut pelanggan, format 24 jam HH:MM. Jam 1 siang = 13:00"),
         cara_terima: z.enum(["ambil", "antar"]).describe("ambil = diambil di toko, antar = diantar. Sesuai jawaban pelanggan"),
         alamat_antar: z.string().trim().max(300).optional().describe("Alamat lengkap dari pelanggan, hanya untuk antar"),
+        ongkir_pilihan: z
+          .number()
+          .int()
+          .min(0)
+          .max(1_000_000)
+          .optional()
+          .describe("Nominal ongkir dalam rupiah penuh jika toko punya tarif bertingkat/per jarak"),
         catatan: z.string().optional().describe("Hanya permintaan khusus yang ditulis pelanggan"),
       }),
       jalankan: async (masukan) => {

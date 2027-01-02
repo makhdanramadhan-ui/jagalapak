@@ -8,6 +8,7 @@ import { rapikanNama, slugDariNama } from "./format";
 import { GalatAlat } from "./galat";
 import { NAMA_HARI, tulisHariBuka } from "./hari-buka";
 import { LANGKAH_BOLEH_DILEWATI, susunKemajuan } from "./kemajuan";
+import { tulisWilayahDanTarif } from "./ongkir";
 import type { Penyimpanan, PerubahanToko } from "./penyimpanan";
 import { buatAlat, type Alat } from "./putaran";
 import {
@@ -315,33 +316,68 @@ export function buatAlatPendamping(
     buatAlat({
       nama: "simpan_pengantaran",
       deskripsi:
-        "Simpan apakah pesanan bisa diantar, ongkirnya, dan batas maksimal radius/jangkauan antar. Hanya panggil setelah penjual menyebut sendiri ongkir (atau gratis) DAN batas radius/wilayah antar.",
+        "Simpan aturan pengantaran secara fleksibel: gratis, satu tarif tetap (isi ongkir), tarif bertingkat per radius/zona (isi tarif), atau tarif per jarak/meter/km (isi aturan_tarif). Hanya panggil setelah penjual menyebut sendiri tarif/gratis DAN batas radius/wilayah antar.",
       skema: z.object({
         bisa_antar: z.boolean(),
-        ongkir: z.number().int().min(0).max(1_000_000).optional().describe("Rupiah penuh, 0 = gratis. Wajib disebut penjual kalau bisa antar"),
+        ongkir: z
+          .number()
+          .int()
+          .min(0)
+          .max(1_000_000)
+          .optional()
+          .describe("Rupiah penuh (0 = gratis) untuk tarif tetap. Kosongkan jika memakai tarif bertingkat atau aturan_tarif"),
+        tarif: z
+          .array(
+            z.object({
+              label: z.string().trim().min(1).max(30).describe('Contoh "<=1 km", ">1-2 km"'),
+              harga: z.number().int().min(0).max(1_000_000).describe("Rupiah penuh, 0 = gratis"),
+            }),
+          )
+          .min(2)
+          .max(6)
+          .optional()
+          .describe("Isi jika ongkir bertingkat berdasarkan radius/zona"),
+        aturan_tarif: z
+          .string()
+          .trim()
+          .min(1)
+          .max(80)
+          .optional()
+          .describe('Isi jika ongkir fleksibel per jarak/satuan, contoh "Rp1.000 per 100 m" atau "Rp5.000 per km"'),
         wilayah: z
           .string()
           .trim()
           .max(120)
           .optional()
-          .describe('Batas maksimal radius/wilayah antar serta aturan jarak (jika ada), contoh "Maksimal radius 2 km dari toko" atau "Tanpa batas jarak"'),
+          .describe('Batas maksimal radius/wilayah antar, contoh "Maksimal radius 2 km dari toko" atau "Tanpa batas jarak"'),
       }),
-      jalankan: async ({ bisa_antar, ongkir, wilayah = "" }) => {
+      jalankan: async ({ bisa_antar, ongkir, tarif, aturan_tarif, wilayah = "" }) => {
         await tokoPersiapan();
-        if (bisa_antar && ongkir === undefined) {
+        const adaTarif = (tarif && tarif.length >= 2) || Boolean(aturan_tarif);
+        if (bisa_antar && ongkir === undefined && !adaTarif) {
           throw new GalatAlat(
             "masukan_tidak_valid",
-            "Tanyakan dulu apakah ada ongkir atau gratis, sistem ongkirnya sama semua atau tergantung radius/jarak, dan berapa nominalnya.",
+            "Tanyakan dulu apakah ada ongkir atau gratis, sistem ongkirnya (sama semua, bertingkat per radius, atau per meter/km), dan berapa nominalnya.",
           );
         }
         if (ongkir && ongkir < HARGA_JANGGAL) {
           throw new GalatAlat("masukan_tidak_valid", `Tanyakan apakah maksudnya ${rupiah(ongkir * 1000)}.`);
         }
-        if (bisa_antar && ongkir !== undefined && !ongkirDisebut(ongkir, ucapanPenjual)) {
+        if (bisa_antar && !adaTarif && ongkir !== undefined && !ongkirDisebut(ongkir, ucapanPenjual)) {
           throw new GalatAlat(
             "masukan_tidak_valid",
-            "Penjual belum menyebut besaran ongkir atau gratis. Jangan mengarang angka ongkir; tanyakan dulu apakah ada ongkir atau gratis, sistemnya sama semua atau tergantung jarak/radius, dan berapa nominalnya.",
+            "Penjual belum menyebut besaran ongkir atau gratis. Jangan mengarang angka ongkir; tanyakan dulu apakah ada ongkir atau gratis dan berapa nominalnya.",
           );
+        }
+        if (bisa_antar && tarif) {
+          for (const t of tarif) {
+            if (t.harga > 0 && t.harga < HARGA_JANGGAL) {
+              throw new GalatAlat("masukan_tidak_valid", `Tanyakan apakah maksudnya ${rupiah(t.harga * 1000)} untuk ${t.label}.`);
+            }
+            if (!ongkirDisebut(t.harga, ucapanPenjual)) {
+              throw new GalatAlat("masukan_tidak_valid", `Penjual belum menyebut ongkir ${rupiah(t.harga)} untuk ${t.label}.`);
+            }
+          }
         }
         if (bisa_antar && (!wilayah || !wilayahDisebut(ucapanPenjual))) {
           throw new GalatAlat(
@@ -349,16 +385,29 @@ export function buatAlatPendamping(
             "Penjual belum menyebut batas maksimal radius atau jangkauan pengantaran. Tanyakan dulu apakah ada batas maksimal radius dari toko (berapa km/meter atau area mana saja).",
           );
         }
+        const ongkirDasar = !bisa_antar
+          ? null
+          : tarif
+            ? Math.min(...tarif.map((t) => t.harga))
+            : aturan_tarif
+              ? 0
+              : (ongkir ?? 0);
+        const wilayahLengkap = bisa_antar ? tulisWilayahDanTarif(wilayah, { tarif, aturanTarif: aturan_tarif }) : "";
         await penyimpanan.ubahToko(tokoId, {
-          ongkir: bisa_antar ? (ongkir ?? null) : null,
-          wilayah_antar: bisa_antar ? wilayah : "",
+          ongkir: ongkirDasar,
+          wilayah_antar: wilayahLengkap,
         });
+        const ringkasTarif = tarif
+          ? tarif.map((t) => `${t.label} ${t.harga === 0 ? "gratis" : rupiah(t.harga)}`).join(", ")
+          : aturan_tarif
+            ? aturan_tarif
+            : ongkirDasar
+              ? `ongkir ${rupiah(ongkirDasar)}`
+              : "gratis";
         samping.tersimpan.push(
-          bisa_antar
-            ? [ongkir ? `Bisa diantar, ongkir ${rupiah(ongkir)}` : "Bisa diantar, gratis", wilayah].filter(Boolean).join(", ")
-            : "Pesanan diambil sendiri",
+          bisa_antar ? [`Bisa diantar`, ringkasTarif, wilayah].filter(Boolean).join(", ") : "Pesanan diambil sendiri",
         );
-        return { bisa_antar, langkah_berikutnya: await langkahBerikutnya() };
+        return { bisa_antar, wilayah_antar: wilayahLengkap, langkah_berikutnya: await langkahBerikutnya() };
       },
     }),
     buatAlat({
